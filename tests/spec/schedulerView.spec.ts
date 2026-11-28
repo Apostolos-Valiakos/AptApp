@@ -1326,6 +1326,25 @@ describe("CE how bookings become calendar cards", () => {
     expect(cards[1].extendedProps.serviceIndex).toBe(1);
   });
 
+  test("CE-RM a line's room is on its card (docs/rooms/ROOMS_PLAN.md)", async () => {
+    const { cards, options } = await cardsFor([
+      booking("a1", {}, [line({ room_id: "r1", room_name: "Δωμάτιο 2" })]),
+      booking("a2", {}, [line({ start_time: `${MONDAY}T12:00:00` })]),
+    ]);
+    const c = byId(cards);
+    expect(c.a1_0.extendedProps.room_name).toBe("Δωμάτιο 2");
+    expect(c.a2_0.extendedProps.room_name).toBe("");
+    const card = (props: any) =>
+      options.eventContent({
+        timeText: "10:00 - 11:00",
+        isMirror: false,
+        view: { type: "resourceTimeGridDay" },
+        event: { start: new Date(`${MONDAY}T10:00:00`), end: new Date(`${MONDAY}T11:00:00`), extendedProps: props },
+      }).html;
+    expect(card(c.a1_0.extendedProps)).toContain("Δωμάτιο 2");
+    expect(card(c.a2_0.extendedProps)).not.toContain("data-room");
+  });
+
   test("CE2 a variation is named after its service; several people say how many", async () => {
     const { cards } = await cardsFor([
       booking("a1", {}, [line({ variation_name: "90 λεπτά" })]),
@@ -1549,5 +1568,118 @@ describe("MV moving and stretching bookings on the grid", () => {
     await selecting;
     await settle();
     expect(bookingDialog(wrapper).props("appointment")).toMatchObject({ staff_id: "st1", overtime_confirmed_staff_id: "st1" });
+  });
+});
+
+describe("RV the Rooms view (docs/rooms/ROOMS_PLAN.md)", () => {
+  const rooms = [
+    { id: "r1", name: "Μονό", capacity: 1, sort_order: 0, is_active: true, color: null, used: true },
+    { id: "r2", name: "Διπλό", capacity: 2, sort_order: 1, is_active: true, color: null, used: false },
+    { id: "r9", name: "Κλειστό", capacity: 1, sort_order: 2, is_active: false, color: null, used: true },
+  ];
+  const withSauna = [...staff, { id: "sauna", name: "ΣΑΟΥΝΑ", first_name: "ΣΑΟΥΝΑ", last_name: "", sort_order: 2, is_active: true, working_hours_enabled: false, capacity: 5 }];
+  const line = (extra: any = {}) => ({
+    service_id: "svc", service_name: "Massage", staff_id: "st1", staff_name: "Anna", start_time: `${MONDAY}T10:00:00`, duration_minutes: 60, price: 30, charged: 30, ...extra,
+  });
+  const bookings = [
+    { ...appointment(), id: "a1", client_id: "c1", services: [line({ room_id: "r1", room_name: "Μονό" })] },
+    { ...appointment(), id: "a2", client_id: "c2", services: [line({ start_time: `${MONDAY}T12:00:00` })] },
+    { ...appointment(), id: "a3", client_id: "c3", services: [line({ staff_id: "sauna", staff_name: "ΣΑΟΥΝΑ", start_time: `${MONDAY}T15:00:00` })] },
+  ];
+  const lastOf = (name: string) => {
+    const calls = calendarApi.setOption.mock.calls.filter((c: any[]) => c[0] === name);
+    return calls[calls.length - 1][1];
+  };
+  const openRooms = async (routes: Record<string, Handler> = {}, shopRooms = rooms) => {
+    const opened = await open("admin", {
+      "GET /api/v1/staff": { body: withSauna },
+      "GET /api/v1/rooms": { body: shopRooms },
+      "GET /api/v1/appointments": { body: bookings },
+      ...routes,
+    });
+    await showDay(opened.options, `${MONDAY}T00:00:00`, "2026-11-03T00:00:00");
+    await settle();
+    return opened;
+  };
+  const toRooms = async () => {
+    document.querySelector<HTMLElement>('[data-testid="calendar-mode-rooms"]')!.click();
+    await settle();
+  };
+  const card = (id: string) => lastOf("events").find((e: any) => e.id === id);
+  afterEach(() => localStorage.removeItem("calendarMode"));
+
+  test("RV1 a Staff / Rooms switch once the shop has rooms; Rooms shows one column per active room, the sauna and \"no room\"", async () => {
+    await openRooms();
+    expect(lastOf("resources").map((r: any) => r.id)).toEqual(["st1", "sauna"]);
+    await toRooms();
+    expect(lastOf("resources").map((r: any) => [r.id, r.title])).toEqual([
+      ["room_r1", "Μονό"],
+      ["room_r2", "Διπλό"],
+      ["place_sauna", "ΣΑΟΥΝΑ"],
+      ["no_room", el.scheduler.rooms.noRoom],
+    ]);
+    expect(localStorage.getItem("calendarMode")).toBe("rooms"); // kept on this device
+  });
+
+  test("RV1 no rooms in the shop: no switch", async () => {
+    await openRooms({}, []);
+    expect(document.querySelector('[data-testid="calendar-mode"]')).toBeNull();
+  });
+
+  test("RV2 each card in its room's column, saying who does it; no staff shading", async () => {
+    await openRooms();
+    await toRooms();
+    expect(card("a1_0").resourceId).toBe("room_r1");
+    expect(card("a2_0").resourceId).toBe("no_room");
+    expect(card("a3_0").resourceId).toBe("place_sauna");
+    expect(lastOf("events").some((e: any) => e.extendedProps?.isTimeOffBlock || e.extendedProps?.isOffHours)).toBe(false);
+  });
+
+  test("RV3 a treatment goes to a room or \"no room\", never the sauna; the sauna's card stays in its column", async () => {
+    const { options } = await openRooms();
+    await toRooms();
+    const slot = (column: string) => ({ start: new Date(`${MONDAY}T11:00:00`), end: new Date(`${MONDAY}T12:00:00`), resource: { id: column } });
+    const dragged = (staffId: string, column: string) => ({ getResources: () => [{ id: column }], extendedProps: { staff_id: staffId } });
+    expect(options.eventAllow(slot("room_r2"), dragged("st1", "room_r1"))).toBe(true);
+    expect(options.eventAllow(slot("no_room"), dragged("st1", "room_r1"))).toBe(true);
+    expect(options.eventAllow(slot("place_sauna"), dragged("st1", "room_r1"))).toBe(false);
+    expect(options.eventAllow(slot("room_r2"), dragged("sauna", "place_sauna"))).toBe(false);
+    expect(options.eventAllow(slot("place_sauna"), dragged("sauna", "place_sauna"))).toBe(true);
+  });
+
+  test("RV4 dropping a card in another room changes its room, after saying so; the therapist stays", async () => {
+    const { server, options } = await openRooms({ "PUT /api/v1/appointments/a1": { body: {} } });
+    await toRooms();
+    const move = {
+      event: { start: new Date(`${MONDAY}T10:00:00`), end: new Date(`${MONDAY}T11:00:00`), extendedProps: card("a1_0").extendedProps },
+      oldEvent: { start: new Date(`${MONDAY}T10:00:00`) },
+      newResource: { id: "room_r2" },
+      revert: vi.fn(),
+      jsEvent: {},
+    };
+    const dropping = options.eventDrop(move);
+    await settle();
+    expect(document.querySelector(".p-confirmdialog")!.textContent).toContain(`${el.booking.changeConfirm.room}: Μονό → Διπλό`);
+    await answerConfirm(true);
+    await dropping;
+    await settle();
+    const saved = server.called("PUT", "/api/v1/appointments/a1")[0].body.services[0];
+    expect(saved.room_id).toBe("r2");
+    expect(saved.staff_id).toBe("st1");
+  });
+
+  test("RV5 clicking a room's empty slot opens a new booking in that room", async () => {
+    const { wrapper, options } = await openRooms();
+    await toRooms();
+    await options.select({
+      start: new Date(`${MONDAY}T16:00:00`),
+      end: new Date(`${MONDAY}T17:00:00`),
+      resource: { id: "room_r2", title: "Διπλό" },
+      view: { calendar: { unselect: () => {} } },
+    });
+    await settle();
+    const seed = bookingDialog(wrapper).props("appointment");
+    expect(seed.room_id).toBe("r2");
+    expect(seed.staff_id).toBeNull();
   });
 });

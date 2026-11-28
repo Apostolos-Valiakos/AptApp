@@ -9,12 +9,14 @@ import { askOverCapacity } from "../../utils/capacity";
 import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useHoverCard } from "./useHoverCard";
 import type { useSchedulerZoom } from "./useSchedulerZoom";
+import type { useCalendarData } from "./useCalendarData";
 
 export type OvertimeEntry = { name: string; hours: string | null };
-export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & ReturnType<typeof useHoverCard> & ReturnType<typeof useSchedulerZoom>) => {
+export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & ReturnType<typeof useHoverCard> & ReturnType<typeof useSchedulerZoom> & ReturnType<typeof useCalendarData>) => {
   const {
     flags, authStore, toast, confirm, calendarStore, isStaffRole, dialogVisible, selectedAppointment,
     currentStart, currentEnd, t, locale, hideHoverCard, formatSlotIso,
+      inRoomsView, columnTarget, isPlaceStaff,
   } = ctx;
 
   // Keeps one overtime line per staff member (and drops the empty ones).
@@ -31,6 +33,7 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
       {
         services: calendarStore.services,
         staff: calendarStore.resources,
+        rooms: calendarStore.rooms,
         t,
         locale: locale.value,
       },
@@ -190,9 +193,18 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
   // and breaks stay blocked for everyone.
   const canBookOvertime = computed(() => authStore.isShopAdmin);
 
-  const isRangeAllowedForResource = (start: Date, end: Date, resource: any) => {
+  // In the Rooms view a column is a room (or a sauna / hammam): the staff
+  // member to check is the dragged line's own (`staffId`), or for a click on
+  // a room's empty slot nobody yet (chosen in the dialog).
+  const isRangeAllowedForResource = (start: Date, end: Date, resource: any, staffId?: any) => {
     if (!resource) return true;
-    const result = staffAvailability(resource.id, start, end);
+    let who = resource.id;
+    if (inRoomsView.value) {
+      const target = columnTarget(resource.id);
+      who = target && "place" in target ? target.place : staffId;
+      if (!who) return true;
+    }
+    const result = staffAvailability(who, start, end);
     return (
       result.available ||
       (result.reason === "outside_hours" && canBookOvertime.value)
@@ -232,6 +244,8 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
     end: Date,
     staffId: string | null,
     staffName: string,
+    // From the Rooms view: the room clicked (null for "no room"); left out otherwise.
+    roomId?: string | null,
   ) => {
     if (isStaffRole.value) return;
     const overtime = overtimeEntryFor(staffId, start, end);
@@ -242,6 +256,7 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
       staff_id: staffId,
       staff_name: staffName,
       overtime_confirmed_staff_id: overtime ? staffId : null,
+      ...(roomId !== undefined ? { room_id: roomId } : {}),
     };
     dialogVisible.value = true;
   };
@@ -252,7 +267,12 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
   const dropCard = async (info: any) => {
     const { appointmentId, serviceIndex, fullAppointment } =
       info.event.extendedProps;
-    const newResourceId = info.newResource?.id;
+    // Staff view: the new column is a staff member. Rooms view: a room (or
+    // "no room"); the staff member stays. A sauna / hammam card only moves
+    // in time (eventAllow keeps it in its own column).
+    const target = inRoomsView.value ? columnTarget(info.newResource?.id) : null;
+    const newResourceId = inRoomsView.value ? undefined : info.newResource?.id;
+    const newRoom = target && "room" in target ? { room_id: target.room ?? null } : null;
     const start = info.event.start.getTime();
     const end = info.event.end.getTime();
     let services = prepareServicesForUpdate(
@@ -269,12 +289,14 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
           new Date(s.start_time).getTime() + shift,
         ).toISOString(),
         ...(newResourceId ? { staff_id: newResourceId } : {}),
+        ...(newRoom && !isPlaceStaff(s.staff_id) ? newRoom : {}),
       }));
     } else if (services[serviceIndex]) {
       services[serviceIndex].start_time = info.event.start.toISOString();
       services[serviceIndex].duration_minutes = (end - start) / 60000;
       services[serviceIndex].duration_override = (end - start) / 60000;
       if (newResourceId) services[serviceIndex].staff_id = newResourceId;
+      if (newRoom) Object.assign(services[serviceIndex], newRoom);
     }
     const overtime = (moveAll ? services : [services[serviceIndex]])
       .map((s: any) => {

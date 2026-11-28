@@ -187,6 +187,25 @@
           />
         </div>
       </div>
+
+      <!-- The line's room (docs/rooms/ROOMS_PLAN.md): any active room, the
+           first one filled in for a new line. A room is always available
+           while it's active: nothing counts who's in it. Not for the sauna
+           and hammam, still staff members with their own places. -->
+      <div v-if="roomOptionsFor(service)" class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 mb-1" data-testid="service-room">
+        <label class="text-xs text-gray-500 sm:w-20 flex-shrink-0" :for="`service-room-${modelValue.indexOf(service)}`">{{ t("bookingServices.room") }}</label>
+        <Dropdown
+          :inputId="`service-room-${modelValue.indexOf(service)}`"
+          :modelValue="service.room_id ?? null"
+          :options="roomOptionsFor(service)!"
+          optionLabel="label"
+          optionValue="value"
+          :placeholder="t('bookingServices.noRoom')"
+          class="w-full sm:w-72"
+          data-testid="service-room-select"
+          @update:modelValue="(v: string | null) => (service.room_id = v)"
+        />
+      </div>
       </div>
 
       <!-- This service's own note, for its staff member (the shop only; the
@@ -235,10 +254,12 @@
 <script setup lang="ts">
 import { clockTime } from "../../utils/format";
 import { formatMoney } from "../../utils/format";
-import { ref, computed, type PropType } from "vue";
+import { ref, computed, watch, onMounted, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
 import { isStaffAvailable, describeWorkingDay } from "../../utils/staffAvailability";
+import { api } from "../../api/http";
+import { useCalendarStore } from "../../stores/calendar";
 import { displayServiceName } from "../../utils/serviceVariations";
 import ServicePickerDialog, { type PickedService } from "./ServicePickerDialog.vue";
 import draggable from "vuedraggable";
@@ -270,6 +291,61 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["update:modelValue"]);
+
+// --- Rooms (docs/rooms/ROOMS_PLAN.md) ---
+// The shop's rooms, read afresh when the dialog opens and kept in the calendar
+// store, where the calendar's Rooms view and the change summary read them too.
+// A room is always available while it's active (an admin turns one off in
+// Settings); nothing counts who's in it.
+type Room = { id: string; name: string; capacity: number; sort_order: number; is_active: boolean };
+const calendarStore = useCalendarStore();
+const rooms = computed<Room[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
+onMounted(async () => {
+  try {
+    calendarStore.rooms = await api.get("/api/v1/rooms");
+  } catch {
+    // Offline or refused: the rooms the calendar loaded (or none).
+  }
+});
+const activeRooms = computed(() =>
+  rooms.value.filter((r) => r.is_active).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+);
+// The sauna and hammam are still staff members with places of their own.
+const isPlaceRow = (row: any) => Number(props.staff.find((s: any) => String(s.id) === String(row.staff_id))?.capacity) > 1;
+// No room for those, for a time block's row (no service), or when the shop has none.
+const takesRoom = (row: any) => !!row.service_id && !isPlaceRow(row) && activeRooms.value.length > 0;
+
+// "No room", then the active rooms with how many people each takes (for
+// information); an inactive room a line already has stays in its list.
+const roomOptionsFor = (row: any) => {
+  if (!takesRoom(row)) return null;
+  const current = rooms.value.find((r) => !r.is_active && String(r.id) === String(row.room_id));
+  return [
+    { value: null, label: t("bookingServices.noRoom") },
+    ...[...activeRooms.value, ...(current ? [current] : [])].map((r) => ({
+      value: r.id,
+      label: `${r.name} · ${t("bookingServices.roomPeople", { n: r.capacity }, r.capacity)}`,
+    })),
+  ];
+};
+
+// A new line (no room_id at all yet) gets the first active room; a line
+// loaded from a booking keeps what it has, none included. A sauna / hammam
+// line never has one.
+watch(
+  () => [props.modelValue.map((r: any) => `${r.service_id}|${r.staff_id}|${r.room_id === undefined}`), activeRooms.value.length],
+  () => {
+    if (props.locked) return;
+    for (const row of props.modelValue) {
+      if (isPlaceRow(row)) {
+        if (row.room_id) row.room_id = null;
+        continue;
+      }
+      if (row.room_id === undefined && takesRoom(row)) row.room_id = activeRooms.value[0].id;
+    }
+  },
+  { immediate: true },
+);
 
 // null = available; otherwise why not ("time_off" or "outside_hours").
 const staffUnavailableReason = (staffId: any, serviceStart: any, durationMinutes: number) => {

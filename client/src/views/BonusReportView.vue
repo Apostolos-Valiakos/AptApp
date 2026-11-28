@@ -310,7 +310,7 @@ const sheetNames = (names: string[]) => {
 const staffSheetRows = (r: any) => {
   const k = (key: string) => t(`bonus.staffSheet.${key}`);
   const row = (o: Record<string, unknown>) => ({
-    [k("kind")]: "", [t("bonus.date")]: "", [k("time")]: "", [k("item")]: "", [k("client")]: "",
+    [k("kind")]: "", [t("bonus.date")]: "", [k("time")]: "", [k("item")]: "", [k("client")]: "", [k("room")]: "",
     [k("minutes")]: "", [k("extraMinutes")]: "", [k("value")]: "", [t("bonus.bonus")]: "", ...o,
   });
   const rows: Record<string, unknown>[] = [];
@@ -338,6 +338,7 @@ const staffSheetRows = (r: any) => {
         [k("time")]: clockTime(sv.start_time),
         [k("item")]: sv.service_name,
         [k("client")]: sv.client_name || "",
+        [k("room")]: sv.room_name || "",
         [k("minutes")]: sv.minutes,
         [k("extraMinutes")]: sv.extra_minutes,
         [k("value")]: sv.price,

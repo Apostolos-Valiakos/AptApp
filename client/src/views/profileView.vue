@@ -61,6 +61,7 @@
           <div class="space-y-3 sm:space-y-6">
             <ReplyEmailCard v-phone-section :profile="profile" />
             <CalendarSettingsCard v-phone-section :profile="profile" />
+            <RoomsCard v-if="authStore.isAnalyticsAllowed" v-phone-section />
           </div>
         </div>
         <div v-if="authStore.isAnalyticsAllowed" v-show="group === 'clients'" id="profile-group-clients" role="tabpanel" class="space-y-3 sm:space-y-6">
@@ -104,6 +105,7 @@ import SelfBookingCard from "./settings/SelfBookingCard.vue";
 import BroadcastCard from "./settings/BroadcastCard.vue";
 import PasswordCard from "./settings/PasswordCard.vue";
 import ContestsCard from "./settings/ContestsCard.vue";
+import RoomsCard from "./settings/RoomsCard.vue";
 
 const { t } = useI18n();
 const notify = useNotify();

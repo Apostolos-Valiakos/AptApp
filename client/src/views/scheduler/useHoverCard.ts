@@ -85,7 +85,10 @@ export const useHoverCard = (ctx: ReturnType<typeof useSchedulerCore> & ReturnTy
       start: new Date(start),
       service: props.service_name,
       notes: props.service_notes || "",
-      staff: staffName(resourceId),
+      staff: staffName(props.staff_id ?? resourceId),
+      room: props.room_name || "",
+      // The sauna and hammam are places of their own: no room line for them.
+      inPlace: !!props.inPlace,
       current: props.appointmentId === hovered.appointmentId && props.serviceIndex === hovered.serviceIndex,
       key: props.dayClientKey,
     });

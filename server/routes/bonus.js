@@ -238,12 +238,15 @@ module.exports = function bonusRouter({ authenticateToken, requireAnalyticsAcces
                 bs.name AS counts_as,
                 s.bonus_fixed::float AS bonus_fixed,
                 s.name AS service_name, s.category AS service_category,
-                NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS client_name
+                NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '') AS client_name,
+                -- The line's room (docs/rooms/ROOMS_PLAN.md), for the report's sheet.
+                rm.name AS room_name
          FROM appointment_services aps
          JOIN appointments a ON a.id = aps.appointment_id
          JOIN services s ON s.id = aps.service_id
          LEFT JOIN services bs ON bs.id = s.bonus_service_id
          LEFT JOIN clients c ON c.id = a.client_id
+         LEFT JOIN rooms rm ON rm.id = aps.room_id
          WHERE a.shop_id = $1 AND LOWER(a.status) = 'completed' AND NOT COALESCE(a.is_block, false)
            AND aps.staff_id IS NOT NULL
            AND (aps.start_time AT TIME ZONE '${TZ}')::date BETWEEN $2::date AND $3::date

@@ -172,6 +172,7 @@ const save = async () => {
           variation_name: s.variation_name || null,
           persons: s.persons || 1,
           notes: s.notes || null,
+          room_id: s.room_id || null,
         })),
         instance_starts: rows.value.map((r) => rowStart(r).toISOString()),
         allow_unavailable: true,

@@ -33,6 +33,8 @@ export const useCalendarStore = defineStore("calendar", () => {
   const products = ref<any[]>([]);
   const timeOff = ref<any[]>([]);
   const workingHours = ref<any[]>([]);
+  // The shop's rooms, for the calendar's Rooms view (docs/rooms/ROOMS_PLAN.md).
+  const rooms = ref<any[]>([]);
   /** Shown from the browser's copy (the server couldn't be reached). */
   const fromCache = ref(false);
   /** The server refused or failed to load the visible range (not a lost connection). */
@@ -71,6 +73,7 @@ export const useCalendarStore = defineStore("calendar", () => {
       ["/api/v1/products", "products", (v) => (products.value = v)],
       ["/api/v1/time-off", "timeOff", (v) => (timeOff.value = v)],
       ["/api/v1/working-hours", "workingHours", (v) => (workingHours.value = v)],
+      ["/api/v1/rooms", "rooms", (v) => (rooms.value = Array.isArray(v) ? v : [])],
     ];
     const startedIn = session;
     await Promise.all(
@@ -226,6 +229,7 @@ export const useCalendarStore = defineStore("calendar", () => {
   watch(pendingWrites, () => loadCachedClients());
 
   return {
+    rooms,
     resources,
     events,
     serverEvents,

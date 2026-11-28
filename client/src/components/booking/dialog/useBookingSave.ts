@@ -38,6 +38,8 @@ export const useBookingSave = (state: BookingState, later: Later) => {
       {
         services: props.services || [],
         staff: props.staff || [],
+        // To name rooms in the summary (loaded with the calendar).
+        rooms: useCalendarStore().rooms,
         t,
         locale: locale.value,
       },
