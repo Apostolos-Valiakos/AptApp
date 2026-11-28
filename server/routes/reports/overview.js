@@ -157,7 +157,7 @@ module.exports = function overviewRouter({
     }
   }));
   // Booking insights for the analytics page: when the shop is busiest, what is
-  // booked most, who comes most, and regulars who stopped coming. Counts
+  // booked most, the top 20% of clients by visits and by value, and regulars who stopped coming. Counts
   // bookings that happened or are coming (not cancelled / no-show, no time
   // blocks), each on the day and hour of its first service, in shop time.
   // Regulars not seen lately ignore the period: they count the last 3 and 6 months.
@@ -199,12 +199,25 @@ module.exports = function overviewRouter({
     // The shop's walk-in client, and older ones named so, aren't real clients.
     const notWalkIn = `c.id IS DISTINCT FROM (SELECT walk_in_client_id FROM shops WHERE id = $1)
       AND NOT (COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) ~* 'walk[- ]?in'`;
-    const topClients = (order) =>
-      inPeriod(`SELECT c.id, ${clientName} AS name, c.phone, COUNT(*)::int AS visits, ROUND(SUM(b.value), 2)::float AS value
-                FROM b JOIN clients c ON c.id = b.client_id
-                WHERE ${notWalkIn}
-                GROUP BY c.id ORDER BY ${order} LIMIT 10`);
-    const [weekdays, busiestDate, heatmap, averages, services, byVisits, byValue, lapsed] = await Promise.all([
+    // The top 20% of the period's clients (those with a booking in it), by
+    // visits and by value: each client once, with both ranks, so the page can
+    // show either list and both together. Rounded up: one client at least.
+    const topClients = () =>
+      // inPeriod already opens the WITH (b): these follow it.
+      inPeriod(`, per AS (
+                  SELECT c.id, ${clientName} AS name, c.phone, COUNT(*)::int AS visits, ROUND(SUM(b.value), 2)::float AS value
+                  FROM b JOIN clients c ON c.id = b.client_id
+                  WHERE ${notWalkIn}
+                  GROUP BY c.id),
+                ranked AS (
+                  SELECT per.*,
+                         ROW_NUMBER() OVER (ORDER BY visits DESC, value DESC, name, id)::int AS rank_visits,
+                         ROW_NUMBER() OVER (ORDER BY value DESC, visits DESC, name, id)::int AS rank_value,
+                         COUNT(*) OVER ()::int AS clients
+                  FROM per)
+                SELECT * FROM ranked
+                WHERE rank_visits <= CEIL(clients * 0.2) OR rank_value <= CEIL(clients * 0.2)`);
+    const [weekdays, busiestDate, heatmap, averages, services, top, lapsed] = await Promise.all([
       inPeriod(`SELECT EXTRACT(ISODOW FROM local_start)::int AS weekday, COUNT(*)::int AS bookings,
                        COUNT(DISTINCT local_start::date)::int AS days
                 FROM b GROUP BY 1 ORDER BY 1`),
@@ -226,8 +239,7 @@ module.exports = function overviewRouter({
                 JOIN services s ON s.id = aps.service_id
                 WHERE TRUE ${buildServiceExclusionClause(excludeCash, excludeCard)}
                 GROUP BY s.id, s.name ORDER BY 2 DESC, 3 DESC LIMIT 5`),
-      topClients("visits DESC, value DESC"),
-      topClients("value DESC, visits DESC"),
+      topClients(),
       // 3+ visits in the last 6 months (the page narrows it to 3 with
       // visits_3_months), the latest over 60 days ago, nothing booked since.
       pool.query(
@@ -251,8 +263,12 @@ module.exports = function overviewRouter({
       heatmap: heatmap.rows,
       averages: averages.rows[0],
       top_services: services.rows,
-      top_clients_by_visits: byVisits.rows,
-      top_clients_by_value: byValue.rows,
+      // How many clients came in the period, and how many make its top 20%.
+      period_clients: top.rows[0]?.clients || 0,
+      top_count: top.rows[0] ? Math.ceil(top.rows[0].clients * 0.2) : 0,
+      top_clients_by_visits: top.rows.filter((c) => c.rank_visits <= Math.ceil(c.clients * 0.2)).sort((a, b) => a.rank_visits - b.rank_visits),
+      top_clients_by_value: top.rows.filter((c) => c.rank_value <= Math.ceil(c.clients * 0.2)).sort((a, b) => a.rank_value - b.rank_value),
+      top_clients: top.rows.sort((a, b) => Math.min(a.rank_visits, a.rank_value) - Math.min(b.rank_visits, b.rank_value) || a.rank_visits - b.rank_visits),
       lapsed_regulars: lapsed.rows,
     });
   }, { log: "Insights report error:" }));

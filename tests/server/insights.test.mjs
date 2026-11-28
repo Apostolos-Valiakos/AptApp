@@ -56,7 +56,9 @@ test("counts the period's bookings by weekday, date, hour and service, without c
   assert.equal(d.averages.bookings, 2);
   assert.equal(d.averages.avg_value, 30);
   assert.deepEqual(d.top_services, [{ service_name: ids.serviceName, bookings: 2, value: 60 }]);
-  assert.equal(d.top_clients_by_visits.length, 2);
+  // Two clients came: the top 20% of them is one (rounded up).
+  assert.equal(d.period_clients, 2);
+  assert.equal(d.top_clients_by_visits.length, 1);
   assert.ok(Array.isArray(d.lapsed_regulars));
 });
 
@@ -115,4 +117,36 @@ test("the sales report counts bookings off the receipts for a super admin only",
   assert.equal(Number(asAdmin.details[0].count), 1);
   assert.equal(asSuper.summary.total_revenue, 65, "the super admin sees both");
   assert.equal(Number(asSuper.details[0].count), 2);
+});
+
+// The top clients are the top 20% of the period's clients (rounded up), by
+// visits and by value, and everyone in either list together with both places.
+test("the top 20% of the period's clients, by visits, by value, and both together", async () => {
+  const day = "2027-06-26";
+  const visitsOf = async (name, prices) => {
+    const client = sql(DB, `INSERT INTO clients (first_name, last_name, shop_id) VALUES ('${name}', 'Top', '${SHOP}') RETURNING id`).split("\n")[0];
+    for (const [i, price] of prices.entries()) {
+      const r = await call("POST", "/api/v1/appointments", {
+        client_id: client, status: "completed", save_receipt: true, allow_unavailable: true,
+        services: [{ service_id: ids.service, staff_id: ids.staff, start_time: `${day}T${String(9 + i).padStart(2, "0")}:${String(name.length).padStart(2, "0")}:00+03:00`, duration_override: 30, price_override: price }],
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+    }
+    return client;
+  };
+  const often = await visitsOf("Often", [10, 10, 10]); // most visits, 30
+  const big = await visitsOf("Big", [100]); // one visit, the most value
+  const twice = await visitsOf("Twice", [10, 10]); // second by visits, 20
+  for (const name of ["Aa", "Bbb", "Cccc", "Ddddd", "Eeeeee", "Fffffff", "Gggggggg"]) await visitsOf(name, [15]);
+
+  const range = `from=${day}T00:00:00%2B03:00&to=${day}T23:59:59%2B03:00`;
+  const d = (await call("GET", `/api/v1/reports/insights?${range}`)).data;
+  assert.equal(d.period_clients, 10);
+  assert.equal(d.top_count, 2, "20% of 10");
+  assert.deepEqual(d.top_clients_by_visits.map((c) => c.id), [often, twice]);
+  assert.deepEqual(d.top_clients_by_value.map((c) => c.id), [big, often]);
+  const both = Object.fromEntries(d.top_clients.map((c) => [c.id, [c.rank_visits, c.rank_value]]));
+  assert.deepEqual(Object.keys(both).sort(), [often, big, twice].sort(), "everyone in either list, once");
+  assert.deepEqual(both[often], [1, 2]);
+  assert.deepEqual(both[big], [3, 1]);
 });
