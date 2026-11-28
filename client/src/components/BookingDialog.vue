@@ -44,8 +44,8 @@
           <div class="space-y-6" :inert="isReadOnly">
           <BookingMainTab v-if="currentTab === 'Booking'" />
 
-          <!-- PRODUCTS TAB -->
-          <div v-if="currentTab === 'Products'" class="space-y-4">
+          <!-- PRODUCTS TAB (locked once the booking is paid in full) -->
+          <div v-if="currentTab === 'Products'" class="space-y-4" :inert="isPaidLocked || undefined">
             <div
               class="bg-blue-50 border border-blue-100 p-4 rounded-xl flex items-start gap-3"
             >
@@ -193,7 +193,7 @@ Object.assign(later, {
 provide(BookingDialogKey, { ...state, ...client, ...load, ...saving, ...payment, ...removal });
 
 const {
-  t, form, servicesList, productsList, isEditMode, isReadOnly, currentTab, loadingPastId,
+  t, form, servicesList, productsList, isEditMode, isReadOnly, isPaidLocked, currentTab, loadingPastId,
   showRepeatDialog, showClientProfile, currentProfileId, deleteReason, confirmGroup,
 } = state;
 </script>

@@ -7,6 +7,8 @@ const { MONEY_METHODS } = require("../domain/common");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 const { markBooked } = require("../domain/waitlist");
+// A fully paid booking is locked (see checkPaidLock).
+const { PaidLockedError, checkPaidLock, updatePaidNotes, mayEditPaid } = require("../domain/bookings");
 
 module.exports = function appointmentsRouter({
   notForStaff,
@@ -52,6 +54,7 @@ module.exports = function appointmentsRouter({
     if (err instanceof MissingStaffError) return { status: 422, body: { error: "staff_required" } };
     if (err instanceof RepeatedServiceError) return { status: 422, body: { error: "repeated_service", staff_id: err.staffId } };
     if (err instanceof OfflineConflictError) return { status: 409, body: { error: err.code, ...err.details } };
+    if (err instanceof PaidLockedError) return { status: 409, body: { error: "paid_locked" } };
     return null;
   };
   // Creating also answers a refused client self-booking.
@@ -333,7 +336,10 @@ module.exports = function appointmentsRouter({
       const validClientId = safeUUID(req.body.client_id);
       let replacementId = null;
 
-      if (scope !== "series") {
+      // A fully paid booking: only its notes, unless an admin changes it.
+      const paidLock = scope === "series" ? "free" : await checkPaidLock(client, req.shopId, id, req.body, req.user.role);
+
+      if (scope !== "series" && paidLock === "free") {
         await assertBaseVersion(client, req.shopId, id, req.body);
         await assertNoNewOverlaps(client, req.shopId, req.body, id);
         await assertCapacity(client, req.shopId, req.body, id);
@@ -405,6 +411,9 @@ module.exports = function appointmentsRouter({
             req.shopId,
           );
         }
+      } else if (paidLock === "notes") {
+        await assertBaseVersion(client, req.shopId, id, req.body);
+        await updatePaidNotes(client, id, req.shopId, req.body);
       } else {
         // === Case 3: Single Update ===
         await performSingleUpdate(client, id, req.shopId, req.body);
@@ -609,6 +618,14 @@ module.exports = function appointmentsRouter({
       return res.status(400).json({ error: "Two appointment IDs required" });
 
     await withTransaction(async (client) => {
+      // A fully paid booking keeps its time, staff and price: only admins swap it.
+      if (!mayEditPaid(req.user.role)) {
+        const paid = await client.query(
+          "SELECT 1 FROM appointments WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND payment_status = 'paid' LIMIT 1",
+          [[appointment1_id, appointment2_id], req.shopId],
+        );
+        if (paid.rows.length) throw new HttpError(409, { error: "paid_locked" });
+      }
       const q1 = await client.query(
         `SELECT * FROM appointment_services WHERE appointment_id = $1 AND shop_id = $2 ORDER BY id`,
         [appointment1_id, req.shopId],

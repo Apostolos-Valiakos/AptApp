@@ -138,7 +138,7 @@ export const useSchedulerCore = () => {
       const data = await http
         .post("/api/v1/appointments/swap", swapData)
         .catch((e: ApiError) => {
-          throw new Error(e.data?.error || "Swap failed");
+          throw new Error(e.data?.error === "paid_locked" ? t("booking.paidLock.refused") : e.data?.error || "Swap failed");
         });
       if (!data.success) throw new Error(t("scheduler.toasts.swapFailedError"));
 

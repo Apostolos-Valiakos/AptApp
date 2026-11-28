@@ -302,6 +302,9 @@ export const useBookingSave = (state: BookingState, later: Later) => {
     if (data.error === "staff_unavailable") {
       throw new Error(t("booking.validation.staffUnavailable"));
     }
+    if (data.error === "paid_locked") {
+      throw new Error(t("booking.paidLock.refused"));
+    }
     if (data.error === "repeated_service") {
       throw new Error(t("booking.validation.repeatedService"));
     }

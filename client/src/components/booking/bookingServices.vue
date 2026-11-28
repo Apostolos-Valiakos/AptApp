@@ -28,6 +28,7 @@
       ghost-class="drag-ghost"
       :animation="150"
       :force-fallback="true"
+      :disabled="locked"
       class="space-y-4"
       @update:model-value="onReorder"
     >
@@ -41,7 +42,7 @@
       :data-testid="'service-row'"
     >
       <i
-        v-if="rowGroups.length > 1 && service === rowGroup.rows[0]"
+        v-if="!locked && rowGroups.length > 1 && service === rowGroup.rows[0]"
         class="pi pi-bars service-drag-handle absolute left-2 top-2 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 text-sm"
         :title="t('bookingServices.dragToReorder')"
         data-testid="service-drag-handle"
@@ -50,13 +51,15 @@
         class="absolute left-0 top-6 bottom-6 w-1 bg-[var(--p-primary-300)] rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"
       ></div>
       <button
-        v-if="modelValue.length > 1"
+        v-if="!locked && modelValue.length > 1"
         @click="removeService(modelValue.indexOf(service))"
         class="absolute -right-2 -top-2 bg-white p-1 rounded-full shadow border border-gray-200 text-gray-400 hover:text-red-600 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10"
       >
         <i class="pi pi-trash text-xs"></i>
       </button>
 
+      <!-- A locked (paid) booking: everything but the row's note. -->
+      <div :inert="locked || undefined">
       <div class="flex flex-col sm:flex-row gap-4 mb-5">
         <div class="flex-grow">
           <label class="text-xs text-gray-500 block mb-1">{{
@@ -201,6 +204,7 @@
           @update:modelValue="(v: number | null) => (service.persons = v || 1)"
         />
       </div>
+      </div>
 
       <!-- This service's own note, for its staff member (the shop only; the
            booking's notes are for the whole visit). -->
@@ -223,6 +227,7 @@
     </draggable>
 
     <button
+      v-if="!locked"
       @click="addService"
       class="group w-full py-3.5 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center gap-2 text-gray-400 font-semibold hover:border-[var(--p-primary-300)] hover:text-[var(--p-primary-600)] hover:bg-[var(--p-primary-50)] transition-all duration-200"
     >
@@ -278,6 +283,8 @@ const props = defineProps({
   requireStaff: { type: Boolean, default: true },
   shopMinTime: { type: String, default: "00:00" },
   shopMaxTime: { type: String, default: "23:45" },
+  // A booking paid in full: only each row's note can change.
+  locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["update:modelValue"]);

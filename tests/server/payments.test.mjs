@@ -730,3 +730,68 @@ test("a booking still to come is paid when it's the one paid for, or ticked with
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(paidOn(later), 40);
 });
+
+// A fully paid booking is locked: front desk can change only its notes; an
+// admin can still change it (unlocking it in the dialog, or dragging it).
+const asFrontDesk = () => api(PORT, token(ids.admin, "frontdesk"));
+// What the booking dialog sends when it saves this booking unchanged.
+const loadForEdit = async (id) => {
+  const [client_id, status, internal_notes, booking_notes, deposit_amount, payment_status] = sql(
+    DB, `SELECT client_id, status, COALESCE(internal_notes, ''), COALESCE(booking_notes, ''), deposit_amount, payment_status FROM appointments WHERE id = '${id}'`,
+  ).split("|");
+  const services = sql(DB, `SELECT service_id, staff_id, to_char(start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), duration_override, price_override
+                            FROM appointment_services WHERE appointment_id = '${id}' ORDER BY start_time`)
+    .split("\n").filter(Boolean)
+    .map((line) => {
+      const [service_id, staff_id, start_time, duration_override, price_override] = line.split("|");
+      return { service_id, staff_id, start_time, duration_override: Number(duration_override), price_override: Number(price_override) };
+    });
+  return { client_id, status, internal_notes, booking_notes, deposit_amount: Number(deposit_amount), payment_status, save_receipt: true, allow_unavailable: true, services, products: [] };
+};
+const startOf = (id) => sql(DB, `SELECT to_char(min(start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') FROM appointment_services WHERE appointment_id = '${id}'`);
+
+test("a fully paid booking: front desk can change its notes but not its time, staff or services", async () => {
+  const id = await book();
+  await pay(id, 40);
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+  const body = await loadForEdit(id);
+  const before = startOf(id);
+
+  const moved = { ...body, services: body.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 3600e3).toISOString() })) };
+  const r = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, moved);
+  assert.equal(r.status, 409, JSON.stringify(r.data));
+  assert.equal(r.data.error, "paid_locked");
+  assert.equal(startOf(id), before, "not moved");
+
+  const notes = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...body, internal_notes: "πλήρωσε μετρητά" });
+  assert.equal(notes.status, 200, JSON.stringify(notes.data));
+  assert.equal(sql(DB, `SELECT internal_notes FROM appointments WHERE id = '${id}'`), "πλήρωσε μετρητά");
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+  assert.equal(paidOn(id), 40, "the payment is untouched");
+});
+
+test("an admin can still change a paid booking, and front desk can change one that's only part paid", async () => {
+  const id = await book();
+  await pay(id, 40);
+  const body = await loadForEdit(id);
+  // Three weeks later: a slot no other test books.
+  const later = { ...body, services: body.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 21 * 864e5).toISOString() })) };
+  assert.equal((await call("PUT", `/api/v1/appointments/${id}`, later)).status, 200, "admin");
+
+  const part = await book();
+  await pay(part, 10);
+  const partBody = await loadForEdit(part);
+  const partLater = { ...partBody, services: partBody.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 22 * 864e5).toISOString() })) };
+  const r = await asFrontDesk()("PUT", `/api/v1/appointments/${part}`, partLater);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+});
+
+test("front desk can't swap a paid booking with another", async () => {
+  const paid = await book();
+  await pay(paid, 40);
+  const other = await book();
+  const before = startOf(paid);
+  const r = await asFrontDesk()("POST", "/api/v1/appointments/swap", { appointment1_id: paid, appointment2_id: other });
+  assert.equal(r.status, 409, JSON.stringify(r.data));
+  assert.equal(startOf(paid), before);
+});

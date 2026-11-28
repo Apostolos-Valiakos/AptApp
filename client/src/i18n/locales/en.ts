@@ -1766,6 +1766,12 @@ export default {
     eoppyRecurringNote: 'Applies only to the first appointment in a recurring series',
     statusLabel: 'Status',
     blockTime: 'Block time off',
+    paidLock: {
+      banner: 'This booking is paid in full: only its notes can change.',
+      unlock: 'Unlock to edit',
+      unlocked: 'Unlocked: changes will be saved to a paid booking.',
+      refused: 'This booking is paid in full; only an admin can change its time, staff or services.',
+    },
     blockTimeNote: 'Marks this staff member unavailable for this exact time and duration — saved the same way as the time off/day off dialog on the staff page.',
     retailProducts: {
       title: 'Retail Products',

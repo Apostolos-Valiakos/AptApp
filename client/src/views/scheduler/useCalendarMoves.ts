@@ -150,6 +150,7 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
           );
           throw new Error(t(`offline.conflict.${err.error}`));
         }
+        if (err.error === "paid_locked") throw new Error(t("booking.paidLock.refused"));
         throw new Error(err.error || t("scheduler.toasts.updateFailedError"));
       }
       if (refresh)
