@@ -2139,7 +2139,6 @@ export default {
   bookingServices: {
     notes: 'Note for this service',
     notesPlaceholder: 'e.g. pressure on the left shoulder (seen by the shop only)',
-    persons: "Persons",
     dragToReorder: "Drag to reorder",
     outsideHours: 'outside hours',
     overtimeNote: 'Outside working hours ({hours}) · overtime',

@@ -2193,7 +2193,6 @@ export default {
   bookingServices: {
     notes: "Σημείωση για αυτή την υπηρεσία",
     notesPlaceholder: "π.χ. πίεση στον αριστερό ώμο (τη βλέπει μόνο το κατάστημα)",
-    persons: "Άτομα",
     dragToReorder: "Σύρετε για αλλαγή σειράς",
     outsideHours: "εκτός ωραρίου",
     overtimeNote: "Εκτός ωραρίου (ωράριο {hours}) · υπερωρία",
