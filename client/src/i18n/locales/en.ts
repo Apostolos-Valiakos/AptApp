@@ -1280,6 +1280,15 @@ export default {
     failed: "Something went wrong. Please try again.",
   },
   bonus: {
+    calendar: {
+      open: "Calendar: {name}",
+      title: "Completed appointments: {name}",
+      note: "Completed appointments only, the ones the bonus counts. Click one for its details.",
+      services: "Services",
+      total: "Booking value",
+      paid: "Paid",
+      noClient: "No client",
+    },
     title: "Bonus",
     subtitle: "Each staff member's bonus: hours, products, sales target and reviews.",
     rule: "Only completed services count (gaps between them don't). The time past the day's threshold earns either a percentage of the services' price or an amount per extra hour. Products earn their seller's commission, on the day they were sold. The sales target and reviews count per calendar month. All of it is set for each staff member in the staff form.",
