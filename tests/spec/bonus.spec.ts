@@ -768,6 +768,8 @@ describe("BN16 the report says how each service past the threshold was paid", ()
       { id: 1, start_time: "2026-11-10T12:00:00+02:00", service_name: "PURE FACIAL", client_name: null, price: 45, minutes: 120, extra_minutes: 60, bonus: 1.5, how: "percent", base: 30, deduction: 15 },
       { id: 2, start_time: "2026-11-10T14:00:00+02:00", service_name: "Laser 755nm - Πόδια", client_name: null, price: 70, minutes: 60, extra_minutes: 60, bonus: 4, how: "laser", base: 55, deduction: 15 },
       { id: 3, start_time: "2026-11-10T15:00:00+02:00", service_name: "PURE FACIAL", client_name: null, price: 45, minutes: 30, extra_minutes: 30, bonus: 2.2, how: "last", base: 30, deduction: 15 },
+      // Under 30′ (Nov 2026): 10% of its price.
+      { id: 4, start_time: "2026-11-10T15:30:00+02:00", service_name: "Express", client_name: null, price: 25, minutes: 20, extra_minutes: 20, bonus: 2.5, how: "short_percent", base: 10, deduction: 15 },
     ];
     const day = { date: "2026-11-10", kind: "percent", threshold_minutes: 240, percent: 10, amount_per_hour: 0, laser_amount_per_hour: 4, deduction_per_service: 15, last_service_fixed: 2.2, minutes: 390, extra_minutes: 150, bonus: 7.7, services };
     fakeServer({
@@ -783,6 +785,7 @@ describe("BN16 the report says how each service past the threshold was paid", ()
     expect(how[0]).toContain("30,00");
     expect(how[1]).toContain("laser");
     expect(how[2]).toContain(el.bonus.howLast);
+    expect(how[3]).toContain(el.bonus.howShortPercent);
     expect(byTestId("bonus-days-evi")!.textContent).toContain("laser 4 €/ώρα");
   });
 });

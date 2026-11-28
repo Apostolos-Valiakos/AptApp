@@ -1341,6 +1341,7 @@ export default {
     howFixed: "the service's fixed amount",
     howPair: "two services of up to 30' count together as one Holistic (€3.20)",
     howShortEarly: "an aesthetician's service of up to 30': counts before the threshold too",
+    howShortPercent: "a service under 30': 10% of its price",
     package: "Package",
     howDeducted: "percent of {base} after the deduction",
     redemption: "Redemption",

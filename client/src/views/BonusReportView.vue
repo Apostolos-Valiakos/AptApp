@@ -148,6 +148,7 @@
                         <span v-else-if="s.how === 'fixed'" data-testid="bonus-how">· {{ t("bonus.howFixed") }}</span>
                         <span v-else-if="s.how === 'pair'" data-testid="bonus-how">· {{ t("bonus.howPair") }}</span>
                         <span v-else-if="s.how === 'short_early'" data-testid="bonus-how">· {{ t("bonus.howShortEarly") }}</span>
+                        <span v-else-if="s.how === 'short_percent'" data-testid="bonus-how">· {{ t("bonus.howShortPercent") }}</span>
                         <span v-else-if="s.how === 'last'" data-testid="bonus-how">· {{ t("bonus.howLast") }}</span>
                         <span v-else-if="s.deduction" data-testid="bonus-how">· {{ t("bonus.howDeducted", { base: formatMoney(s.base) }) }}</span>
                       </div>
