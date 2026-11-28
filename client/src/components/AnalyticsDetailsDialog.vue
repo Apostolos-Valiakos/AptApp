@@ -68,7 +68,7 @@ import { formatMoney } from "../utils/format";
 
 // The list behind one Analytics tile, for the dates and filters the tile was
 // loaded with (`query`), from GET /reports/finances/details.
-export type DetailKind = "sales" | "payments" | "today" | "debts" | "expenses" | "net" | "cancellations" | "retention";
+export type DetailKind = "payments" | "today" | "debts" | "expenses" | "net" | "cancellations" | "retention";
 type Col = { field: string; type?: "money" | "date" | "datetime" | "method" | "type" | "status" | "line" | "returning"; sortField?: string };
 
 const props = defineProps<{ kind: DetailKind | null; query: string; closeOnEscape?: boolean }>();
@@ -79,7 +79,6 @@ const notify = useNotify();
 
 const money = (field: string): Col => ({ field, type: "money" });
 const COLUMNS: Record<DetailKind, Col[]> = {
-  sales: [{ field: "date", type: "datetime" }, { field: "client" }, { field: "services" }, money("value")],
   debts: [{ field: "date", type: "datetime" }, { field: "client" }, { field: "services" }, money("value"), money("paid"), money("owed")],
   payments: [{ field: "date", type: "datetime" }, { field: "client" }, { field: "method", type: "method" }, { field: "type", type: "type" }, money("amount")],
   today: [{ field: "date", type: "datetime" }, { field: "client" }, { field: "method", type: "method" }, { field: "type", type: "type" }, money("amount")],

@@ -58,31 +58,11 @@
     </button>
   </div>
 
-  <!-- Row 2: sales, debts and clients; "collected today" only when the period is today. -->
+  <!-- Row 2: debts and clients; "collected today" only when the period is today. -->
   <div
     class="kpi-grid grid grid-cols-2 gap-3 sm:gap-6 mb-6"
-    :class="periodIsToday ? 'md:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'"
+    :class="periodIsToday ? 'md:grid-cols-4' : 'md:grid-cols-3'"
   >
-    <!-- Total Sales -->
-    <button
-      type="button"
-      class="text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-6 hover:shadow-md transition cursor-pointer"
-      data-testid="tile-sales"
-      @click="openDetails('sales')"
-    >
-      <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wide mb-1">{{ t("analytics.kpi.totalSales") }}</h4>
-      <Skeleton v-if="loading" height="1.75rem" width="6rem" />
-      <div v-else class="text-2xl font-bold text-gray-800">{{ formatMoney(finances.total_sales) }}</div>
-      <!-- What the total is made of (only the parts that aren't zero). -->
-      <p v-if="!loading && salesParts.length" class="text-xs text-gray-600 mt-1 tabular-nums" data-testid="tile-sales-parts">
-        <span v-for="(p, i) in salesParts" :key="p.key">{{ i ? " · " : "" }}{{ t(`analytics.kpi.salesParts.${p.key}`) }} {{ p.sign }}{{ formatMoney(p.amount) }}</span>
-      </p>
-      <p class="text-xs text-gray-400 mt-1">
-        {{ t("analytics.kpi.totalSalesNote") }} ({{ formatDate(filters.from) }} – {{ formatDate(filters.to) }})
-      </p>
-      <p class="text-[10px] text-gray-400 mt-1 leading-tight">* {{ t("analytics.serviceNote") }}</p>
-    </button>
-
     <!-- Collected Today: only when today is the period looked at -->
     <button
       v-if="periodIsToday"
@@ -142,8 +122,10 @@
 
 <script setup lang="ts">
 // The tiles at the top (most open their list). Row 1 is the period's money:
-// payments in, expenses out, net. Row 2: sales, debts, retention and
-// cancellations, plus "collected today" when the period is today alone.
+// payments in, expenses out, net. Row 2: debts, retention and cancellations,
+// plus "collected today" when the period is today alone. There's no "total
+// sales" tile: the admins found it confusing next to payments, so it was
+// removed (Nov 2026); the server still works the figure out for reports.
 import { computed } from "vue";
 import { formatMoney } from "../../utils/format";
 import { toLocalDateStr } from "../../utils/staffAvailability";
@@ -153,22 +135,6 @@ import { useFinancialsPage } from "./context";
 const {
   loading, filters, finances, analytics, openDetails, formatDate, t,
 } = useFinancialsPage();
-
-// Total sales, part by part: what the bookings cost, products sold on their
-// own, gift cards / packages / memberships sold, less what gift cards and
-// package visits paid on the bookings (counted when sold instead).
-const salesParts = computed(() => {
-  const p = (finances.value as any)?.total_sales_parts;
-  if (!p) return [];
-  return [
-    { key: "services", amount: p.services, sign: "" },
-    { key: "products", amount: Number(p.booking_products || 0) + Number(p.own_products || 0), sign: "+" },
-    { key: "giftCards", amount: p.gift_cards_sold, sign: "+" },
-    { key: "packages", amount: p.packages_sold, sign: "+" },
-    { key: "memberships", amount: p.memberships_sold, sign: "+" },
-    { key: "usedBefore", amount: Number(p.gift_card_used || 0) + Number(p.package_used || 0), sign: "−" },
-  ].filter((x) => Number(x.amount) > 0.004);
-});
 
 // Both dates of the period filter on today ("Σήμερα" sets them so).
 const periodIsToday = computed(() => {
