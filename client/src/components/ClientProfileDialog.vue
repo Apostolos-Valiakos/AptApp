@@ -104,6 +104,8 @@
               <InputText v-model="editForm.last_name" class="w-full" :disabled="clientData.is_walk_in" />
             </div>
           </div>
+          <!-- Clients from before it was required may not have one yet. -->
+          <GenderPicker v-if="!clientData.is_walk_in" v-model="editForm.gender" />
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label
@@ -448,6 +450,7 @@ let profileCount = 0;
 </script>
 
 <script setup lang="ts">
+import GenderPicker from "./GenderPicker.vue";
 import { useNotify } from "../composables/useNotify";
 import { historyBadge, statusKey } from "../utils/appointmentStatus";
 import { MONEY_METHODS, methodChoiceLabel } from "../utils/paymentMethods";

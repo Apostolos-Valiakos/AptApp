@@ -122,6 +122,13 @@ export default {
     selectedB: "Επιλογή Β",
     noTime: "Χωρίς ώρα",
   },
+  // A client's gender (GenderPicker.vue).
+  gender: {
+    label: "Φύλο",
+    female: "Γυναίκα",
+    male: "Άνδρας",
+    required: "Επιλέξτε φύλο",
+  },
   signup: {
     title: "Ολοκλήρωση Εγγραφής",
     subtitle: "Ορίστε έναν κωδικό πρόσβασης για το πορτάλ σας",

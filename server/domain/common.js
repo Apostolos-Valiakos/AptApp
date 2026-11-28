@@ -12,6 +12,11 @@ const safeUUID = (id) => {
 const MONEY_METHODS = ["cash", "CASH", "card", "bank-transfer"];
 
 // Client and service names are kept in capitals, the Greek way (no accents).
+// A client's gender as the screens send it: "female" or "male"; anything
+// else (or nothing) is null.
+const GENDERS = ["female", "male"];
+const genderOf = (value) => (GENDERS.includes(value) ? value : null);
+
 const upperName = (name) => (typeof name === "string" ? name.trim().toLocaleUpperCase("el") : name);
 
 // --- VISIBILITY HELPER ---
@@ -48,6 +53,7 @@ const passwordProblem = (password) =>
   typeof password === "string" && password.length >= 8 && /\d/.test(password) ? null : PASSWORD_RULE;
 
 module.exports = {
+  genderOf,
   MONEY_METHODS,
   passwordProblem,
   safeUUID,

@@ -2,6 +2,7 @@
 // Moved out of server.js; helpers that still live there are handed over when
 // it mounts this router (see "Area routers" near the end of server.js).
 const express = require("express");
+const { genderOf } = require("../domain/common");
 const { asyncHandler, withTransaction } = require("../http");
 const pool = require("../db");
 const bcrypt = require("bcrypt");
@@ -196,6 +197,9 @@ module.exports = function accountRouter({
   router.post("/signup", signupLimiter, asyncHandler(async (req, res) => {
     const { token, password } = req.body;
     if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
+    // Required at sign-up; the client's own answer replaces any guess on file.
+    const gender = genderOf(req.body.gender);
+    if (!gender) return res.status(400).json({ error: "gender_required" });
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     // Only an invite link signs up (a login token has a role, not an email).
     if (isSessionToken(decoded) || !decoded.email || !decoded.clientId) {
@@ -217,6 +221,7 @@ module.exports = function accountRouter({
       `INSERT INTO users (username, password, role, shop_id, client_id) VALUES ($1, $2, 'client', $3, $4)`,
       [decoded.email, hashedPassword, decoded.shopId, decoded.clientId],
     );
+    await pool.query("UPDATE clients SET gender = $1 WHERE id = $2 AND shop_id = $3", [gender, decoded.clientId, decoded.shopId]);
 
     res.json({ success: true });
   }, {

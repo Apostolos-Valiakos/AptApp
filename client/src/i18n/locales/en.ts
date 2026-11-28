@@ -122,6 +122,13 @@ export default {
     selectedB: 'Selected B',
     noTime: 'No time',
   },
+  // A client's gender (GenderPicker.vue).
+  gender: {
+    label: "Gender",
+    female: "Woman",
+    male: "Man",
+    required: "Choose a gender",
+  },
   signup: {
     title: 'Complete Setup',
     subtitle: 'Set a password to access your portal',

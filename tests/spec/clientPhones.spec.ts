@@ -30,6 +30,12 @@ const press = async (testid: string) => {
   await settle();
 };
 
+// The new client's gender (required): "Γυναίκα".
+const pickGender = async () => {
+  [...document.querySelectorAll<HTMLElement>('[data-testid="gender-picker"] button')].find((b) => b.textContent!.includes(el.gender.female))!.click();
+  await settle();
+};
+
 const openPicker = async (routes: Record<string, any> = {}) => {
   saveLogin({ id: "u1", role: "frontdesk", shop_id: "s1" });
   const server = fakeServer({
@@ -43,6 +49,7 @@ const openPicker = async (routes: Record<string, any> = {}) => {
   await press("client-new");
   await type("client-new-first", "Eleni");
   await type("client-new-last", "Papa");
+  await pickGender();
   return { server, picked };
 };
 

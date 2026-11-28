@@ -70,8 +70,8 @@ const scenario = (ids) => {
 
   // --- writes: clients
   add("create client: missing name", "frontdesk", "POST", "/api/v1/clients", { first_name: " ", last_name: "X" });
-  add("create client", "frontdesk", "POST", "/api/v1/clients", { first_name: "Compare", last_name: "Test", phone: "6900000099" }, idem(1));
-  add("create client: replay", "frontdesk", "POST", "/api/v1/clients", { first_name: "Compare", last_name: "Test", phone: "6900000099" }, idem(1));
+  add("create client", "frontdesk", "POST", "/api/v1/clients", { first_name: "Compare", last_name: "Test", phone: "6900000099", gender: "female" }, idem(1));
+  add("create client: replay", "frontdesk", "POST", "/api/v1/clients", { first_name: "Compare", last_name: "Test", phone: "6900000099", gender: "female" }, idem(1));
   add("edit client", "frontdesk", "PUT", "/api/v1/clients/$client1", { first_name: "Compare", last_name: "Edited", phone: "6900000098", email: "" });
   add("edit walk-in", "frontdesk", "PUT", `/api/v1/clients/${ids.walkIn}`, { first_name: "Renamed", last_name: "Walk" });
   add("add debt", "admin", "POST", "/api/v1/clients/$client1/debts", { amount: 25, note: "compare" });

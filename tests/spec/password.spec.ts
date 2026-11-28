@@ -49,11 +49,14 @@ describe("PW2 a client signing up from an invitation", () => {
     expect(submit().disabled).toBe(true);
   });
 
-  test("a password that meets it, typed twice, can be sent", async () => {
+  // Changed (Nov 2026): signing up also asks the client's gender (required).
+  test("a password that meets it, typed twice, can be sent (with the gender chosen)", async () => {
     await open();
     const [pw, confirm] = fields();
     await type(pw, "abcdefg1");
     await type(confirm, "abcdefg1");
+    document.querySelector<HTMLElement>('[data-testid="gender-picker"] button')!.click();
+    await settle();
     expect(submit().disabled).toBe(false);
   });
 });

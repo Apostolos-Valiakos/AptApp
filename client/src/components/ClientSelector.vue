@@ -74,6 +74,7 @@
           }}</label>
           <InputText v-model="newClient.phone" class="w-full" data-testid="client-new-phone" />
         </div>
+        <GenderPicker v-model="newClient.gender" :invalid="genderMissing" />
         <PhoneMatches :matches="phoneMatches" @use="useExistingClient" />
       </div>
       <template #footer>
@@ -102,6 +103,7 @@ import { fetchOrQueue, isOnline } from "../offline/queue";
 import { addCachedClient, searchCachedClients } from "../offline/localData";
 import { usePhoneMatches } from "../composables/usePhoneMatches";
 import PhoneMatches from "./PhoneMatches.vue";
+import GenderPicker from "./GenderPicker.vue";
 
 const props = defineProps({
   allowWalkIn: { type: Boolean, default: false },
@@ -180,7 +182,9 @@ const pickWalkIn = async () => {
 };
 
 const showQuickAdd = ref(false);
-const newClient = ref({ first_name: "", last_name: "", phone: "" });
+const newClient = ref<{ first_name: string; last_name: string; phone: string; gender: string | null }>({ first_name: "", last_name: "", phone: "", gender: null });
+// Shown once Save was pressed without one.
+const genderMissing = ref(false);
 const savingNewClient = ref(false);
 // Clients who already have the phone being typed (see usePhoneMatches).
 const { matches: phoneMatches, checkedOnServer, showMatches, reset: resetPhoneMatches } = usePhoneMatches(
@@ -188,7 +192,8 @@ const { matches: phoneMatches, checkedOnServer, showMatches, reset: resetPhoneMa
 );
 const closeQuickAdd = () => {
   showQuickAdd.value = false;
-  newClient.value = { first_name: "", last_name: "", phone: "" };
+  newClient.value = { first_name: "", last_name: "", phone: "", gender: null };
+  genderMissing.value = false;
   resetPhoneMatches();
 };
 // Closed any other way: the matches go with the dialog.
@@ -205,6 +210,11 @@ const saveNewClient = async () => {
   // syncs (as a conflict), long after the client left.
   if (!newClient.value.first_name.trim() || !newClient.value.last_name.trim()) {
     toast.add({ severity: "error", summary: t("booking.toast.saveFailed"), detail: t("booking.quickAdd.nameRequired"), life: 4000 });
+    return;
+  }
+  // Required for every new client (the server refuses one without it).
+  if (!newClient.value.gender) {
+    genderMissing.value = true;
     return;
   }
   savingNewClient.value = true;

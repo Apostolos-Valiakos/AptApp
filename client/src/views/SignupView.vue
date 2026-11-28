@@ -12,6 +12,7 @@
         </div>
 
         <form class="space-y-6" @submit.prevent="handleSignup">
+          <GenderPicker v-model="gender" />
           <div>
             <label class="block text-sm font-medium text-gray-700"
               >{{ t('signup.password') }}</label
@@ -70,6 +71,7 @@ import { useToast } from "primevue/usetoast";
 import { useI18n } from "vue-i18n";
 import Password from "primevue/password";
 import { passwordOk } from "../utils/password";
+import GenderPicker from "../components/GenderPicker.vue";
 import Button from "primevue/button";
 
 const route = useRoute();
@@ -84,8 +86,10 @@ const loading = ref(false);
 const tokenError = ref(false);
 const token = route.query.token as string;
 
+// Required at sign-up: the client's own answer is saved on their record.
+const gender = ref<string | null>(null);
 const isFormValid = computed(
-  () => passwordOk(password.value) && password.value === confirmPassword.value,
+  () => !!gender.value && passwordOk(password.value) && password.value === confirmPassword.value,
 );
 
 onMounted(() => {
@@ -98,7 +102,7 @@ const handleSignup = async () => {
     const res = await fetch("/api/v1/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, password: password.value }),
+      body: JSON.stringify({ token, password: password.value, gender: gender.value }),
     });
 
     const data = await res.json();
