@@ -48,6 +48,11 @@
             <span class="text-gray-400">
               — {{ sib.services[0]?.staff_name }}</span
             >
+            <span
+              v-if="variationLine(sib.services.map((s: any) => ({ name: s.service_name, variation: s.variation })))"
+              class="block text-xs text-[var(--p-primary-700)] truncate"
+              data-testid="history-variation"
+            >{{ variationLine(sib.services.map((s: any) => ({ name: s.service_name, variation: s.variation }))) }}</span>
           </div>
           <div class="text-sm font-semibold text-gray-800 flex-shrink-0">
             {{ formatMoney(sib.owed) }}
@@ -245,6 +250,7 @@
 <script setup lang="ts">
 // The payment tab: checkout, the way of paying, charging, price changes and refunds.
 import BookingPayments from "../bookingPayments.vue";
+import { variationLine } from "../../../utils/serviceVariations";
 import BookingDiscount from "../BookingDiscount.vue";
 import BookingPackages from "../BookingPackages.vue";
 import BookingGiftCards from "../BookingGiftCards.vue";

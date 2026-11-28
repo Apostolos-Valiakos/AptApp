@@ -142,7 +142,10 @@
           }}
         </div>
         <div class="text-sm font-medium mt-1 flex justify-between gap-2">
-          <span>{{ nextAppointment.service_names }}</span>
+          <span>
+            {{ nextAppointment.service_names }}
+            <span v-if="variationLine(nextAppointment.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(nextAppointment.services_paid) }}</span>
+          </span>
           <PaidAmount
             :paid="nextAppointment.paid"
             :total="Number(nextAppointment.total_service_price || 0) + Number(nextAppointment.total_product_price || 0)"
@@ -163,6 +166,7 @@
 
 <script setup lang="ts">
 import { api } from "../../api/http";
+import { variationLine } from "../../utils/serviceVariations";
 import PaidAmount from "../../components/PaidAmount.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";

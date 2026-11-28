@@ -117,6 +117,7 @@
                 </span>
               </div>
               <div class="text-gray-600 truncate">{{ a.service_names || "—" }}</div>
+              <div v-if="variationLine(a.services_paid)" class="text-xs text-[var(--p-primary-700)] truncate" data-testid="history-variation">{{ variationLine(a.services_paid) }}</div>
               <div v-if="a.staff_names" class="text-xs text-gray-400 truncate">{{ t("clientQuickProfile.with") }} {{ a.staff_names }}</div>
             </div>
             <span class="flex flex-col items-end gap-1 flex-shrink-0">
@@ -157,6 +158,7 @@
 
 <script setup lang="ts">
 import { useNotify } from "../composables/useNotify";
+import { variationLine } from "../utils/serviceVariations";
 import { historyBadge, statusKey } from "../utils/appointmentStatus";
 import { api } from "../api/http";
 import { formatMoney } from "../utils/format";

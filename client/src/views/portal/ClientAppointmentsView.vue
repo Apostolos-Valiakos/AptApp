@@ -74,7 +74,10 @@
               >
             </div>
             <div class="text-sm font-medium mt-1 flex justify-between gap-2">
-              <span>{{ appt.service_names }}</span>
+              <span>
+                {{ appt.service_names }}
+                <span v-if="variationLine(appt.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
+              </span>
               <PaidAmount v-if="appt.status !== 'cancelled'" :paid="appt.paid" :total="totalOf(appt)" class="text-xs" />
             </div>
             <div
@@ -123,7 +126,10 @@
             class="mb-3 pb-3 border-b last:border-0 last:pb-0 last:mb-0"
           >
             <div class="flex items-center justify-between">
-              <span class="text-sm font-medium">{{ appt.service_names }}</span>
+              <span class="text-sm font-medium">
+                {{ appt.service_names }}
+                <span v-if="variationLine(appt.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
+              </span>
               <span
                 :class="[
                   'px-2 py-0.5 rounded-full text-xs font-semibold uppercase',
@@ -367,6 +373,7 @@
 
 <script setup lang="ts">
 import { useNotify } from "../../composables/useNotify";
+import { variationLine } from "../../utils/serviceVariations";
 import { toLocalDateStr } from "../../utils/staffAvailability";
 import { api, ApiError, withMessage } from "../../api/http";
 import { formatMoney } from "../../utils/format";

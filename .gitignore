@@ -20,3 +20,6 @@ scripts/seed_dummy_schedule.js
 # Mutation testing (npm run test:mutation)
 .stryker-tmp/
 /reports/
+ai/
+.idea/
+client/

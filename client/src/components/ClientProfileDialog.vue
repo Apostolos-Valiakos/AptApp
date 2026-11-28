@@ -236,6 +236,9 @@
               <div class="text-sm text-gray-600 mt-1">
                 {{ appt.service_names || t('clientProfile.history.noServices') }}
               </div>
+              <div v-if="variationLine(appt.services_paid)" class="text-xs text-[var(--p-primary-700)] mt-0.5" data-testid="history-variation">
+                {{ variationLine(appt.services_paid) }}
+              </div>
               <div v-if="appt.staff_names" class="text-xs text-gray-400 mt-0.5">
                 {{ appt.staff_names }}
               </div>
@@ -452,6 +455,7 @@ let profileCount = 0;
 <script setup lang="ts">
 import GenderPicker from "./GenderPicker.vue";
 import { useNotify } from "../composables/useNotify";
+import { variationLine } from "../utils/serviceVariations";
 import { historyBadge, statusKey } from "../utils/appointmentStatus";
 import { MONEY_METHODS, methodChoiceLabel } from "../utils/paymentMethods";
 import { api, ApiError, ifRefused, saveBlob, withMessage } from "../api/http";
