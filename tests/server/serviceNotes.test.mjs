@@ -11,7 +11,7 @@ import { SHOP, api, createTestDb, dropTestDb, sql, startServer, token } from "..
 const require = createRequire(import.meta.url);
 const jwt = require("jsonwebtoken");
 const DB = "service_notes_test";
-const PORT = 3217;
+const PORT = 3224;
 let server;
 let admin;
 let portal;

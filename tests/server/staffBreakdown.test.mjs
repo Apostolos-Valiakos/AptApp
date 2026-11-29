@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { SHOP, api, createTestDb, dropTestDb, sql, startServer, token } from "../offline/helpers.mjs";
 
 const DB = "staff_breakdown_test";
-const PORT = 3218;
+const PORT = 3225;
 let server;
 let call;
 const ids = {};
