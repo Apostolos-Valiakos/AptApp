@@ -332,6 +332,7 @@ module.exports = function portalRouter({
                 json_agg(json_build_object(
                   'service_id', aps.service_id,
                   'service_name', s.name,
+                  'variation', NULLIF(btrim(aps.variation_name), ''),
                   'staff_id', aps.staff_id,
                   'staff_name', st.name,
                   'start_time', aps.start_time,

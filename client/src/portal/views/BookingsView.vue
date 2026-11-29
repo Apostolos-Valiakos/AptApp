@@ -21,6 +21,7 @@
             <span class="pp-datebox"><b>{{ new Date(b.start_time).getDate() }}</b><span>{{ monthShort(b.start_time) }}</span></span>
             <span class="flex-1 min-w-0">
               <b class="block line-clamp-2" :class="{ 'line-through': b.status === 'cancelled' }">{{ serviceNames(b) }}</b>
+              <span v-if="variationsOf(b)" class="block pp-small font-semibold text-[var(--portal-accent-text)]" data-testid="history-variation">{{ variationsOf(b) }}</span>
               <span class="block pp-small pp-muted">{{ weekdayTime(b.start_time) }}<span v-if="staffNames(b)"> · {{ staffNames(b) }}</span></span>
             </span>
             <span v-if="b.status === 'cancelled'" class="pp-chip pp-chip-status pp-chip-danger">{{ t("portal.upcoming.cancelled") }}</span>
@@ -39,6 +40,7 @@
             <span class="pp-datebox opacity-75"><b>{{ new Date(b.start_time).getDate() }}</b><span>{{ monthShort(b.start_time) }}</span></span>
             <span class="flex-1 min-w-0">
               <b class="block truncate">{{ serviceNames(b) }}</b>
+              <span v-if="variationsOf(b)" class="block truncate pp-small font-semibold text-[var(--portal-accent-text)]" data-testid="history-variation">{{ variationsOf(b) }}</span>
               <span class="block pp-small pp-muted">
                 <span v-if="staffNames(b)">{{ staffNames(b) }}</span>
                 <!-- Only what the client actually paid, nothing when nothing was. -->
@@ -68,7 +70,7 @@ import { statusKey } from "../../utils/appointmentStatus";
 import { formatDate } from "../../utils/format";
 import BookingDetailSheet from "../components/BookingDetailSheet.vue";
 import OfflineBanner from "../components/OfflineBanner.vue";
-import { usePortalBookingsStore, serviceNames, staffNames } from "../stores/bookings";
+import { usePortalBookingsStore, serviceNames, staffNames, variationsOf } from "../stores/bookings";
 import { usePortalShopStore } from "../stores/shop";
 
 const { t, locale } = useI18n();

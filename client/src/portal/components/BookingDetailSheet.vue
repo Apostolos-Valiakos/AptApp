@@ -9,6 +9,7 @@
     </template>
     <div v-if="booking" class="space-y-4" data-testid="booking-detail">
       <span class="pp-status" :class="statusTone">{{ statusLabel }}</span>
+      <p v-if="variationsOf(booking)" class="font-semibold text-[var(--portal-accent-text)]" data-testid="history-variation">{{ variationsOf(booking) }}</p>
       <div class="pp-kv">
         <i class="pi pi-calendar"></i><span>{{ formatDate(booking.start_time, locale, "weekdayLong") }} · {{ clockTime(booking.start_time) }}–{{ clockTime(booking.end_time) }}</span>
         <template v-if="staffNames(booking)"><i class="pi pi-user"></i><span>{{ staffNames(booking) }}</span></template>
@@ -58,7 +59,7 @@ import PaidAmount from "../../components/PaidAmount.vue";
 import { askConfirm } from "../../utils/confirm";
 import { statusKey } from "../../utils/appointmentStatus";
 import { clockTime, formatDate, formatMoney } from "../../utils/format";
-import { serviceNames, staffNames, type PortalBooking } from "../stores/bookings";
+import { serviceNames, staffNames, variationsOf, type PortalBooking } from "../stores/bookings";
 import { usePortalShopStore } from "../stores/shop";
 import { useBookingExtras } from "../composables/useBookingExtras";
 import { usePortalBookingActions } from "../composables/usePortalBookingActions";

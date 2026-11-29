@@ -3,11 +3,14 @@
 // assistant changes one ("appointments-changed").
 import { defineStore } from "pinia";
 import { api } from "../../api/http";
+import { variationLine } from "../../utils/serviceVariations";
 import { useReminders } from "../native/useReminders";
 
 export type PortalService = {
   service_id: string;
   service_name: string;
+  /** The variation picked (e.g. "2Η ΣΥΝΕΔΡΙΑ"), if any. */
+  variation?: string | null;
   staff_id: string | null;
   staff_name: string | null;
   start_time: string;
@@ -54,6 +57,9 @@ export const clearBookingsCache = () => {
 const GONE = ["cancelled"];
 export const isActive = (b: PortalBooking) => !GONE.includes(b.status);
 export const serviceNames = (b: PortalBooking) => b.services.map((s) => s.service_name).filter(Boolean).join(", ");
+// The line under the services saying which variation was picked, as the staff
+// history shows it (utils/serviceVariations.ts); empty when none was.
+export const variationsOf = (b: PortalBooking) => variationLine(b.services.map((s) => ({ name: s.service_name, variation: s.variation })));
 export const staffNames = (b: PortalBooking) => [...new Set(b.services.map((s) => s.staff_name).filter(Boolean))].join(", ");
 
 export const usePortalBookingsStore = defineStore("portalBookings", {
