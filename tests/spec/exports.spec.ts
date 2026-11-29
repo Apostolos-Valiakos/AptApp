@@ -124,7 +124,7 @@ describe("EX3 the Bonus page: the totals, then a sheet for each staff member", (
         staff_id: "anna", staff_name: "ΑΝΝΑ", days_worked: 1, minutes: 360, extra_minutes: 60, hours_bonus: 6, products_bonus: 1.5, target_bonus: 20, bonus: 27.5,
         days: [{
           date: "2026-11-10", kind: "percent", threshold_minutes: 300, percent: 10, amount_per_hour: 0, minutes: 360, extra_minutes: 60, bonus: 6,
-          services: [{ id: 1, start_time: "2026-11-10T15:00:00+02:00", minutes: 60, extra_minutes: 60, price: 60, bonus: 6, service_name: "Μασάζ", client_name: "MARIA PAPA", is_redemption: false }],
+          services: [{ id: 1, start_time: "2026-11-10T15:00:00+02:00", minutes: 60, extra_minutes: 60, price: 60, bonus: 6, service_name: "Μασάζ", client_name: "MARIA PAPA", room_name: "Δωμάτιο 2", is_redemption: false }],
         }],
         products: [{ id: "p1", day: "2026-11-12", quantity: 1, total_price: 30, cost: 15, base: 15, percent: 10, bonus: 1.5, product_name: "Λάδι", client_name: null }],
         targets: [{ month: "2026-11", sales: 2600, steps: [], reached: { target: 2500, bonus: 20 }, next: null, bonus: 20 }],
@@ -153,7 +153,7 @@ describe("EX3 the Bonus page: the totals, then a sheet for each staff member", (
     const k = el.bonus.staffSheet;
     const anna = sheets[1].rows;
     expect(anna.map((r) => r[k.kind])).toEqual([k.day, k.service, k.product, k.target, k.total]);
-    expect(anna[1]).toMatchObject({ [k.time]: "15:00", [k.item]: "Μασάζ", [k.client]: "MARIA PAPA", [k.extraMinutes]: 60, [k.value]: 60, [el.bonus.bonus]: 6 });
+    expect(anna[1]).toMatchObject({ [k.time]: "15:00", [k.item]: "Μασάζ", [k.client]: "MARIA PAPA", [k.room]: "Δωμάτιο 2", [k.extraMinutes]: 60, [k.value]: 60, [el.bonus.bonus]: 6 });
     expect(anna[2]).toMatchObject({ [el.bonus.date]: "2026-11-12", [k.value]: 30, [el.bonus.bonus]: 1.5 });
     expect(String(anna[2][k.item])).toContain("1 × Λάδι");
     expect(anna[3]).toMatchObject({ [el.bonus.date]: "2026-11", [k.value]: 2600, [el.bonus.bonus]: 20 });

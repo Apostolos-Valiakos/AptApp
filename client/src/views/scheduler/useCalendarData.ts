@@ -93,7 +93,65 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
     } catch {}
   };
 
+  // --- Staff or Rooms view (docs/rooms/ROOMS_PLAN.md §5.3) ---
+  // Rooms: one column per active room, the sauna and the hammam (still staff
+  // members with places) in their own columns, and the lines with no room in
+  // a last column, so nothing disappears. Kept on this device.
+  const CALENDAR_MODE_KEY = "calendarMode";
+  const calendarMode = ref<"staff" | "rooms">(
+    (() => {
+      try {
+        return localStorage.getItem(CALENDAR_MODE_KEY) === "rooms" ? "rooms" : "staff";
+      } catch {
+        return "staff";
+      }
+    })(),
+  );
+  const setCalendarMode = (mode: "staff" | "rooms") => {
+    calendarMode.value = mode;
+    try {
+      localStorage.setItem(CALENDAR_MODE_KEY, mode);
+    } catch {}
+  };
+  const shopRooms = computed<any[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
+  const hasRooms = computed(() => shopRooms.value.some((r: any) => r.is_active));
+  // The month view has no columns: it always shows the bookings as they are.
+  const inRoomsView = computed(() => calendarMode.value === "rooms" && hasRooms.value && currentView.value !== "dayGridMonth");
+  // Column ids in the Rooms view: rooms, places (sauna / hammam) and "no room".
+  const ROOM_COL = "room_";
+  const PLACE_COL = "place_";
+  const NO_ROOM_COL = "no_room";
+  const isPlaceStaff = (staffId: any) =>
+    placesOf(calendarStore.resources.find((r: any) => String(r.id) === String(staffId))) > 1;
+  /** The Rooms view's column for a booking line. */
+  const roomColumnFor = (svc: any) =>
+    isPlaceStaff(svc.staff_id) ? `${PLACE_COL}${svc.staff_id}` : svc.room_id ? `${ROOM_COL}${svc.room_id}` : NO_ROOM_COL;
+  /** What a Rooms view column stands for: { room: id | null } or { place: staff id }. */
+  const columnTarget = (columnId: string | null | undefined): { place?: string; room?: string | null } | null => {
+    const id = String(columnId || "");
+    if (id.startsWith(PLACE_COL)) return { place: id.slice(PLACE_COL.length) };
+    if (id.startsWith(ROOM_COL)) return { room: id.slice(ROOM_COL.length) };
+    if (id === NO_ROOM_COL) return { room: null };
+    return null;
+  };
+  const roomsViewResources = computed(() => {
+    // Rooms turned off still show while a shown booking is in one.
+    const inUse = new Set(
+      (calendarStore.events || []).flatMap((a: any) => (a.services || []).map((s: any) => String(s.room_id || ""))),
+    );
+    const rooms = shopRooms.value
+      .filter((r: any) => r.is_active || inUse.has(String(r.id)))
+      .sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0) || String(a.name).localeCompare(String(b.name)));
+    const places = (calendarStore.resources || []).filter((r: any) => r.is_active && placesOf(r) > 1);
+    return [
+      ...rooms.map((r: any) => ({ id: `${ROOM_COL}${r.id}`, title: r.name, kind: "room", capacity: r.capacity, inactive: !r.is_active })),
+      ...places.map((r: any) => ({ id: `${PLACE_COL}${r.id}`, title: r.name, kind: "place" })),
+      { id: NO_ROOM_COL, title: t("scheduler.rooms.noRoom"), kind: "none" },
+    ];
+  });
+
   const calendarResources = computed(() => {
+    if (inRoomsView.value) return roomsViewResources.value;
     const res = calendarStore.resources;
     if (!Array.isArray(res)) return [];
 
@@ -146,7 +204,7 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   // times, like any staff member's. Marked so narrow ones show the surname.
   const markPlaceCards = (events: any[]) =>
     events.map((e) =>
-      (placesById.value.get(String(e.resourceId)) || 1) > 1
+      (inRoomsView.value ? String(e.resourceId).startsWith(PLACE_COL) : (placesById.value.get(String(e.resourceId)) || 1) > 1)
         ? {
             ...e,
             classNames: [...(e.classNames || []), "fc-place-card"],
@@ -230,9 +288,13 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
             ? `${displayedServiceName} ×${persons}`
             : displayedServiceName;
 
+        // Paid in full: only admins move or resize it (the server refuses
+        // the rest too, see checkPaidLock).
+        const paidLocked = appt.payment_status === "paid" && !["admin", "super_admin"].includes(authStore.user?.role);
         events.push({
           id: `${appt.id}_${index}`,
-          resourceId: svc.staff_id?.toString(),
+          resourceId: inRoomsView.value ? roomColumnFor(svc) : svc.staff_id?.toString(),
+          ...(paidLocked ? { startEditable: false, durationEditable: false } : {}),
           title: `${appt.first_name} - ${serviceLabel}`,
           start: svc.start_time,
           end: endTime,
@@ -277,6 +339,11 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
                 ? outsideWorkingHours(calendarStore.workingHours, calendarStore.resources, svc.staff_id, new Date(svc.start_time), new Date(endTime))
                 : null,
             service_name: serviceLabel,
+            // The line's room (docs/rooms/ROOMS_PLAN.md), on the card and the hover card.
+            room_name: svc.room_name || "",
+            // Who does it: on the card in the Rooms view, and in the hover card.
+            staff_id: svc.staff_id,
+            staff_name: svc.staff_name || "",
             // This service's own note (the hover card shows it).
             service_notes: svc.notes || "",
             persons,
@@ -356,6 +423,7 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   // Multi-day leave only — still a non-interactive background tint, since a
   // leave period isn't a single clickable slot the way a break block is.
   const timeOffBackgroundEvents = computed(() => {
+    if (inRoomsView.value) return [];
     const entries = calendarStore.timeOff;
     if (!Array.isArray(entries)) return [];
 
@@ -405,6 +473,7 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   // tint — so staff can click one to unblock it or change its duration the
   // same way they'd edit any appointment. See eventClick below.
   const breakBlockEvents = computed(() => {
+    if (inRoomsView.value) return [];
     const entries = calendarStore.timeOff;
     if (!Array.isArray(entries)) return [];
 
@@ -450,7 +519,7 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   // working hours — or for whom no version can be resolved as of this date —
   // get no shading at all, exactly as they get no resource-hiding above.
   const workingHoursBackgroundEvents = computed(() => {
-    if (currentView.value !== "resourceTimeGridDay" || !currentStart.value)
+    if (currentView.value !== "resourceTimeGridDay" || !currentStart.value || inRoomsView.value)
       return [];
 
     const dateStr = toLocalDateStr(currentStart.value);
@@ -490,5 +559,5 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
     return events;
   });
 
-  return { isPastDay, isNotWorkingOnDay, staffWithAppointmentsOnDay, isOnLeaveOnDay, SHOW_ALL_STAFF_KEY, readShowAllStaff, showAllStaff, setShowAllStaff, calendarResources, placesById, DID_NOT_HAPPEN, markPlaceCards, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents };
+  return { calendarMode, setCalendarMode, hasRooms, inRoomsView, columnTarget, roomColumnFor, isPlaceStaff, isPastDay, isNotWorkingOnDay, staffWithAppointmentsOnDay, isOnLeaveOnDay, SHOW_ALL_STAFF_KEY, readShowAllStaff, showAllStaff, setShowAllStaff, calendarResources, placesById, DID_NOT_HAPPEN, markPlaceCards, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents };
 };

@@ -768,6 +768,8 @@ describe("BN16 the report says how each service past the threshold was paid", ()
       { id: 1, start_time: "2026-11-10T12:00:00+02:00", service_name: "PURE FACIAL", client_name: null, price: 45, minutes: 120, extra_minutes: 60, bonus: 1.5, how: "percent", base: 30, deduction: 15 },
       { id: 2, start_time: "2026-11-10T14:00:00+02:00", service_name: "Laser 755nm - Πόδια", client_name: null, price: 70, minutes: 60, extra_minutes: 60, bonus: 4, how: "laser", base: 55, deduction: 15 },
       { id: 3, start_time: "2026-11-10T15:00:00+02:00", service_name: "PURE FACIAL", client_name: null, price: 45, minutes: 30, extra_minutes: 30, bonus: 2.2, how: "last", base: 30, deduction: 15 },
+      // Under 30′ (Nov 2026): 10% of its price.
+      { id: 4, start_time: "2026-11-10T15:30:00+02:00", service_name: "Express", client_name: null, price: 25, minutes: 20, extra_minutes: 20, bonus: 2.5, how: "short_percent", base: 10, deduction: 15 },
     ];
     const day = { date: "2026-11-10", kind: "percent", threshold_minutes: 240, percent: 10, amount_per_hour: 0, laser_amount_per_hour: 4, deduction_per_service: 15, last_service_fixed: 2.2, minutes: 390, extra_minutes: 150, bonus: 7.7, services };
     fakeServer({
@@ -783,6 +785,68 @@ describe("BN16 the report says how each service past the threshold was paid", ()
     expect(how[0]).toContain("30,00");
     expect(how[1]).toContain("laser");
     expect(how[2]).toContain(el.bonus.howLast);
+    expect(how[3]).toContain(el.bonus.howShortPercent);
     expect(byTestId("bonus-days-evi")!.textContent).toContain("laser 4 €/ώρα");
+  });
+});
+
+describe("BN17 each staff member's completed appointments on a calendar", () => {
+  // This month's 1st: the Bonus page opens on this month, and the calendar
+  // on its 1st (the month, and the week holding the 1st).
+  const now = new Date();
+  const at = (hh: number) => new Date(now.getFullYear(), now.getMonth(), 1, hh, 0).toISOString();
+  const appt = (id: string, status: string, client: string, lines: [string, string, number][]) => ({
+    id, status, is_block: false, first_name: client, last_name: "", client_phone: "6900000000",
+    total_cost: lines.reduce((sum, [, , price]) => sum + price, 0), deposit_amount: 0, internal_notes: null,
+    services: lines.map(([staff_id, service_name, price], i) => ({
+      staff_id, service_name, charged: price, price, duration_minutes: 60, start_time: at(10 + i), hidden: null,
+    })),
+  });
+
+  test("the icon opens a month calendar with only their completed appointments; one opens its details", async () => {
+    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
+    fakeServer({
+      "GET /api/v1/reports/bonus": { body: report },
+      "GET /api/v1/appointments": {
+        body: [
+          appt("done", "completed", "MARIA", [["anna", "Μασάζ", 30]]),
+          appt("coming", "confirmed", "SOFIA", [["anna", "Μασάζ", 30]]),
+          appt("other", "completed", "NIKI", [["eleni", "Πρόσωπο", 40]]),
+          appt("shared", "completed", "KATE", [["eleni", "Σάουνα", 10], ["anna", "Ολιστικό", 35]]),
+        ],
+      },
+    });
+    mountScreen(BonusReportView);
+    await settle();
+    byTestId("bonus-calendar-anna")!.click();
+    await settle();
+    await settle();
+    const calendar = byTestId("staff-calendar")!;
+    expect(calendar.textContent).toContain(el.bonus.calendar.title.replace("{name}", "ΑΝΝΑ"));
+    // The month shows the service (what the bonus is about), not the client.
+    const events = [...calendar.querySelectorAll(".fc-event")].map((e) => e.textContent!);
+    expect(events).toHaveLength(2);
+    expect(events.join()).toContain("Μασάζ"); // MARIA's
+    expect(events.join()).toContain("Ολιστικό"); // KATE's, ΑΝΝΑ's line only
+    expect(events.join()).not.toContain("Σάουνα"); // KATE's other line was ΕΛΕΝΗ's
+    expect(events.join()).not.toContain("MARIA");
+    expect(events.join()).not.toContain("Πρόσωπο"); // NIKI's, someone else's
+    for (const view of ["timeGridWeek", "timeGridDay", "dayGridMonth"]) expect(calendar.querySelector(`.fc-${view}-button`)).not.toBeNull();
+    // The week shows the service too, never the client.
+    calendar.querySelector<HTMLElement>(".fc-timeGridWeek-button")!.click();
+    await settle();
+    const week = [...calendar.querySelectorAll(".fc-event")].map((e) => e.textContent!).join();
+    expect(week).toContain("Ολιστικό");
+    expect(week).not.toContain("KATE");
+    calendar.querySelector<HTMLElement>(".fc-dayGridMonth-button")!.click();
+    await settle();
+
+    [...calendar.querySelectorAll<HTMLElement>(".fc-event")].find((e) => e.textContent!.includes("Ολιστικό"))!.click();
+    await settle();
+    const details = byTestId("staff-calendar-details")!.textContent!;
+    expect(byTestId("staff-calendar-details")!.closest(".p-dialog")!.textContent).toContain("KATE"); // the client is in the details
+    expect(details).toContain("Ολιστικό");
+    expect(details).not.toContain("Σάουνα");
+    expect(details).toContain("45,00"); // the booking's value
   });
 });

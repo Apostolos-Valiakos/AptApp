@@ -1,7 +1,28 @@
 <template>
   <div v-if="currentTab === 'Booking'" class="space-y-6">
+    <!-- Paid in full: the details are locked, the notes aren't. An admin can unlock. -->
+    <div
+      v-if="isPaidLocked || paidUnlocked"
+      class="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm"
+      :class="isPaidLocked ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-800'"
+      data-testid="paid-lock"
+    >
+      <i class="pi" :class="isPaidLocked ? 'pi-lock' : 'pi-lock-open'"></i>
+      <span class="flex-1 min-w-0">{{ isPaidLocked ? t("booking.paidLock.banner") : t("booking.paidLock.unlocked") }}</span>
+      <Button
+        v-if="isPaidLocked && canUnlockPaid"
+        :label="t('booking.paidLock.unlock')"
+        icon="pi pi-lock-open"
+        size="small"
+        outlined
+        severity="secondary"
+        data-testid="paid-unlock"
+        @click="paidUnlocked = true"
+      />
+    </div>
+
     <!-- Client selector -->
-    <div class="space-y-2">
+    <div class="space-y-2" :inert="isPaidLocked || undefined">
       <label
         class="text-xs font-bold text-gray-500 uppercase tracking-wider"
         >{{ t("booking.clientLabel") }}</label
@@ -81,11 +102,13 @@
       :requireStaff="true"
       :shopMinTime="props.shopMinTime"
       :shopMaxTime="props.shopMaxTime"
+      :locked="isPaidLocked"
     />
 
     <!-- Status + Block time -->
     <div
       class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-gray-100"
+      :inert="isPaidLocked || undefined"
     >
       <div>
         <label
@@ -128,6 +151,7 @@
 
 <script setup lang="ts">
 // The booking tab: the client, the services, the status and blocking the time.
+// Locked (all but the notes) once the booking is paid in full.
 import ClientSelector from "../../ClientSelector.vue";
 import BookingServices from "../bookingServices.vue";
 import { statusDot } from "../../../utils/appointmentStatus";
@@ -137,5 +161,6 @@ import { useBookingDialog } from "./context";
 const {
   props, t, form, servicesList, currentStaffId, selectedClient, groupedWithTime, isWalkInSelected,
   hiddenPart, isHiddenRow, currentTab, statusOptions, onClientPicked, clearSelectedClient, openClientProfile,
+  isPaidLocked, paidUnlocked, canUnlockPaid,
 } = useBookingDialog();
 </script>

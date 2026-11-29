@@ -43,7 +43,7 @@
               <span class="flex-shrink-0 tabular-nums">{{ timeOf(s.start) }}</span>
               <span class="min-w-0">
                 {{ s.service }}
-                <span v-if="s.staff" class="block text-xs font-normal text-gray-500">{{ s.staff }}</span>
+                <span v-if="s.staff || !s.inPlace" class="block text-xs font-normal text-gray-500" data-testid="hover-day-staff-room">{{ [s.staff, s.inPlace ? "" : s.room || t("scheduler.hoverCard.noRoom")].filter(Boolean).join(" · ") }}</span>
                 <span v-if="s.notes" class="block text-xs font-normal italic text-gray-600 whitespace-pre-line" data-testid="hover-service-note">
                   <i class="pi pi-comment text-[10px] mr-1"></i>{{ s.notes }}
                 </span>
@@ -53,6 +53,13 @@
           <div v-else class="flex text-sm">
             <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.service") }}</span>
             <span class="text-gray-900 font-medium">{{ appointment.service_name }}</span>
+          </div>
+          <!-- The hovered service's room (docs/rooms/ROOMS_PLAN.md), always:
+               "no room" when it has none. Not for the sauna / hammam, a place
+               of its own. -->
+          <div v-if="!appointment.in_place" class="flex text-sm" data-testid="hover-room">
+            <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.room") }}</span>
+            <span class="font-medium" :class="appointment.room_name ? 'text-gray-900' : 'text-gray-400'">{{ appointment.room_name || t("scheduler.hoverCard.noRoom") }}</span>
           </div>
           <!-- The hovered service's own note. -->
           <div v-if="!otherServicesThatDay && appointment.service_notes" class="flex text-sm" data-testid="hover-service-note">

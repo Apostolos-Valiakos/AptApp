@@ -1,14 +1,18 @@
 // The staff bonus. A day's completed services earn under the staff member's
 // rule for that day, one of two kinds:
-// - percent: services are added up in order of start time (gaps don't count,
-//   overlapping services each count in full); the service time past the
+// - percent: services booked for an hour or more are added up first, in order
+//   of start time, then the shorter ones in theirs ("moved to the end", so the
+//   threshold is reached with the long ones; gaps don't count, overlapping
+//   services each count in full); the service time past the
 //   threshold earns the percent of that time's share of the service's price,
 //   less the rule's deduction per service (never below 0). With a laser amount
 //   set, laser services (see isLaser) earn it per hour of their time past the
 //   threshold instead. With a fixed short-part amount set (last_service_fixed),
 //   any service that isn't laser with 30 minutes or less of it past the
 //   threshold, wherever it is in the day, earns that amount instead (e.g.
-//   €2.20). Same-moment services:
+//   €2.20), except one booked for under 30 minutes, which earns 10% of its
+//   price instead (pairs of short services past the threshold still earn
+//   together, see SHORT_PAIR_BONUS). Same-moment services:
 //   the cheaper one counts first. Each service's bonus is rounded to the cent.
 // - per_hour: the time worked (gaps don't count, overlapping time counts once)
 //   past the threshold earns a fixed amount an hour, in proportion for part of
@@ -155,12 +159,23 @@ const byStart = (a, b) =>
 // Each service's bonus says how it was worked out (`how`): "percent" of its
 // price less the deduction (`base`), "laser" at the amount per hour, "fixed"
 // at the service's own fixed amount (bonus_fixed, e.g. a diagnostic
-// appointment), or "last" at the rule's fixed amount for a service with 30
-// minutes or less past the threshold (any of the day's, not only the last).
+// appointment), "short_percent" at 10% of the whole price for a service
+// booked for under 30 minutes, or "last" at the rule's fixed amount for a
+// service with 30 minutes or less past the threshold (any of the day's, not
+// only the last).
 // Two short services (30 minutes or less) past the threshold earn together
 // what one Holistic does: 10% of €32.
 const SHORT_PAIR_BONUS = 3.2;
 const SHORT_SERVICE_MAX_MINUTES = 30;
+// A service booked for less than an hour doesn't count towards reaching the
+// threshold: it's counted after the day's longer ones. One booked for under
+// half an hour, past the threshold and not paired, earns this percent of its
+// whole price ("short_percent") instead of the fixed amount.
+const LONG_SERVICE_MINUTES = 60;
+const UNDER_HALF_HOUR = 30;
+const SHORT_SERVICE_PERCENT = 10;
+/** How long a service was booked for (its counted minutes when that isn't known). */
+const bookedOf = (s) => Number(s.booked_minutes ?? s.minutes) || 0;
 
 /**
  * A percent-kind day. `opts.aesthetician`: an aesthetician's short services
@@ -170,7 +185,9 @@ const SHORT_SERVICE_MAX_MINUTES = 30;
  * half each ("pair"); an odd one left over is worked out as any other.
  */
 const percentDay = (sorted, rule, opts = {}) => {
-  const counted = sorted.filter((s) => (Number(s.minutes) || 0) > 0);
+  const timed = sorted.filter((s) => (Number(s.minutes) || 0) > 0);
+  // The hour-or-longer services first, then the shorter ones, each in time order.
+  const counted = [...timed.filter((s) => bookedOf(s) >= LONG_SERVICE_MINUTES), ...timed.filter((s) => bookedOf(s) < LONG_SERVICE_MINUTES)];
   const deduction = Number(rule.deduction_per_service || 0);
   let worked = 0;
   // Each service's minutes past the threshold, in order.
@@ -182,7 +199,8 @@ const percentDay = (sorted, rule, opts = {}) => {
     const laser = rule.laser_amount_per_hour != null && isLaser(s);
     const fixed = !laser && s.bonus_fixed != null;
     const short = !laser && !fixed && minutes <= SHORT_SERVICE_MAX_MINUTES;
-    return { s, minutes, past, laser, fixed, short };
+    const underHalfHour = !laser && !fixed && bookedOf(s) < UNDER_HALF_HOUR;
+    return { s, minutes, past, laser, fixed, short, underHalfHour };
   });
   // The short services wholly past the threshold, paired in time order; an
   // odd last one stays unpaired.
@@ -211,6 +229,9 @@ const percentDay = (sorted, rule, opts = {}) => {
     } else if (paired.has(l)) {
       amount = round2(SHORT_PAIR_BONUS / 2);
       how = "pair";
+    } else if (l.underHalfHour) {
+      amount = round2((Number(s.price) * SHORT_SERVICE_PERCENT) / 100);
+      how = "short_percent";
     } else if (rule.last_service_fixed != null && past <= LAST_SERVICE_MAX_MINUTES) {
       amount = round2(rule.last_service_fixed);
       how = "last";

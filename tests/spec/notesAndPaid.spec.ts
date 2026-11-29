@@ -12,6 +12,7 @@ import ClientProfileDialog from "../../client/src/components/ClientProfileDialog
 import Tooltip from "primevue/tooltip";
 import { clearOfflineData } from "../../client/src/offline/queue";
 import { i18n } from "../../client/src/i18n";
+import el from "../../client/src/i18n/locales/el";
 import { fakeServer, mountScreen, saveLogin, settle, type Handler } from "./helpers";
 
 const MONDAY = "2026-11-02";
@@ -190,8 +191,27 @@ describe("NP4 the calendar's hover card", () => {
       notes: pick("hover-client-notes").exists() ? pick("hover-client-notes").text() : null,
       payment: pick("hover-payment").text().replace(/\s+/g, " "),
       serviceNotes: wrapper.findAll('[data-testid="hover-service-note"]').map((n) => n.text()),
+      room: pick("hover-room").exists() ? pick("hover-room").text() : null,
+      dayLines: wrapper.findAll('[data-testid="hover-day-staff-room"]').map((n) => n.text()),
     };
   };
+
+  test("shows the hovered line's room in every case: \"no room\" when it has none, nothing for the sauna", () => {
+    expect(card("admin", { room_name: "Αίθουσα 1" }).room).toContain("Αίθουσα 1");
+    expect(card("admin", { room_name: "" }).room).toContain(el.scheduler.hoverCard.noRoom);
+    expect(card("admin", { room_name: "", in_place: true }).room).toBeNull();
+    // With the day's other services listed too.
+    const day = card("admin", {
+      room_name: "Αίθουσα 1",
+      day_services: [
+        { id: "a1_0", start: new Date(`${MONDAY}T14:00:00`), service: "Sauna", staff: "ΣΑΟΥΝΑ", room: "", inPlace: true },
+        { id: "a1_1", start: new Date(`${MONDAY}T14:30:00`), service: "Holistic", staff: "Ευαγγελία", room: "" },
+        { id: "a1_2", start: new Date(`${MONDAY}T15:30:00`), service: "Holistic", staff: "Ευαγγελία", room: "Αίθουσα 1", current: true },
+      ],
+    });
+    expect(day.room).toContain("Αίθουσα 1");
+    expect(day.dayLines).toEqual(["ΣΑΟΥΝΑ", `Ευαγγελία · ${el.scheduler.hoverCard.noRoom}`, "Ευαγγελία · Αίθουσα 1"]);
+  });
 
   test("shows the hovered service's own note, and each one's in the day's list", () => {
     expect(card("admin", { service_notes: "Pressure on the left shoulder" }).serviceNotes[0]).toContain("Pressure on the left shoulder");

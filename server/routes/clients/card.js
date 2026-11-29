@@ -72,7 +72,7 @@ module.exports = function cardRouter({
           ), 0) as total_product_price,
           
           (
-            SELECT string_agg(s.name, ', ') 
+            SELECT string_agg(btrim(s.name), ', ' ORDER BY aps.start_time) 
             FROM appointment_services aps 
             JOIN services s ON aps.service_id = s.id 
             WHERE aps.appointment_id = a.id
@@ -88,7 +88,8 @@ module.exports = function cardRouter({
           a.payment_status,
           (
             SELECT COALESCE(json_agg(json_build_object(
-              'name', s.name,
+              'name', btrim(s.name),
+              'variation', NULLIF(btrim(aps.variation_name), ''),
               'staff', st.name,
               'notes', aps.notes,
               'charged', COALESCE(aps.price_override, s.price, 0),
@@ -179,7 +180,8 @@ module.exports = function cardRouter({
            ) as total_cost,
            COALESCE((
              SELECT json_agg(json_build_object(
-               'service_name', s.name,
+               'service_name', btrim(s.name),
+               'variation', NULLIF(btrim(aps.variation_name), ''),
                'staff_name', st.name,
                'start_time', aps.start_time
              ) ORDER BY aps.start_time ASC)

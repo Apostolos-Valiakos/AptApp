@@ -1,5 +1,5 @@
 // The Analytics page's tiles: the period's money in one row first (payments
-// in, expenses out, net), then sales, debts, retention and cancellations;
+// in, expenses out, net), then debts, retention and cancellations;
 // "collected today" only when the period is today alone. AN1–AN2.
 import { describe, expect, test } from "vitest";
 import { defineComponent, h, provide, ref } from "vue";
@@ -52,12 +52,16 @@ describe("AN1 the period's money is the first row: in, out and what's left", () 
     expect(opened).toEqual(["net"]);
   });
 
-  test("sales, debts, retention and cancellations follow", async () => {
+  // Changed on the owner's request (Nov 2026): no "total sales" tile any more,
+  // it confused the admins.
+  test("debts, retention and cancellations follow; no total sales tile", async () => {
     await mountTiles(new Date(2026, 10, 1), new Date(2026, 10, 30));
-    for (const id of ["tile-sales", "tile-debts", "tile-retention", "tile-cancellations"]) {
+    for (const id of ["tile-debts", "tile-retention", "tile-cancellations"]) {
       expect(byTestId(id)).not.toBeNull();
       expect(byTestId("kpi-money-row")!.contains(byTestId(id))).toBe(false);
     }
+    expect(byTestId("tile-sales")).toBeNull();
+    expect(document.body.textContent).not.toContain("Σύνολο Πωλήσεων");
   });
 });
 

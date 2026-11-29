@@ -155,6 +155,8 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
           price_override: Number(s.price || 0),
           variation_name: resolvedVariationName || null,
           combo_service_id: s.combo_service_id || null,
+          // The line's room (docs/rooms/ROOMS_PLAN.md), kept as it was.
+          room_id: s.room_id || null,
           persons: personsOf(s),
           // This service's own note, for its staff member (shop only).
           notes: s.notes || "",
@@ -329,6 +331,8 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
             duration_override: chosen ? Number(chosen.duration_minutes) || 60 : draggedDurationMinutes,
             price_override: chosen ? Number(chosen.price) || 0 : 0,
             ...(chosen ? { _label: chosen.name } : {}),
+            // Opened from a room's column (the Rooms view): that room, or none.
+            ...(val && "room_id" in val ? { room_id: val.room_id ?? null } : {}),
           },
         ];
 

@@ -4,7 +4,7 @@
 // once by BookingDialog.vue; its parts (useBookingClient, useBookingLoad,
 // useBookingSave, useBookingPayment, useBookingDelete) and its components
 // (see context.ts) all work on this one copy.
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
@@ -73,6 +73,15 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
   const isBlockEdit = computed(() => !!form.value.time_off_id);
   // Plain staff only read a booking; the server refuses their changes too.
   const isReadOnly = computed(() => authStore.isStaff);
+  // A booking paid in full is locked: only its notes change, unless an admin
+  // or super admin unlocks it (the server refuses the rest too: checkPaidLock).
+  // It locks as soon as a payment settles it, and opens locked every time.
+  const canUnlockPaid = computed(() => ["admin", "super_admin"].includes(authStore.user?.role));
+  const paidUnlocked = ref(false);
+  const isPaidLocked = computed(
+    () => !!form.value.id && !form.value.is_block && form.value.payment_status === "paid" && !paidUnlocked.value,
+  );
+  watch(() => form.value.id, () => (paidUnlocked.value = false));
 
   // A staff member is required per service row — every block needs to land on
   // a specific person's calendar column. A time-off block still needs exactly
@@ -257,7 +266,7 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
   return {
     props, emit, dialogVisible, confirm, confirmGroup, toast, notify, t, locale, authStore,
     form, servicesList, productsList, isRecurring, recurrenceForm, currentStaffId,
-    isEditMode, isBlockEdit, isReadOnly, missingStaffService, canSaveBooking, canRepeatBooking,
+    isEditMode, isBlockEdit, isReadOnly, isPaidLocked, paidUnlocked, canUnlockPaid, missingStaffService, canSaveBooking, canRepeatBooking,
     originalServices, originalSnapshot, originalDiscountAmount, currentVersion, savedStatus,
     selectedClient, clientNotesDraft, walkInClientId, groupedWithTime, isWalkInSelected, showClientProfile, currentProfileId,
     siblingAppointments, selectedSiblingIds, siblingsLoading, canCombineDayPayment, selectedSiblingsTotal,

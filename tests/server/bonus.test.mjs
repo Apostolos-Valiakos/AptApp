@@ -402,7 +402,9 @@ test("past the threshold, every two services of 30' or less earn €3.20 togethe
   const day = (await report("2030-09-08", "2030-09-08")).data.staff.find((x) => x.staff_id === staffId).days[0];
   const got = day.services.filter((x) => x.bonus > 0).map((x) => [x.minutes, x.how, x.bonus]);
   // The odd short one: what it would earn anyway (the €2.20 for a short service past the threshold).
-  assert.deepEqual(got, [[30, "pair", 1.6], [30, "pair", 1.6], [30, "last", 2.2], [60, "percent", 4]]);
+  // Changed (Nov 2026): services under an hour count after the longer ones,
+  // so the 10:30 hour comes first; the same amounts, another order.
+  assert.deepEqual(got, [[60, "percent", 4], [30, "pair", 1.6], [30, "pair", 1.6], [30, "last", 2.2]]);
   assert.equal(day.bonus, 9.4);
 });
 

@@ -7,6 +7,8 @@ const { MONEY_METHODS } = require("../domain/common");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 const { markBooked } = require("../domain/waitlist");
+// A fully paid booking is locked (see checkPaidLock).
+const { PaidLockedError, checkPaidLock, updatePaidNotes, mayEditPaid, InvalidRoomError } = require("../domain/bookings");
 
 module.exports = function appointmentsRouter({
   notForStaff,
@@ -52,6 +54,8 @@ module.exports = function appointmentsRouter({
     if (err instanceof MissingStaffError) return { status: 422, body: { error: "staff_required" } };
     if (err instanceof RepeatedServiceError) return { status: 422, body: { error: "repeated_service", staff_id: err.staffId } };
     if (err instanceof OfflineConflictError) return { status: 409, body: { error: err.code, ...err.details } };
+    if (err instanceof PaidLockedError) return { status: 409, body: { error: "paid_locked" } };
+    if (err instanceof InvalidRoomError) return { status: 422, body: { error: "invalid_room", room_id: err.roomId } };
     return null;
   };
   // Creating also answers a refused client self-booking.
@@ -197,6 +201,9 @@ module.exports = function appointmentsRouter({
               'start_time', aps.start_time,
               'persons', aps.persons,
               'notes', aps.notes,
+              'room_id', aps.room_id,
+              'room_name', rm.name,
+              'room_color', rm.color,
               'charged', COALESCE(aps.price_override, s.price, 0),
               'paid_with', (SELECT paid_with FROM appointment_service_payments WHERE appointment_service_id = aps.id),
               'hidden', (SELECT json_build_object('cash', hidden_cash, 'card', hidden_card, 'both', hidden_both)
@@ -207,6 +214,7 @@ module.exports = function appointmentsRouter({
             LEFT JOIN services cs ON aps.combo_service_id = cs.id
             LEFT JOIN service_categories sc ON sc.shop_id = s.shop_id AND sc.name = s.category
             LEFT JOIN staff st ON aps.staff_id = st.id
+            LEFT JOIN rooms rm ON rm.id = aps.room_id
             WHERE aps.appointment_id = a.id
           ), '[]') as services,
           COALESCE((
@@ -333,7 +341,10 @@ module.exports = function appointmentsRouter({
       const validClientId = safeUUID(req.body.client_id);
       let replacementId = null;
 
-      if (scope !== "series") {
+      // A fully paid booking: only its notes, unless an admin changes it.
+      const paidLock = scope === "series" ? "free" : await checkPaidLock(client, req.shopId, id, req.body, req.user.role);
+
+      if (scope !== "series" && paidLock === "free") {
         await assertBaseVersion(client, req.shopId, id, req.body);
         await assertNoNewOverlaps(client, req.shopId, req.body, id);
         await assertCapacity(client, req.shopId, req.body, id);
@@ -405,6 +416,9 @@ module.exports = function appointmentsRouter({
             req.shopId,
           );
         }
+      } else if (paidLock === "notes") {
+        await assertBaseVersion(client, req.shopId, id, req.body);
+        await updatePaidNotes(client, id, req.shopId, req.body);
       } else {
         // === Case 3: Single Update ===
         await performSingleUpdate(client, id, req.shopId, req.body);
@@ -499,7 +513,7 @@ module.exports = function appointmentsRouter({
               (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id),
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object(
-                         'service', s.name, 'variation', aps.variation_name, 'staff', st.name,
+                         'service', s.name, 'variation', aps.variation_name, 'staff', st.name, 'room', rm.name,
                          'start_time', aps.start_time,
                          'duration_minutes', COALESCE(aps.duration_override, s.duration_minutes),
                          'price', COALESCE(aps.price_override, s.price, 0)
@@ -507,6 +521,7 @@ module.exports = function appointmentsRouter({
                 FROM appointment_services aps
                 LEFT JOIN services s ON s.id = aps.service_id
                 LEFT JOIN staff st ON st.id = aps.staff_id
+                LEFT JOIN rooms rm ON rm.id = aps.room_id
                 WHERE aps.appointment_id = a.id), '[]'::jsonb),
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('product', p.name, 'quantity', ps.quantity, 'price', ps.total_price))
@@ -609,6 +624,14 @@ module.exports = function appointmentsRouter({
       return res.status(400).json({ error: "Two appointment IDs required" });
 
     await withTransaction(async (client) => {
+      // A fully paid booking keeps its time, staff and price: only admins swap it.
+      if (!mayEditPaid(req.user.role)) {
+        const paid = await client.query(
+          "SELECT 1 FROM appointments WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND payment_status = 'paid' LIMIT 1",
+          [[appointment1_id, appointment2_id], req.shopId],
+        );
+        if (paid.rows.length) throw new HttpError(409, { error: "paid_locked" });
+      }
       const q1 = await client.query(
         `SELECT * FROM appointment_services WHERE appointment_id = $1 AND shop_id = $2 ORDER BY id`,
         [appointment1_id, req.shopId],
@@ -627,7 +650,7 @@ module.exports = function appointmentsRouter({
         // service_id doesn't change, only which appointment this row's
         // time/price/duration/variation is now attached to.
         await client.query(
-          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8 WHERE id=$5`,
+          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8, room_id=$9 WHERE id=$5`,
           [
             s2[i].start_time,
             s2[i].staff_id,
@@ -637,10 +660,11 @@ module.exports = function appointmentsRouter({
             s2[i].list_price,
             s2[i].variation_name,
             s2[i].combo_service_id,
+            s2[i].room_id,
           ],
         );
         await client.query(
-          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8 WHERE id=$5`,
+          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8, room_id=$9 WHERE id=$5`,
           [
             s1[i].start_time,
             s1[i].staff_id,
@@ -650,6 +674,7 @@ module.exports = function appointmentsRouter({
             s1[i].list_price,
             s1[i].variation_name,
             s1[i].combo_service_id,
+            s1[i].room_id,
           ],
         );
       }

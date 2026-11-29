@@ -646,6 +646,8 @@ app.use(
     publicActionLimiter,
   }),
 );
+// The shop's rooms (docs/rooms/ROOMS_PLAN.md).
+app.use("/api/v1", require("./routes/rooms")({ authenticateToken, pool, safeUUID }));
 app.use(
   "/api/v1",
   require("./routes/debts")({

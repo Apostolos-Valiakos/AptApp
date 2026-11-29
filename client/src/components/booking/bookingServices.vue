@@ -28,6 +28,7 @@
       ghost-class="drag-ghost"
       :animation="150"
       :force-fallback="true"
+      :disabled="locked"
       class="space-y-4"
       @update:model-value="onReorder"
     >
@@ -41,7 +42,7 @@
       :data-testid="'service-row'"
     >
       <i
-        v-if="rowGroups.length > 1 && service === rowGroup.rows[0]"
+        v-if="!locked && rowGroups.length > 1 && service === rowGroup.rows[0]"
         class="pi pi-bars service-drag-handle absolute left-2 top-2 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 text-sm"
         :title="t('bookingServices.dragToReorder')"
         data-testid="service-drag-handle"
@@ -50,13 +51,15 @@
         class="absolute left-0 top-6 bottom-6 w-1 bg-[var(--p-primary-300)] rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"
       ></div>
       <button
-        v-if="modelValue.length > 1"
+        v-if="!locked && modelValue.length > 1"
         @click="removeService(modelValue.indexOf(service))"
         class="absolute -right-2 -top-2 bg-white p-1 rounded-full shadow border border-gray-200 text-gray-400 hover:text-red-600 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10"
       >
         <i class="pi pi-trash text-xs"></i>
       </button>
 
+      <!-- A locked (paid) booking: everything but the row's note. -->
+      <div :inert="locked || undefined">
       <div class="flex flex-col sm:flex-row gap-4 mb-5">
         <div class="flex-grow">
           <label class="text-xs text-gray-500 block mb-1">{{
@@ -185,21 +188,24 @@
         </div>
       </div>
 
-      <!-- A shared place (the sauna, the hammam) takes several persons; one
-           row can be for a few of them together. -->
-      <div v-if="placesFor(service.staff_id) > 1" class="mt-4 flex items-center gap-3">
-        <label class="text-xs text-gray-500">{{ t("bookingServices.persons") }}</label>
-        <InputNumber
-          :modelValue="personsOf(service)"
-          :min="1"
-          :max="99"
-          showButtons
-          buttonLayout="horizontal"
-          class="p-inputtext-sm"
-          inputClass="w-12 text-center"
-          data-testid="service-persons"
-          @update:modelValue="(v: number | null) => (service.persons = v || 1)"
+      <!-- The line's room (docs/rooms/ROOMS_PLAN.md): any active room, the
+           first one filled in for a new line. A room is always available
+           while it's active: nothing counts who's in it. Not for the sauna
+           and hammam, still staff members with their own places. -->
+      <div v-if="roomOptionsFor(service)" class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 mb-1" data-testid="service-room">
+        <label class="text-xs text-gray-500 sm:w-20 flex-shrink-0" :for="`service-room-${modelValue.indexOf(service)}`">{{ t("bookingServices.room") }}</label>
+        <Dropdown
+          :inputId="`service-room-${modelValue.indexOf(service)}`"
+          :modelValue="service.room_id ?? null"
+          :options="roomOptionsFor(service)!"
+          optionLabel="label"
+          optionValue="value"
+          :placeholder="t('bookingServices.noRoom')"
+          class="w-full sm:w-72"
+          data-testid="service-room-select"
+          @update:modelValue="(v: string | null) => (service.room_id = v)"
         />
+      </div>
       </div>
 
       <!-- This service's own note, for its staff member (the shop only; the
@@ -223,6 +229,7 @@
     </draggable>
 
     <button
+      v-if="!locked"
       @click="addService"
       class="group w-full py-3.5 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center gap-2 text-gray-400 font-semibold hover:border-[var(--p-primary-300)] hover:text-[var(--p-primary-600)] hover:bg-[var(--p-primary-50)] transition-all duration-200"
     >
@@ -247,16 +254,17 @@
 <script setup lang="ts">
 import { clockTime } from "../../utils/format";
 import { formatMoney } from "../../utils/format";
-import { ref, computed, type PropType } from "vue";
+import { ref, computed, watch, onMounted, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
 import { isStaffAvailable, describeWorkingDay } from "../../utils/staffAvailability";
+import { api } from "../../api/http";
+import { useCalendarStore } from "../../stores/calendar";
 import { displayServiceName } from "../../utils/serviceVariations";
 import ServicePickerDialog, { type PickedService } from "./ServicePickerDialog.vue";
 import draggable from "vuedraggable";
 import TimeDropdown from "./TimeDropdown.vue";
 import { pinStartTimes } from "../../utils/serviceSequence";
-import { personsOf, placesOf } from "../../utils/capacity";
 import { splitCombo } from "../../utils/comboSplit";
 import { placeStaffFor } from "../../utils/placeStaff";
 const { t } = useI18n();
@@ -278,9 +286,66 @@ const props = defineProps({
   requireStaff: { type: Boolean, default: true },
   shopMinTime: { type: String, default: "00:00" },
   shopMaxTime: { type: String, default: "23:45" },
+  // A booking paid in full: only each row's note can change.
+  locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["update:modelValue"]);
+
+// --- Rooms (docs/rooms/ROOMS_PLAN.md) ---
+// The shop's rooms, read afresh when the dialog opens and kept in the calendar
+// store, where the calendar's Rooms view and the change summary read them too.
+// A room is always available while it's active (an admin turns one off in
+// Settings); nothing counts who's in it.
+type Room = { id: string; name: string; capacity: number; sort_order: number; is_active: boolean };
+const calendarStore = useCalendarStore();
+const rooms = computed<Room[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
+onMounted(async () => {
+  try {
+    calendarStore.rooms = await api.get("/api/v1/rooms");
+  } catch {
+    // Offline or refused: the rooms the calendar loaded (or none).
+  }
+});
+const activeRooms = computed(() =>
+  rooms.value.filter((r) => r.is_active).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+);
+// The sauna and hammam are still staff members with places of their own.
+const isPlaceRow = (row: any) => Number(props.staff.find((s: any) => String(s.id) === String(row.staff_id))?.capacity) > 1;
+// No room for those, for a time block's row (no service), or when the shop has none.
+const takesRoom = (row: any) => !!row.service_id && !isPlaceRow(row) && activeRooms.value.length > 0;
+
+// "No room", then the active rooms with how many people each takes (for
+// information); an inactive room a line already has stays in its list.
+const roomOptionsFor = (row: any) => {
+  if (!takesRoom(row)) return null;
+  const current = rooms.value.find((r) => !r.is_active && String(r.id) === String(row.room_id));
+  return [
+    { value: null, label: t("bookingServices.noRoom") },
+    ...[...activeRooms.value, ...(current ? [current] : [])].map((r) => ({
+      value: r.id,
+      label: `${r.name} · ${t("bookingServices.roomPeople", { n: r.capacity }, r.capacity)}`,
+    })),
+  ];
+};
+
+// A new line (no room_id at all yet) gets the first active room; a line
+// loaded from a booking keeps what it has, none included. A sauna / hammam
+// line never has one.
+watch(
+  () => [props.modelValue.map((r: any) => `${r.service_id}|${r.staff_id}|${r.room_id === undefined}`), activeRooms.value.length],
+  () => {
+    if (props.locked) return;
+    for (const row of props.modelValue) {
+      if (isPlaceRow(row)) {
+        if (row.room_id) row.room_id = null;
+        continue;
+      }
+      if (row.room_id === undefined && takesRoom(row)) row.room_id = activeRooms.value[0].id;
+    }
+  },
+  { immediate: true },
+);
 
 // null = available; otherwise why not ("time_off" or "outside_hours").
 const staffUnavailableReason = (staffId: any, serviceStart: any, durationMinutes: number) => {
@@ -311,7 +376,6 @@ const overtimeNote = (service: any) => {
     : t("bookingServices.overtimeNoteDayOff");
 };
 
-const placesFor = (staffId: any) => placesOf(props.staff.find((s: any) => String(s.id) === String(staffId)));
 
 const isStaffMissing = (service: any) =>
   props.requireStaff && !!service.service_id && !service.staff_id;

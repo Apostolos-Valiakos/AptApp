@@ -183,7 +183,7 @@
 
       <!-- Phone: staff who are off or on leave are hidden unless asked for -->
       <label
-        v-if="isPhone && currentView !== 'dayGridMonth'"
+        v-if="isPhone && currentView !== 'dayGridMonth' && !inRoomsView"
         class="flex items-center justify-between gap-3 text-xs font-medium text-gray-600"
       >
         {{ t("scheduler.showAllStaff") }}
@@ -230,11 +230,33 @@
         <span class="hidden sm:inline">{{ t("clientSearch.button") }}</span>
       </button>
 
+      <!-- Staff or Rooms columns (docs/rooms/ROOMS_PLAN.md), once the shop has rooms. -->
+      <div
+        v-if="hasRooms && currentView !== 'dayGridMonth'"
+        class="flex items-center bg-gray-100 rounded-lg p-0.5 flex-shrink-0"
+        role="group"
+        :aria-label="t('scheduler.rooms.switchLabel')"
+        data-testid="calendar-mode"
+      >
+        <button
+          v-for="mode in (['staff', 'rooms'] as const)"
+          :key="mode"
+          type="button"
+          class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
+          :class="calendarMode === mode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-800'"
+          :aria-pressed="calendarMode === mode"
+          :data-testid="`calendar-mode-${mode}`"
+          @click="setCalendarMode(mode)"
+        >
+          <i class="pi mr-1 text-[11px]" :class="mode === 'staff' ? 'pi-users' : 'pi-home'"></i>{{ t(mode === "staff" ? "scheduler.rooms.staffView" : "scheduler.rooms.roomsView") }}
+        </button>
+      </div>
+
       <!-- Secondary: Swap + Reorder -->
       <div class="flex items-center gap-1">
         <!-- Computer: staff who are off or on leave are hidden unless asked for (the phone's is a switch above). -->
         <button
-          v-if="!isPhone && currentView !== 'dayGridMonth'"
+          v-if="!isPhone && currentView !== 'dayGridMonth' && !inRoomsView"
           @click="setShowAllStaff(!showAllStaff)"
           class="p-2 rounded-lg border transition-colors flex-shrink-0"
           :class="showAllStaff ? 'border-[var(--p-primary-color)] bg-[var(--p-primary-50)] text-[var(--p-primary-700)]' : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800'"
@@ -306,6 +328,7 @@ const {
   fitStaff, toggleFitStaff, statusFilter, statusFilterOptions, viewOptions, calendarApi, openSwapDialog, t,
   isPhone, mobileMenuOpen, mobileMonthTitle, showDatePicker, pickerDate, calendarDocked, dockCalendar, toggleDatePicker,
   onDatePicked, showAllStaff, setShowAllStaff, zoomIn, zoomOut, changeView,
+  hasRooms, calendarMode, setCalendarMode, inRoomsView,
 } = useScheduler();
 // The waitlist panel and its count (see composables/useWaitlist.ts).
 const { panelVisible: waitlistPanel, count: waitlistCount } = useWaitlist();

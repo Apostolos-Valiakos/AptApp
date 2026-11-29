@@ -25,6 +25,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     DID_NOT_HAPPEN, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
     dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, openNewBooking,
     dropCard, resizeCard, startMoveTogetherHint, stopMoveTogetherHint,
+      inRoomsView, columnTarget, isPlaceStaff,
   } = ctx;
 
   // A card booked outside working hours: the outside part is striped, and
@@ -139,6 +140,17 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       isRangeAllowedForResource(info.start, info.end, info.resource),
     eventAllow: (dropInfo: any, draggedEvent: any) => {
       const own = draggedEvent?.getResources?.()[0];
+      if (inRoomsView.value) {
+        // A sauna / hammam card stays in its own column; a treatment's card
+        // goes to a room or "no room", never into the sauna.
+        const staffId = draggedEvent?.extendedProps?.staff_id;
+        const to = dropInfo.resource || own;
+        const target = columnTarget(to?.id);
+        if (!target) return false;
+        if (isPlaceStaff(staffId) !== "place" in target) return false;
+        if ("place" in target && String(target.place) !== String(staffId)) return false;
+        return isRangeAllowedForResource(dropInfo.start, dropInfo.end, to, staffId);
+      }
       return isRangeAllowedForResource(
         dropInfo.start,
         dropInfo.end,
@@ -190,6 +202,11 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     resourceLabelContent: (arg: any) => {
       const title = escapeHtml(arg.resource.title);
       const notWorking = !!arg.resource.extendedProps.notWorking;
+      // A room's column header says how many people it takes (for information).
+      const roomNote =
+        arg.resource.extendedProps.kind === "room"
+          ? `<div class="text-[10px] text-gray-400 mt-0.5">${escapeHtml(t("scheduler.rooms.people", { n: arg.resource.extendedProps.capacity }, arg.resource.extendedProps.capacity))}${arg.resource.extendedProps.inactive ? ` · ${escapeHtml(t("scheduler.rooms.off"))}` : ""}</div>`
+          : "";
       // Phones: the name in a pill (two lines at most), not just an initial,
       // which two staff can share. Grey on a day off.
       if (isPhone.value) {
@@ -208,6 +225,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
               ${title}
             </div>
             ${notWorking ? `<div class="text-[10px] text-gray-400 uppercase tracking-wide mt-0.5">${escapeHtml(t("staff.workingHours.dayOff"))}</div>` : ""}
+            ${roomNote}
           </div>
         `,
       };
@@ -298,6 +316,15 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
         : isCashPaid
           ? "text-orange-500"
           : "text-gray-500";
+      // The line's room, under the service (docs/rooms/ROOMS_PLAN.md).
+      // (The Rooms view's column already says the room: the line says who does it.)
+      const roomLine = inRoomsView.value
+        ? props.staff_name
+          ? `<div class="text-[10px] md:text-[11px] mt-0.5 truncate ${serviceClass}" data-staff title="${escapeHtml(props.staff_name)}"><i class="pi pi-user text-[9px] mr-0.5"></i>${escapeHtml(props.staff_name)}</div>`
+          : ""
+        : props.room_name
+          ? `<div class="text-[10px] md:text-[11px] mt-0.5 truncate ${serviceClass}" data-room title="${escapeHtml(props.room_name)}"><i class="pi pi-home text-[9px] mr-0.5"></i>${escapeHtml(props.room_name)}</div>`
+          : "";
 
       const statusBadge = isConfirmed
         ? `<span class="absolute top-1 right-1 text-violet-700"><i class="pi pi-check text-[9px]"></i></span>`
@@ -339,10 +366,10 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
           ${!isShort && !isMonthView ? `<div class="flex-shrink-0 ${timeSizeClass} font-semibold mb-0.5 truncate ${timeClass}">${timeText}</div>` : ""}
           ${
             isShort && !isMonthView
-              ? `<div class="font-bold ${titleClass} pr-2 truncate ${textClass}" title="${escapeHtml(props.client_name)} — ${escapeHtml(props.service_name)}"><span class="${timeSizeClass} font-semibold ${timeClass}">${timeText.split(" - ")[0]}</span> ${escapeHtml(props.client_surname)}<span class="font-normal ${serviceClass}"> — ${escapeHtml(props.service_name)}</span></div>`
+              ? `<div class="font-bold ${titleClass} pr-2 truncate ${textClass}" title="${escapeHtml(props.client_name)} — ${escapeHtml(props.service_name)}"><span class="${timeSizeClass} font-semibold ${timeClass}">${timeText.split(" - ")[0]}</span> ${escapeHtml(props.client_surname)}<span class="font-normal ${serviceClass}"> — ${escapeHtml(props.service_name)}</span>${props.room_name ? `<span class="font-normal ${serviceClass}"> · ${escapeHtml(props.room_name)}</span>` : ""}</div>`
               : isMonthView
                 ? `<div class="font-bold ${titleClass} pr-4 truncate ${textClass}" title="${escapeHtml(props.client_name)}">${escapeHtml(props.client_name)}</div>
-          <div class="text-[10px] md:text-[12px] font-medium mt-0.5 truncate ${serviceClass}" title="${escapeHtml(props.service_name)}">${escapeHtml(props.service_name)}</div>`
+          <div class="text-[10px] md:text-[12px] font-medium mt-0.5 truncate ${serviceClass}" title="${escapeHtml(props.service_name)}">${escapeHtml(props.service_name)}</div>${roomLine}`
                 : // Enough vertical room at 20+ min for the full name and service
                   // to just wrap onto another line rather than truncate — nothing
                   // gets cut off mid-word (whitespace-normal only, no break-words),
@@ -353,7 +380,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
                       ? `<span class="fc-name-full">${escapeHtml(props.client_name)}</span><span class="fc-name-short">${escapeHtml(props.client_surname)}</span>`
                       : escapeHtml(props.client_name)
                   }</div>
-          <div class="text-[10px] md:text-[12px] font-medium mt-0.5 whitespace-normal ${serviceClass}" title="${escapeHtml(props.service_name)}">${escapeHtml(props.service_name)}</div>`
+          <div class="text-[10px] md:text-[12px] font-medium mt-0.5 whitespace-normal ${serviceClass}" title="${escapeHtml(props.service_name)}">${escapeHtml(props.service_name)}</div>${roomLine}`
           }
         </div>
       `,
@@ -403,6 +430,8 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
         client_name: info.event.extendedProps.client_name,
         service_name: info.event.extendedProps.service_name,
         service_notes: info.event.extendedProps.service_notes,
+        room_name: info.event.extendedProps.room_name,
+        in_place: !!info.event.extendedProps.inPlace,
         ...info.event.extendedProps.shownMoney,
         start: info.event.start,
         end: info.event.end,
@@ -453,6 +482,14 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       // dialog would otherwise do nothing.
       info.view.calendar.unselect();
       const { start, end } = roundRangeToSlots(info.start, info.end);
+      // Rooms view: a room's slot opens a booking in that room (the staff
+      // member is chosen in the dialog); a sauna / hammam slot books it.
+      const target = inRoomsView.value ? columnTarget(info.resource?.id) : null;
+      if (target) {
+        if (target.place) await openNewBooking(start, end, target.place, info.resource.title);
+        else await openNewBooking(start, end, null, "", target.room ?? null);
+        return;
+      }
       await openNewBooking(
         start,
         end,

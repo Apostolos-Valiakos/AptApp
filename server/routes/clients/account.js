@@ -80,13 +80,14 @@ module.exports = function accountRouter({
               (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) as start_time,
               (${appointmentCostSql("a.id")})::float AS total,
               ${appointmentPaidSql("a.id")}::float AS paid,
-              (SELECT string_agg(s.name, ', ')
+              (SELECT string_agg(btrim(s.name), ', ' ORDER BY aps.start_time)
                FROM appointment_services aps
                JOIN services s ON aps.service_id = s.id
                WHERE aps.appointment_id = a.id) as service_names,
               (
             SELECT COALESCE(json_agg(json_build_object(
-              'name', s.name,
+              'name', btrim(s.name),
+              'variation', NULLIF(btrim(aps.variation_name), ''),
               'staff', st.name,
               'charged', COALESCE(aps.price_override, s.price, 0),
               'paid_with', (SELECT paid_with FROM appointment_service_payments WHERE appointment_service_id = aps.id),

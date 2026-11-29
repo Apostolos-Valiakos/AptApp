@@ -82,6 +82,18 @@
         <Column expander style="width: 3rem" />
         <Column field="staff_name" :header="t('bonus.staff')">
           <template #body="{ data }">
+            <!-- Their completed appointments on a calendar (month / week / day). -->
+            <Button
+              icon="pi pi-calendar"
+              text
+              rounded
+              size="small"
+              class="!w-8 !h-8 align-middle mr-1"
+              :aria-label="t('bonus.calendar.open', { name: data.staff_name })"
+              v-tooltip.top="t('bonus.calendar.open', { name: data.staff_name })"
+              :data-testid="`bonus-calendar-${data.staff_id}`"
+              @click.stop="openCalendar(data)"
+            />
             <span class="font-medium text-gray-900">{{ data.staff_name }}</span>
             <div class="md:hidden text-xs text-gray-500 mt-0.5">
               {{ t("bonus.days", { n: data.days_worked }, data.days_worked) }} · {{ hours(data.minutes) }} · {{ t("bonus.extraShort") }} {{ hours(data.extra_minutes) }}
@@ -136,6 +148,7 @@
                         <span v-else-if="s.how === 'fixed'" data-testid="bonus-how">· {{ t("bonus.howFixed") }}</span>
                         <span v-else-if="s.how === 'pair'" data-testid="bonus-how">· {{ t("bonus.howPair") }}</span>
                         <span v-else-if="s.how === 'short_early'" data-testid="bonus-how">· {{ t("bonus.howShortEarly") }}</span>
+                        <span v-else-if="s.how === 'short_percent'" data-testid="bonus-how">· {{ t("bonus.howShortPercent") }}</span>
                         <span v-else-if="s.how === 'last'" data-testid="bonus-how">· {{ t("bonus.howLast") }}</span>
                         <span v-else-if="s.deduction" data-testid="bonus-how">· {{ t("bonus.howDeducted", { base: formatMoney(s.base) }) }}</span>
                       </div>
@@ -190,6 +203,8 @@
         </template>
       </DataTable>
     </div>
+
+    <StaffCalendarDialog v-model:visible="calendarVisible" :staff="calendarStaff" :initialDate="from" />
   </div>
 </template>
 
@@ -200,6 +215,7 @@ import { api } from "../api/http";
 import { useNotify } from "../composables/useNotify";
 import { clockTime, formatDate as dateText, formatMoney } from "../utils/format";
 import { exportXlsx } from "../utils/exportXlsx";
+import StaffCalendarDialog from "../components/bonus/StaffCalendarDialog.vue";
 import { toLocalDateStr } from "../utils/staffAvailability";
 
 const { t, locale } = useI18n();
@@ -213,6 +229,14 @@ const report = ref<any>(null);
 const loading = ref(false);
 const expanded = ref<Record<string, boolean>>({});
 const rows = computed(() => report.value?.staff || []);
+
+// A staff member's completed appointments on a calendar, from the period's start.
+const calendarVisible = ref(false);
+const calendarStaff = ref<{ id: string; name: string } | null>(null);
+const openCalendar = (row: any) => {
+  calendarStaff.value = { id: String(row.staff_id), name: row.staff_name };
+  calendarVisible.value = true;
+};
 
 const formatDate = (iso: string) => dateText(iso, locale.value, "weekdayDayMonth");
 const formatShortDate = (iso: string) => dateText(iso, locale.value, "dayMonth");
@@ -287,7 +311,7 @@ const sheetNames = (names: string[]) => {
 const staffSheetRows = (r: any) => {
   const k = (key: string) => t(`bonus.staffSheet.${key}`);
   const row = (o: Record<string, unknown>) => ({
-    [k("kind")]: "", [t("bonus.date")]: "", [k("time")]: "", [k("item")]: "", [k("client")]: "",
+    [k("kind")]: "", [t("bonus.date")]: "", [k("time")]: "", [k("item")]: "", [k("client")]: "", [k("room")]: "",
     [k("minutes")]: "", [k("extraMinutes")]: "", [k("value")]: "", [t("bonus.bonus")]: "", ...o,
   });
   const rows: Record<string, unknown>[] = [];
@@ -315,6 +339,7 @@ const staffSheetRows = (r: any) => {
         [k("time")]: clockTime(sv.start_time),
         [k("item")]: sv.service_name,
         [k("client")]: sv.client_name || "",
+        [k("room")]: sv.room_name || "",
         [k("minutes")]: sv.minutes,
         [k("extraMinutes")]: sv.extra_minutes,
         [k("value")]: sv.price,

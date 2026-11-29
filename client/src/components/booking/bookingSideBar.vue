@@ -187,9 +187,10 @@
           <span
             class="text-right truncate"
             :class="isVoided(appt.status) ? 'line-through text-red-400' : 'text-gray-900'"
-            :title="appt.service_names || ''"
+            :title="[appt.service_names, variationLine(appt.services_paid)].filter(Boolean).join(' · ')"
           >
             <span class="font-medium">{{ appt.service_names || "—" }}</span>
+            <span v-if="variationLine(appt.services_paid)" class="block text-xs text-[var(--p-primary-700)] truncate" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
             <span v-if="appt.staff_names" class="block text-xs text-gray-400 truncate">{{ appt.staff_names }}</span>
             <button
               v-if="canManageDebt && appt.status !== 'cancelled' && Number(appt.owed) > 0"
@@ -364,6 +365,7 @@
 
 <script setup lang="ts">
 import { useNotify } from "../../composables/useNotify";
+import { variationLine } from "../../utils/serviceVariations";
 import { fullyHidden, shownMoney } from "../../utils/paymentFilters";
 import { useSettingsStore } from "../../stores/settings";
 import { MONEY_METHODS, methodChoiceLabel } from "../../utils/paymentMethods";
@@ -599,6 +601,7 @@ const shownPast = computed(() =>
       return {
         ...a,
         ...money,
+        services_paid: shown,
         service_names: shown.map((x: any) => x.name).join(", "),
         staff_names: [...new Set(shown.map((x: any) => x.staff).filter(Boolean))].join(", "),
       };

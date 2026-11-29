@@ -104,6 +104,8 @@
               <InputText v-model="editForm.last_name" class="w-full" :disabled="clientData.is_walk_in" />
             </div>
           </div>
+          <!-- Clients from before it was required may not have one yet. -->
+          <GenderPicker v-if="!clientData.is_walk_in" v-model="editForm.gender" />
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label
@@ -233,6 +235,9 @@
               </div>
               <div class="text-sm text-gray-600 mt-1">
                 {{ appt.service_names || t('clientProfile.history.noServices') }}
+              </div>
+              <div v-if="variationLine(appt.services_paid)" class="text-xs text-[var(--p-primary-700)] mt-0.5" data-testid="history-variation">
+                {{ variationLine(appt.services_paid) }}
               </div>
               <div v-if="appt.staff_names" class="text-xs text-gray-400 mt-0.5">
                 {{ appt.staff_names }}
@@ -448,7 +453,9 @@ let profileCount = 0;
 </script>
 
 <script setup lang="ts">
+import GenderPicker from "./GenderPicker.vue";
 import { useNotify } from "../composables/useNotify";
+import { variationLine } from "../utils/serviceVariations";
 import { historyBadge, statusKey } from "../utils/appointmentStatus";
 import { MONEY_METHODS, methodChoiceLabel } from "../utils/paymentMethods";
 import { api, ApiError, ifRefused, saveBlob, withMessage } from "../api/http";

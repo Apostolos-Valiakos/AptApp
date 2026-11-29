@@ -125,7 +125,7 @@ test("the login works only in the header, never as ?token= in the URL", async ()
 });
 
 test("client and service names are saved in capitals, without Greek accents", async () => {
-  const created = await call("POST", "/api/v1/clients", { first_name: " Μαρία ", last_name: "Παπαδοπούλου" });
+  const created = await call("POST", "/api/v1/clients", { first_name: " Μαρία ", last_name: "Παπαδοπούλου", gender: "female" });
   assert.equal(created.status, 200, JSON.stringify(created.data));
   assert.equal(created.data.client.first_name, "ΜΑΡΙΑ");
   assert.equal(created.data.client.last_name, "ΠΑΠΑΔΟΠΟΥΛΟΥ");

@@ -216,7 +216,7 @@ describe("idempotent replays", () => {
 
   test("five simultaneous replays of a new client create one client", async () => {
     const key = randomUUID();
-    const body = { first_name: "Offline", last_name: `Test ${key.slice(0, 6)}`, phone: "+30 690 000 0001" };
+    const body = { first_name: "Offline", last_name: `Test ${key.slice(0, 6)}`, phone: "+30 690 000 0001", gender: "female" };
     const results = await Promise.all(Array.from({ length: 5 }, () => call("POST", "/api/v1/clients", body, { "Idempotency-Key": key })));
     assert.ok(results.every((r) => r.status === 200), JSON.stringify(results.map((r) => r.status)));
     assert.equal(new Set(results.map((r) => r.data.client.id)).size, 1);

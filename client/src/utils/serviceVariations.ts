@@ -51,3 +51,18 @@ export const displayServiceName = (
   const variationName = matchVariationName(service, priceOverride, durationOverride);
   return variationName ? `${service.name} — ${variationName}` : service.name;
 };
+
+// The variations picked in a past visit, for the line under its services in
+// the history lists: "2Η ΣΥΝΕΔΡΙΑ" when the visit had one service, or
+// "Service: variation" for each when it had several, so it's clear which is
+// which. Empty when none had a variation. The server sends each line's
+// `variation` (appointment_services.variation_name) next to its `name`.
+export const variationLine = (
+  services: { name?: string | null; variation?: string | null }[] | null | undefined,
+): string => {
+  const all = services || [];
+  const picked = all.filter((s) => s.variation && s.variation.trim());
+  return picked
+    .map((s) => (all.length > 1 ? `${(s.name || "").trim()}: ${s.variation!.trim()}` : s.variation!.trim()))
+    .join(" · ");
+};

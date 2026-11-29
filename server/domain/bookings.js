@@ -244,6 +244,25 @@ const assertProductQuantities = (products) => {
   }
 };
 
+// --- Rooms (docs/rooms/ROOMS_PLAN.md) ---
+// A line's room must be one of the shop's rooms. (How many people a room
+// takes is checked separately, see assertRoomCapacity.)
+class InvalidRoomError extends Error {
+  constructor(roomId) {
+    super("invalid_room");
+    this.roomId = roomId;
+  }
+}
+const assertRoomsInShop = async (client, shopId, services, isBlock) => {
+  if (isBlock) return;
+  const roomIds = [...new Set((services || []).map((s) => safeUUID(s.room_id)).filter(Boolean))];
+  if (!roomIds.length) return;
+  const { rows } = await client.query("SELECT id FROM rooms WHERE shop_id = $1 AND id = ANY($2::uuid[])", [shopId, roomIds]);
+  const known = new Set(rows.map((r) => String(r.id)));
+  const unknown = roomIds.find((id) => !known.has(String(id)));
+  if (unknown) throw new InvalidRoomError(unknown);
+};
+
 const createAppointmentSeries = async (client, data, shopId) => {
   assertProductQuantities(data.products);
   const {
@@ -268,6 +287,7 @@ const createAppointmentSeries = async (client, data, shopId) => {
 
   assertServicesHaveStaff(services, is_block);
   await assertNoRepeatedRows(client, shopId, services, is_block);
+  await assertRoomsInShop(client, shopId, services, is_block);
   // When it was booked: now, or when it was made offline (sent by the sync
   // queue) if that's a sensible past moment.
   const bookedAt = (() => {
@@ -432,8 +452,8 @@ const createAppointmentSeries = async (client, data, shopId) => {
           await client.query(
             `INSERT INTO appointment_services (
               appointment_id, service_id, staff_id, start_time,
-              duration_override, price_override, shop_id, list_price, variation_name, persons, combo_service_id, notes
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+              duration_override, price_override, shop_id, list_price, variation_name, persons, combo_service_id, notes, room_id
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
             [
               appointmentId,
               validServiceId,
@@ -447,6 +467,7 @@ const createAppointmentSeries = async (client, data, shopId) => {
               personsOf(svc),
               safeUUID(svc.combo_service_id),
               serviceNote(svc),
+              safeUUID(svc.room_id),
             ],
           );
         }
@@ -514,6 +535,7 @@ const performSingleUpdate = async (client, id, shopId, body) => {
 
   assertServicesHaveStaff(services, is_block);
   await assertNoRepeatedRows(client, shopId, services, is_block);
+  await assertRoomsInShop(client, shopId, services, is_block);
 
   const validClientId = safeUUID(client_id);
 
@@ -603,8 +625,8 @@ const performSingleUpdate = async (client, id, shopId, body) => {
       if (safeUUID(svc.service_id)) {
         await client.query(
           `INSERT INTO appointment_services (
-            appointment_id, service_id, staff_id, start_time, duration_override, price_override, shop_id, list_price, variation_name, persons, combo_service_id, notes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+            appointment_id, service_id, staff_id, start_time, duration_override, price_override, shop_id, list_price, variation_name, persons, combo_service_id, notes, room_id
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             id,
             safeUUID(svc.service_id),
@@ -618,6 +640,7 @@ const performSingleUpdate = async (client, id, shopId, body) => {
             personsOf(svc),
             safeUUID(svc.combo_service_id),
             serviceNote(svc),
+            safeUUID(svc.room_id),
           ],
         );
       }
@@ -682,6 +705,110 @@ const performSingleUpdate = async (client, id, shopId, body) => {
         );
       }
     }
+  }
+};
+
+// --- A fully paid booking is locked ---
+// Once a booking is paid in full (payment_status 'paid'), only its notes can
+// change, unless an admin or super admin changes it (they can unlock it in the
+// booking dialog, or drag it on the calendar). Refunding brings back the
+// unpaid part and with it the right to edit; refunds, price changes, payment
+// method changes and cancelling have their own routes and rules.
+const PAID_EDITORS = ["admin", "super_admin"];
+class PaidLockedError extends Error {
+  constructor() {
+    super("paid_locked");
+  }
+}
+const mayEditPaid = (role) => PAID_EDITORS.includes(role);
+
+// What a booking's details are, in a form a request can be compared with:
+// client, status, discount, each service (what, who, when, how long, price,
+// which room)
+// and each product (which, how many). Notes are left out on purpose.
+const centsOf = (v) => Math.round(Number(v || 0) * 100);
+const detailsOfRequest = (body) => ({
+  client: safeUUID(body.client_id) || null,
+  status: body.status || null,
+  discount: body.discount_type ? `${body.discount_type}|${body.discount_type === "code" ? safeUUID(body.discount_code_id) || "" : centsOf(body.discount_value)}` : null,
+  services: (body.services || [])
+    .map((s) => ({
+      service: safeUUID(s.service_id),
+      staff: safeUUID(s.staff_id),
+      start: new Date(s.start_time).getTime(),
+      minutes: Number(s.duration_override || 0),
+      price: centsOf(s.price_override),
+      room: safeUUID(s.room_id) || null,
+    }))
+    .sort((a, b) => a.start - b.start || String(a.service).localeCompare(String(b.service))),
+  products: (body.products || [])
+    .filter((p) => p.product_id)
+    .map((p) => `${p.product_id}|${Number(p.quantity || 1)}`)
+    .sort(),
+});
+
+/**
+ * Whether request `body` may change booking `id` as `role`: "free" (not
+ * locked), or "notes" (locked, and only its notes differ: save just those).
+ * Throws PaidLockedError when it would change anything else.
+ */
+const checkPaidLock = async (client, shopId, id, body, role) => {
+  if (mayEditPaid(role)) return "free";
+  const apptRes = await client.query(
+    `SELECT client_id, status, payment_status, discount_type, discount_value, discount_code_id
+     FROM appointments WHERE id = $1 AND shop_id = $2`,
+    [id, shopId],
+  );
+  const appt = apptRes.rows[0];
+  if (!appt || appt.payment_status !== "paid") return "free";
+  const servicesRes = await client.query(
+    `SELECT service_id, staff_id, start_time, duration_override, price_override, list_price, room_id
+     FROM appointment_services WHERE appointment_id = $1 ORDER BY start_time, id`,
+    [id],
+  );
+  const productsRes = await client.query("SELECT inventory_id, quantity FROM product_sales WHERE appointment_id = $1", [id]);
+  const asked = detailsOfRequest(body);
+  const storedServices = servicesRes.rows.map((s) => ({
+    service: s.service_id,
+    staff: s.staff_id,
+    start: new Date(s.start_time).getTime(),
+    minutes: Number(s.duration_override || 0),
+    room: s.room_id || null,
+    // A discounted line keeps its price before the discount in list_price:
+    // the screens send that one.
+    prices: [centsOf(s.price_override), ...(s.list_price != null ? [centsOf(s.list_price)] : [])],
+  }));
+  const sameServices =
+    asked.services.length === storedServices.length &&
+    asked.services.every((a, i) => {
+      const s = storedServices[i];
+      return a.service === s.service && a.staff === s.staff && a.start === s.start && a.minutes === s.minutes && a.room === s.room && s.prices.includes(a.price);
+    });
+  const storedProducts = productsRes.rows.map((p) => `${p.inventory_id}|${Number(p.quantity)}`).sort();
+  const storedDiscount = appt.discount_type
+    ? `${appt.discount_type}|${appt.discount_type === "code" ? appt.discount_code_id || "" : centsOf(appt.discount_value)}`
+    : null;
+  const unchanged =
+    sameServices &&
+    asked.client === appt.client_id &&
+    (asked.status === null || asked.status === appt.status) &&
+    asked.discount === storedDiscount &&
+    asked.products.join(",") === storedProducts.join(",");
+  if (!unchanged) throw new PaidLockedError();
+  return "notes";
+};
+
+// A locked booking's notes: the booking's own and each service line's, in
+// the order of the lines (the same lines, checkPaidLock made sure).
+const updatePaidNotes = async (client, id, shopId, body) => {
+  await client.query(
+    "UPDATE appointments SET internal_notes = $1, booking_notes = $2, updated_at = NOW() WHERE id = $3 AND shop_id = $4",
+    [body.internal_notes ?? null, body.booking_notes ?? null, id, shopId],
+  );
+  const lines = (await client.query("SELECT id FROM appointment_services WHERE appointment_id = $1 ORDER BY start_time, id", [id])).rows;
+  const sent = [...(body.services || [])].sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+  for (const [i, line] of lines.entries()) {
+    if (sent[i]) await client.query("UPDATE appointment_services SET notes = $1 WHERE id = $2", [serviceNote(sent[i]), line.id]);
   }
 };
 
@@ -945,6 +1072,12 @@ const assertBaseVersion = async (client, shopId, appointmentId, body) => {
 };
 
 module.exports = {
+  InvalidRoomError,
+  assertRoomsInShop,
+  PaidLockedError,
+  checkPaidLock,
+  updatePaidNotes,
+  mayEditPaid,
   addRecurrenceInterval,
   StaffUnavailableError,
   RepeatedServiceError,

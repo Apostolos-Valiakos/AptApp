@@ -38,6 +38,8 @@ export const useBookingSave = (state: BookingState, later: Later) => {
       {
         services: props.services || [],
         staff: props.staff || [],
+        // To name rooms in the summary (loaded with the calendar).
+        rooms: useCalendarStore().rooms,
         t,
         locale: locale.value,
       },
@@ -301,6 +303,9 @@ export const useBookingSave = (state: BookingState, later: Later) => {
     }
     if (data.error === "staff_unavailable") {
       throw new Error(t("booking.validation.staffUnavailable"));
+    }
+    if (data.error === "paid_locked") {
+      throw new Error(t("booking.paidLock.refused"));
     }
     if (data.error === "repeated_service") {
       throw new Error(t("booking.validation.repeatedService"));

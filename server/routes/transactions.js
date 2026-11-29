@@ -12,10 +12,21 @@ const { BALANCE_START } = require("../domain/balances");
 // $1), with what it costs and what was paid on it.
 const owedRowsSql = (where, order = "") => `SELECT a.id,
     ${appointmentCostSql("a.id")} AS total_cost,
-    ${appointmentPaidSql("a.id")} AS total_paid
+    ${appointmentPaidSql("a.id")} AS total_paid,
+    (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) AS first_start
   FROM appointments a
   WHERE EXISTS (SELECT 1 FROM appointment_services WHERE appointment_id = a.id) AND ${where}
   ${order}`;
+
+// Whether booking `alias` already counts as owed, by the rule the client's
+// balance uses (clientBalanceSql): it has started, or it's completed and its
+// day has come.
+const SHOP_TZ = process.env.TZ || "Europe/Athens";
+const happenedSql = (alias) => `(
+    (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = ${alias}.id) <= CURRENT_TIMESTAMP
+    OR (${alias}.status = 'completed'
+        AND ((SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = ${alias}.id) AT TIME ZONE '${SHOP_TZ}')::date
+            <= (NOW() AT TIME ZONE '${SHOP_TZ}')::date))`;
 
 module.exports = function transactionsRouter({
   notForStaff,
@@ -205,6 +216,16 @@ module.exports = function transactionsRouter({
       );
     };
 
+    // Part of a manual debt, recorded as the debt screen records it
+    // (routes/debts.js): a payment row linked to the debt, not to a booking.
+    const applyPaymentToDebt = async (debtId, paymentAmount) => {
+      await client.query(
+        `INSERT INTO transactions (appointment_id, client_id, client_debt_id, amount, payment_method, transaction_type, shop_id, gift_card_id, split_group_id, created_by_user_id, created_at)
+         VALUES (NULL, $1, $2, $3, $4, 'payment', $5, $6, $7, $8, NOW())`,
+        [client_id, debtId, paymentAmount, legMethod, req.shopId, legGiftCardId || null, splitGroupId, String(req.user?.userId || "")],
+      );
+    };
+
     // Explicit list this payment is clearly for — the single appointment_id
     // when no combined-day list was given (degenerates to exactly today's
     // single-row lookup), or appointment_id + its selected same-day siblings
@@ -233,35 +254,57 @@ module.exports = function transactionsRouter({
       0,
     );
 
-    // Other unpaid appointments (oldest first, March 1 2026+), excluding
-    // whatever's already covered by explicitRows above so nothing is ever
-    // double-paid. Completed appointments are included: marking one
-    // completed must not make its debt uncollectable (the balance formula
-    // counts it too).
+    // The client's older debt, oldest first: what clientBalanceSql counts as
+    // owed. Bookings from March 1 2026 that have happened (or are completed
+    // and their day has come), excluding whatever's already covered by
+    // explicitRows above so nothing is ever double-paid, and manual debts
+    // (client_debts) whose date has come. Completed appointments are
+    // included: marking one completed must not make its debt uncollectable.
+    // A booking still to come is never here: a leftover used to reach next
+    // week's repeat and mark it paid, while a manual debt the payment tab
+    // had offered to settle stayed unpaid.
     const oldAppts = await client.query(
       owedRowsSql(
         `a.client_id = $1
          AND a.id != ALL($2::uuid[])
          AND a.shop_id = $3
          AND a.status != 'cancelled'
-         AND (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) >= '${BALANCE_START}'`,
-        "ORDER BY (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) ASC",
+         AND (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) >= '${BALANCE_START}'
+         AND ${happenedSql("a")}`,
       ),
       [client_id, explicitIds, req.shopId],
     );
-
-    const oldOwedTotal = oldAppts.rows.reduce(
-      (sum, row) =>
-        sum + Math.max(0, Number(row.total_cost) - Number(row.total_paid)),
-      0,
+    const oldDebts = await client.query(
+      `SELECT d.id, d.debt_date,
+              d.amount - COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.client_debt_id = d.id), 0) AS owed
+       FROM client_debts d
+       WHERE d.client_id = $1 AND d.shop_id = $2 AND d.debt_date <= CURRENT_DATE
+       FOR UPDATE OF d`,
+      [client_id, req.shopId],
     );
+    // One queue, oldest first; a booking and a manual debt on the same day:
+    // the booking first.
+    const olderDebt = [
+      ...oldAppts.rows.map((row) => ({
+        at: new Date(row.first_start).getTime(),
+        owed: Number(row.total_cost) - Number(row.total_paid),
+        pay: (amount) => applyPaymentToAppointment(row.id, amount),
+      })),
+      ...oldDebts.rows.map((row) => ({
+        at: new Date(row.debt_date).getTime() + 86400000 - 1,
+        owed: Number(row.owed),
+        pay: (amount) => applyPaymentToDebt(row.id, amount),
+      })),
+    ].sort((a, b) => a.at - b.at);
+
+    const oldOwedTotal = olderDebt.reduce((sum, item) => sum + Math.max(0, item.owed), 0);
     const totalOwed = explicitOwedTotal + oldOwedTotal;
     if (Number(legAmount) > totalOwed + 0.01) {
       return `Amount exceeds total owed (€${totalOwed.toFixed(2)}). Refresh and try again.`;
     }
 
     // Allocate: pay the explicit list first (caller-supplied order), then
-    // apply any remainder to old debt (FIFO).
+    // apply any remainder to the older debt (FIFO).
     let remaining = Number(legAmount);
 
     for (const row of explicitRows) {
@@ -273,14 +316,12 @@ module.exports = function transactionsRouter({
       remaining -= forThisAppt;
     }
 
-    for (const row of oldAppts.rows) {
+    for (const item of olderDebt) {
       if (remaining <= 0.009) break;
-      const owed = Number(row.total_cost) - Number(row.total_paid);
-      if (owed <= 0.009) continue;
-
-      const forThisAppt = Math.min(remaining, owed);
-      await applyPaymentToAppointment(row.id, forThisAppt);
-      remaining -= forThisAppt;
+      if (item.owed <= 0.009) continue;
+      const forThis = Math.round(Math.min(remaining, item.owed) * 100) / 100;
+      await item.pay(forThis);
+      remaining -= forThis;
     }
 
     if (legMethod === "gift-card") {

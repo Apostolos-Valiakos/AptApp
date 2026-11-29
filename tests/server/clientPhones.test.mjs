@@ -33,7 +33,7 @@ after(() => {
   dropTestDb(DB);
 });
 
-const create = (phone, extra = {}) => as.frontdesk("POST", "/api/v1/clients", { first_name: "Eleni", last_name: "Phonetest", phone, ...extra });
+const create = (phone, extra = {}) => as.frontdesk("POST", "/api/v1/clients", { first_name: "Eleni", last_name: "Phonetest", phone, gender: "female", ...extra });
 const countWith = (lastName) => Number(sql(DB, `SELECT count(*) FROM clients WHERE last_name = '${lastName}'`));
 
 test("CPH1 the clients with a phone are found however it is written", async () => {

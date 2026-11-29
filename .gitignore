@@ -2,6 +2,8 @@
 .env
 /dist/
 /client/dist/
+# Other builds of the app (dist-portal: the client portal for the Android app).
+/client/dist-*/
 package-lock.json
 Installation Steps.pdf
 .vscode/settings.json
@@ -24,10 +26,11 @@ scripts/seed_dummy_schedule.js
 # Mutation testing (npm run test:mutation)
 .stryker-tmp/
 /reports/
-# The Android app (docs/redesign/ANDROID_HANDOFF.md): its web build, and keys that never go in git.
-client/dist-portal/
+# The Android app (docs/redesign/ANDROID_HANDOFF.md): keys that never go in git
+# (its web build, client/dist-portal, is ignored with the other builds above).
 android/app/google-services.json
 *.keystore
 *.jks
 keystore.properties
-
+# IDE settings (each person's own).
+.idea/

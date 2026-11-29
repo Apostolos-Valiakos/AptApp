@@ -1,7 +1,7 @@
 // The client list (search, pages, export), the walk-in client, and creating, changing and deleting a client.
 const express = require("express");
 const { HttpError, asyncHandler, withTransaction } = require("../../http");
-const { upperName, getVisibilityClause } = require("../../domain/common");
+const { upperName, genderOf, getVisibilityClause } = require("../../domain/common");
 const { clientsWithPhone } = require("../../domain/phones");
 
 module.exports = function listRouter({
@@ -152,7 +152,7 @@ module.exports = function listRouter({
   router.get("/export", authenticateToken, requireShopAdminAccess, asyncHandler(async (req, res) => {
     const visibility = getVisibilityClause(req.user, "a");
     const { rows } = await pool.query(
-      `SELECT c.first_name, c.last_name, c.email, c.phone,
+      `SELECT c.first_name, c.last_name, c.email, c.phone, c.gender,
               to_char(c.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
               c.outstanding_balance, c.notes, c.custom_fields,
               c.ergotherapia, c.physiotherapia, c.logotherapia, c.receive_emails,
@@ -241,6 +241,9 @@ module.exports = function listRouter({
         .status(400)
         .json({ error: "First name and last name are required" });
     }
+    // Required for every new client (the walk-in placeholder is made elsewhere).
+    const gender = genderOf(req.body.gender);
+    if (!gender) return res.status(400).json({ error: "gender_required" });
 
     // Idempotent like bookings: a client created offline is replayed by the
     // sync queue with the same key, so a retry can't create a duplicate.
@@ -257,8 +260,8 @@ module.exports = function listRouter({
         if (matches.length > 0) return { status: 409, body: { error: "phone_exists", matches } };
       }
       const { rows } = await db.query(
-        `INSERT INTO clients (first_name, last_name, email, phone, notes, custom_fields, shop_id, ergotherapia, physiotherapia, logotherapia, date_of_birth) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) 
+        `INSERT INTO clients (first_name, last_name, email, phone, notes, custom_fields, shop_id, ergotherapia, physiotherapia, logotherapia, date_of_birth, gender)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING *`,
         [
           upperName(first_name),
@@ -272,6 +275,7 @@ module.exports = function listRouter({
           physiotherapia,
           logotherapia,
           date_of_birth || null,
+          gender,
         ],
       );
       rows[0].full_name = `${rows[0].first_name} ${rows[0].last_name}`;
@@ -312,6 +316,7 @@ module.exports = function listRouter({
     // turns every future walk-in booking into that person's (it happened
     // once in production). Its name, phone and email can't be changed, by
     // anyone; the rest (notes, custom fields) stays editable.
+    if (req.body.gender != null && !genderOf(req.body.gender)) return res.status(400).json({ error: "invalid_gender" });
     const walkIn = await walkInClientRow(pool, id, req.shopId);
     if (walkIn) {
       const same = (a, b) => String(a ?? "").trim() === String(b ?? "").trim();
@@ -322,7 +327,8 @@ module.exports = function listRouter({
     await pool.query(
       `UPDATE clients 
        SET first_name=$1, last_name=$2, email=$3, phone=$4, notes=$5, custom_fields=$6,
-           ergotherapia=$7, physiotherapia=$8, logotherapia=$9, date_of_birth=$10
+           ergotherapia=$7, physiotherapia=$8, logotherapia=$9, date_of_birth=$10,
+           gender=COALESCE($13, gender)
        WHERE id=$11 AND shop_id=$12`,
       [
         // The walk-in client's name stays exactly as it is (see above).
@@ -338,6 +344,7 @@ module.exports = function listRouter({
         date_of_birth || null,
         id,
         req.shopId,
+        genderOf(req.body.gender),
       ],
     );
     res.json({ success: true });

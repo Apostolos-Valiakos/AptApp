@@ -250,6 +250,7 @@
             }}</label>
             <InputText v-model="editingClient.last_name" class="w-full" />
           </div>
+          <GenderPicker v-model="editingClient.gender" :invalid="genderMissing" class="md:col-span-2" />
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">{{
               t("common.email")
@@ -460,6 +461,7 @@ import { useSettingsStore } from "../stores/settings";
 import { storeToRefs } from "pinia";
 import { toLocalDateStr } from "../utils/staffAvailability";
 import ClientProfileDialog from "../components/ClientProfileDialog.vue"; // Ensure correct path
+import GenderPicker from "../components/GenderPicker.vue";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
 
 const { t } = useI18n();
@@ -566,6 +568,7 @@ const exportColumns = computed(() => [
   { key: "email", label: t("common.email"), value: (c: any) => c.email || "" },
   { key: "phone", label: t("common.phone"), value: (c: any) => c.phone || "" },
   { key: "date_of_birth", label: t("clients.export.dateOfBirth"), value: (c: any) => dmy(c.date_of_birth) },
+  { key: "gender", label: t("gender.label"), value: (c: any) => (c.gender ? t(`gender.${c.gender}`) : "") },
   { key: "balance", label: t("clients.export.balance"), value: (c: any) => Number(c.outstanding_balance || 0) },
   { key: "visits", label: t("clients.export.visits"), value: (c: any) => c.visits },
   { key: "last_visit", label: t("clients.export.lastVisit"), value: (c: any) => dmy(c.last_visit) },
@@ -650,6 +653,7 @@ const openNew = () => {
     id: null, // Ensure ID is null so it posts to Create route
     first_name: "",
     last_name: "",
+    gender: null,
     email: "",
     phone: "",
     notes: "",
@@ -658,8 +662,11 @@ const openNew = () => {
     physiotherapia: false,
     logotherapia: false,
   };
+  genderMissing.value = false;
   dialogVisible.value = true;
 };
+// Shown once Save was pressed without a gender (required for a new client).
+const genderMissing = ref(false);
 
 // Existing logic for local dynamic fields (only used in Creation now)
 const addCustomField = () => {
@@ -679,6 +686,10 @@ const saveClient = async () => {
       detail: t("clients.toast.requiredFields"),
       life: 3000,
     });
+    return;
+  }
+  if (!editingClient.value.gender) {
+    genderMissing.value = true;
     return;
   }
 

@@ -631,6 +631,8 @@ describe("offline mode in the browser", () => {
     await page.type('[data-testid="client-new-first"]', "Νέα");
     await page.type('[data-testid="client-new-last"]', last);
     await page.type('[data-testid="client-new-phone"]', "6900000001");
+    // Gender is required for a new client: the first choice, Γυναίκα.
+    await page.click('[data-testid="gender-picker"] button');
     await clickTestId("client-new-save");
     await waitFor(async () => (await queue()).some((w) => w.kind === "client"), "the new client in the queue");
     await waitFor(async () => !(await page.$(".p-dialog-mask .p-dialog-header")), "the new client window to close");
