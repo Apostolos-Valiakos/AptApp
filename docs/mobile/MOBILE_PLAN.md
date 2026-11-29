@@ -1,28 +1,37 @@
 # Phone redesign: plan
 
-Status: **planned, nothing built**. Branch: `pure_changes`.
-Mock-ups (not part of the app): the login and the phone design system, made
-in Nov 2026 (`staff-login-mockup.html`, `phone-design.html`; ask for a copy if
-they're needed again).
+Status: **planned, nothing built**. Branch: **`ai-assistant`**, after merging
+`pure_changes` into it (step M).
+Mock-ups (not part of the app), made in Nov 2026: the login
+(`staff-login-mockup.html`), the phone design system (`phone-design.html`) and
+the comparison of the three approaches (`design-compare.html`). Ask for a copy
+if they're needed again.
 
-Every staff-side screen on phones gets the look of the new login: a dark brand
-header, content on a cream sheet that overlaps it, rounded cards, a tab bar at
-the bottom and bottom sheets instead of centred dialogs. Computers and tablets
-(768px and wider) stay as they are.
+**Design B everywhere on phones**, for staff and clients: the look of the new
+login, with a dark brand header, content on a cream sheet that overlaps it,
+rounded cards, a tab bar at the bottom and bottom sheets instead of centred
+dialogs. One login for everyone; after it, each role lands on its own pages
+(§1). The staff app on computers and tablets (768px and wider) stays as it is.
+The client portal on a computer shows the same B screens in a centred column.
 
 ## 1. The owner's decisions (Nov 2026)
 
 | Question | Decision |
 |---|---|
-| Which screens | **Every staff-side screen on phones**, all roles (staff, front desk, admin, owner). The client portal keeps its own screens. |
+| Approach | **B (dark brand header) for every screen**, chosen over A (today's app) and C (the portal's style on ai-assistant) in the comparison, screen by screen and overall (Nov 2026). |
+| Which screens | **Every phone screen**: all staff roles (staff, front desk, admin, owner) **and the client portal** (Home, Bookings, Book, Wallet and pass, Profile, their sheets). |
+| After login | One login for everyone, then by role: client → portal Αρχική; staff → Η μέρα μου; front desk and admin → Ημερολόγιο; owner → Καταστήματα. |
 | Login | The new login on **every phone**, staff and clients alike, so its wording is neutral («Σύνδεση», not «Είσοδος προσωπικού»). It has a remembered username, an EL/EN switch, a greeting by time of day and the «Αρχική» link (hidden in the Android app). The style is the full-bleed brand, with the form in a bottom sheet. |
 | Calendar | Three views behind a switch: **Λίστα** (an agenda), **Θεραπευτές** (today's columns, restyled) and **Αίθουσες** (room columns). The phone remembers the last one. |
 | Staff in the list view | **Their own day** («Η μέρα μου») with a summary. Staff chips show a colleague's day or everyone's. The column views always show everyone. |
 | Many columns | Pinch chooses **3–8 columns across** (remembered), and you swipe sideways for the rest. At 7–8 columns, cards show the colour and a shortened service name. The existing "working today" filter still drops staff with nothing that day. |
 | Week / month on phones | **Day only.** Phones show one day at a time; week and month stay on computers. A date picker still jumps to any day. |
-| Other shops' colours | The design's colours are **derived from each shop's primary colour**. Pure (#8B6F4E) looks exactly like the mock-up. |
+| Colours | **Always Pure's colours**, for staff and clients, exactly as the mock-ups (the portal on ai-assistant already does this). Per-shop colours can come later. |
+| Dark mode | **Light only.** The portal's Appearance setting (light / dark) is removed; B is already dark at the top. |
+| Client portal on a computer | **The B screens in a centred, phone-width column**, the dark header across the top. C's left menu and side panel go. |
+| Branch | **Directly on `ai-assistant`**, after merging `pure_changes` into it (step M). |
 | Rollout | **Replace directly.** Each step replaces the old phone layout when it's merged; there's no switch back. |
-| Android app | **Not in use for now.** The plan covers phone browsers and the home-screen web app. The Android build must keep working (safe areas, no «Αρχική» link), but no APKs per step. |
+| Android app | On ai-assistant the Android app is **the client portal only** (Capacitor 8, `com.purespaexperience.app`); staff use the web app. No APK per step: the build must keep working (safe areas, no «Αρχική» link), and a new APK is made once the portal steps are done. |
 
 ## 2. What's there today (analysis)
 
@@ -96,21 +105,24 @@ Phones have no keyboard, so they can't toggle these. They follow the shop-wide s
 
 ## 3. Design system
 
-### 3.1 Colours from the shop's primary colour
-`client/src/utils/brandTokens.ts` returns the phone palette for any primary colour:
+### 3.1 Colours (Pure's, fixed)
+`client/src/utils/phoneTokens.ts` holds the palette, written as CSS variables
+once at start (staff and portal alike). The shop's colour setting no longer
+changes the phone screens.
 
-| Token | Use | Pure (#8B6F4E) | How |
-|---|---|---|---|
-| `--ph-dark` | header | #241c17 | the primary mixed with black, about 75% |
-| `--ph-ink` | text, main buttons | #2a211b | a little lighter than dark |
-| `--ph-cream` | page background | #f6f1ea | the primary mixed with white, about 92% |
-| `--ph-card` | cards, sheets | #fffdf9 | almost white, warm |
-| `--ph-line` | borders | #eadfd2 | between cream and muted |
-| `--ph-muted` | secondary text | #8f7462 | the primary at reading contrast |
-| `--ph-accent` | dots, the selected day | #b9906f | the primary, lightened |
-| ok / warn / bad | paid, waiting, owed / the time now | fixed | the same for every shop |
+| Token | Use | Value |
+|---|---|---|
+| `--ph-dark` | header | #241c17 |
+| `--ph-ink` | text, main buttons | #2a211b |
+| `--ph-cream` | page background | #f6f1ea |
+| `--ph-card` | cards, sheets | #fffdf9 |
+| `--ph-line` | borders | #eadfd2 |
+| `--ph-muted` | secondary text | #8f7462 |
+| `--ph-accent` | dots, the selected day | #b9906f |
+| ok / warn / bad | paid, waiting, owed / the time now | #4f7a5a / #a86a1f / #a8443a |
 
-The Pure values are pinned by a unit test. A contrast check (text on cream and card at least 4.5:1, cream on dark at least 7:1) moves `muted` and `dark` until they pass, so a very light or very bright shop colour stays readable.
+A unit test checks the contrast of text on cream and card (at least 4.5:1) and
+of cream on the header (at least 7:1).
 
 ### 3.2 Type, sizes and shapes
 - **Fonts:** Noto Serif Display Light for page titles and greetings; Inter for everything else.
@@ -153,12 +165,18 @@ Each step:
 - adds its requirement IDs (PH*) to `test-report.html`;
 - adds every new string in both `el.ts` and `en.ts`.
 
+### Step M. Bring the branches together (M)
+- Merge `pure_changes` into `ai-assistant`, as was done twice before. Both changed 11 of the same files: `.gitignore`, the el/en texts, `profileView.vue`, `package.json`, `bookings.js`, `account.js`, `appointments.js` and `server.js`, plus the old portal screens `ClientAppointmentsView` / `ClientHomeView`.
+- The variation line on a client's past visits (pure_changes) moves to the new portal's booking list and booking sheet. The old portal screens were replaced there.
+- Gender at sign-up (pure_changes) is checked against the new portal's sign-up.
+- Typecheck, unit, spec and server tests; the portal and the staff app checked in the browser; then the merge commit.
+
 ### Step 0. Foundations (S)
-- `utils/brandTokens.ts` writes the tokens next to the PrimeVue ones in `stores/themes.ts`. Unit tests pin the Pure values and the contrast rule.
+- `utils/phoneTokens.ts` writes the fixed palette (§3.1). A unit test checks the contrast rule.
 - `assets/phone.css`, `@fontsource/inter`, and `viewport-fit=cover`.
 - One phone check: `useIsPhone` everywhere, the calendar's own copy removed.
 - The dialog rule (§3.4) **is not switched on yet**; it comes with step 8. Until then each step opts in its own dialogs.
-- Tests: PH0 (tokens; nothing changes at 1024px).
+- Tests: PH0 (the palette's contrast; nothing changes at 1024px).
 
 ### Step 1. Login on every phone (S)
 - `LoginView.vue` gets a phone layout:
@@ -183,6 +201,7 @@ Each step:
 | frontdesk, admin, super_admin | Ημερολόγιο · Πελάτες · Ταμείο (daily report) · Περισσότερα |
 | owner | Καταστήματα · Αιτήματα demo · Περισσότερα |
 
+- **After login** each role lands on its first tab (client → portal Αρχική, owner → Καταστήματα), as `LoginView` and the router's guard do today; the guard keeps each role on its own pages.
 - **«Περισσότερα»** is a new route, `/app/more`, phones only (a computer is sent to the calendar). It lists the menu's pages grouped and filtered by role, from the same list as `Layout.vue`'s `navItems`, so the two can't drift apart.
 - **Banners:**
   - the offline and impersonation banners become a slim coloured line under the header, with the same texts and the same panel on tap;
@@ -299,13 +318,27 @@ Each step:
   - fit staff, week and month on phones;
   - the old phone CSS in `tailwind.css` that the new styles replace.
 - **Docs:** CLAUDE.md (architecture: the phone shell and components) and this file's status.
-- Mutation testing (`npm run test:mutation`) runs on `brandTokens.ts` and the agenda's gap calculation.
+- Mutation testing (`npm run test:mutation`) runs on the agenda's gap calculation.
+
+### Step 11. The client portal in B (L)
+- **Shell:** `PortalShell` gets the B header (wordmark, the bell for Activity) and the floating tab bar: Αρχική · Ραντεβού · Κράτηση · Πορτοφόλι · Προφίλ. It reuses step 0's palette and step 2's components.
+- **Αρχική:** a greeting, the Up Next card (dark, with Επιβεβαίωση / Οδηγίες), Ξανά τα ίδια and the package rings.
+- **Ραντεβού:** Επερχόμενα / Ιστορικό, with the variation line.
+- **Κράτηση** (the three steps), **Πορτοφόλι** (pass, membership, packages) and **Προφίλ**:
+  - the B look;
+  - the Appearance setting (dark mode) removed;
+  - every sheet (booking details, success, cancel) as a B bottom sheet.
+- **On a computer:** the same screens in a centred column, with the dark header across the top. C's rail and side panel are removed.
+- **Kept as they are:** what the portal does (assistant, offline cache, notifications, native features), and its requirement tests, with only the look-related ones updated and named in the commit.
+- **Android:** the APK is built and checked once this step is done.
+- Tests: the portal's existing spec files at 390px and 1280px; PH11.1–PH11.n for the tab bar, the centred column and the removed appearance setting.
 
 ## 5. Order and size
 
 | Step | Size | Depends on |
 |---|---|---|
-| 0 Foundations | S | none |
+| M Merge into ai-assistant | M | none |
+| 0 Foundations | S | M |
 | 1 Login | S | 0 |
 | 2 Shell | M | 0 |
 | 3 Calendar list | L | 2 |
@@ -315,11 +348,12 @@ Each step:
 | 7 Totals | M | 2 |
 | 8 Dialogs | M | 5, 6 |
 | 9 Profile / settings / schedule / QR | M | 2 |
-| 10 Clean-up | S | all |
+| 10 Clean-up | S | 1–9 |
+| 11 Client portal in B | L | 0, 1, 2 |
 
 **Two orders:**
 - **Steps 1–5 first** make the calendar (the screen phones use most) complete early.
-- **Steps 6, 7 and 9 can run in any order** after step 2.
+- **Steps 6, 7, 9 and 11 can run in any order** after step 2.
 
 **Replace directly:** with no switch back, each merged step is the only phone layout. Between steps, some pages will have the new header and tab bar around old content (from step 2 until their own step).
 
@@ -330,16 +364,14 @@ Each step:
 | Pinch, sideways swipe, week-strip swipe and long-press drag fight each other | Pinch only on the grid; the strip's swipe only on the strip; drag only after the 350ms long press (as today). Tested on a real phone before step 4 is committed. |
 | 16 columns are slow on a phone | Columns only for staff working that day (existing filter); cards keep plain HTML (`eventContent`); measure on a mid-range Android before step 4 is committed. |
 | The dialog rule changes a computer | Everything in `phone.css` sits inside `@media (max-width: 767px)`; each step's tests also run at 1024px. |
-| Another shop's colour is unreadable | Contrast check in `brandTokens.ts` with a unit test over light, dark and saturated colours. |
 | Tests tied to today's phone DOM | Phone tests use `data-testid`s from the new components; changed requirements are rewritten and named in the commit. |
 | iPhone keyboard and 100vh | `100dvh` and `visualViewport` (the login already needs this); tested in Safari's responsive mode and on a real iPhone if one is available. |
 | Offline mode | The agenda reads the same data as the grid, overlay included; the step 3 tests cover a queued change. |
 | Replace directly with no way back | Each step is checked in the browser at two phone sizes against a copy of the data before it's committed; `deploy_image.sh` keeps its rollback if a deploy fails health checks. |
-| Android build | `viewport-fit=cover` and safe-area padding keep it correct. No status-bar plugin until the app is in use (§9). |
+| Android build (the portal) | `viewport-fit=cover` and safe-area padding keep it correct; built and checked after step 11. |
 
 ## 7. Not changing
-- Computers and tablets (768px and wider).
-- The client portal (except its login, step 1).
+- The staff app on computers and tablets (768px and wider).
 - The server: no API changes are expected. The agenda, the sheet and the lists use existing endpoints. If a step finds it needs one (for example a summary count), it's raised first.
 - Business rules: permissions, the paid lock, capacity, working hours, waitlist and offline queue.
 
@@ -351,4 +383,4 @@ Each step:
 5. **Step 6:** which list pages does the front desk actually use on a phone? Those go first.
 6. **Step 7:** keep charts on phones, or tiles and lists only?
 7. **Later:** a way to toggle Ctrl+1 / Ctrl+8 from a phone (a hidden gesture or a profile switch)?
-8. **Later:** the Android app: status-bar plugin, icon and name («Interventio Booking» → the shop's name), when it's in use.
+8. **Step 11:** the Android app's status bar takes the header's dark colour (the status-bar plugin is already on ai-assistant).
