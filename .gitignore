@@ -2,6 +2,8 @@
 .env
 /dist/
 /client/dist/
+# Other builds of the app (dist-portal: the client portal for the Android app).
+/client/dist-*/
 package-lock.json
 Installation Steps.pdf
 .vscode/settings.json
@@ -22,4 +24,3 @@ scripts/seed_dummy_schedule.js
 /reports/
 ai/
 .idea/
-client/
