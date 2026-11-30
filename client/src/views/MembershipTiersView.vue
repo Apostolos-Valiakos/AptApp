@@ -1,5 +1,7 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+    <PhoneItemList v-if="isPhone" testid="tiers-phone" :items="tiers" :row="phoneRow" :keyOf="(x: any) => x.id" :actions="phoneActions" :addLabel="t('membershipTiers.addNew')" @open="editTier" @add="openNewDialog" />
+    <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
@@ -88,6 +90,7 @@
         </template>
       </Column>
     </DataTable>
+    </template>
 
     <Dialog
       v-model:visible="tierDialog"
@@ -178,6 +181,9 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { api, ifRefused, withMessage } from "../api/http";
 import { formatMoney } from "../utils/format";
@@ -188,6 +194,13 @@ import { useConfirm } from "primevue/useconfirm";
 import { useResource } from "../composables/useResource";
 
 const { t } = useI18n();
+const isPhone = useIsPhone();
+// Phones (design B, MOBILE_PLAN step 6): a tier per row, its monthly price on the right.
+const phoneRow = (x: any): PhoneRow => ({ title: x.name, subtitle: (x.services || []).map((s: any) => s.service_name).join(", "), aside: formatMoney(Number(x.monthly_price || 0)), dim: !x.is_active });
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("common.edit"), icon: "pi pi-pencil", run: (x) => editTier(x) },
+  { label: t("common.delete"), icon: "pi pi-trash", run: (x) => confirmDeleteTier(x), danger: true },
+];
 const toast = useToast();
 const notify = useNotify();
 const confirm = useConfirm();

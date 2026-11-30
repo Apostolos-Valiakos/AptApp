@@ -1,5 +1,7 @@
 <template>
   <div class="space-y-6">
+    <PhoneItemList v-if="isPhone" testid="services-phone" :items="services" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('services.addNew')" @open="editService" @add="openNew" />
+    <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
@@ -145,6 +147,8 @@
     </template>
 
     <!-- Rename a category (and it on all its services) -->
+    </template>
+
     <Dialog
       v-model:visible="renameCategory.visible"
       :header="t('services.renameCategory.title')"
@@ -502,6 +506,9 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { formatDuration } from "../utils/format";
 import { round2 } from "../utils/money";
@@ -518,6 +525,18 @@ import { resolveServiceColor } from "../utils/serviceColors";
 import { api, ApiError } from "../api/http";
 
 const { t } = useI18n();
+const isPhone = useIsPhone();
+// Phones (design B, MOBILE_PLAN step 6): a service per row with its category,
+// length and price. Categories (order, names, colours) are set on a computer.
+const phoneRow = (s: any): PhoneRow => ({
+  title: s.name,
+  subtitle: [s.category || t("services.table.uncategorized"), `${s.duration_minutes}′`, formatMoney(Number(s.price || 0))].join(" · "),
+  dim: s.is_active === false,
+});
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("common.edit"), icon: "pi pi-pencil", run: (s) => editService(s) },
+  { label: t("common.delete"), icon: "pi pi-trash", run: (s) => confirmDelete(s), danger: true },
+];
 
 // Small reusable row body (name/duration/price/badges/actions), shared by the
 // search-results list, each category group, and the uncategorized group —

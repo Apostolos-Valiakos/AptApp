@@ -1,5 +1,7 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+    <PhoneItemList v-if="isPhone" testid="products-phone" :items="shownProducts" :row="phoneRow" :keyOf="(p: any) => p.id" :actions="phoneActions" :searchText="(p: any) => (p.variations || []).map((v: any) => v.variation_name).join(' ')" :addLabel="t('products.addNew')" @open="editProduct" @add="openNewProductDialog" />
+    <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
@@ -35,79 +37,7 @@
       <InputText v-model="search" type="search" :placeholder="t('products.search')" class="w-full !pl-10" />
     </div>
 
-    <!-- Phones: a card per product, its variations across the full width. -->
-    <div v-if="isPhone" class="space-y-3" data-testid="product-cards">
-      <div v-if="!shownProducts.length" class="flex flex-col items-center justify-center py-16 text-center">
-        <i class="pi pi-box text-4xl text-gray-300 mb-3"></i>
-        <h3 class="text-base font-medium text-gray-400">{{ t('products.empty.title') }}</h3>
-      </div>
-      <div
-        v-for="product in pagedProducts"
-        :key="product.id"
-        class="border border-gray-100 rounded-xl p-3"
-      >
-        <div class="flex items-start gap-2">
-          <div class="flex-1 min-w-0">
-            <div class="font-semibold text-gray-900">{{ product.name }}</div>
-            <p v-if="product.description" class="text-sm text-gray-500 line-clamp-2">{{ product.description }}</p>
-          </div>
-          <Button
-            icon="pi pi-pencil"
-            class="p-button-rounded p-button-text flex-shrink-0"
-            :aria-label="t('products.tooltips.edit')"
-            @click="editProduct(product)"
-          />
-          <Button
-            icon="pi pi-trash"
-            class="p-button-rounded p-button-text flex-shrink-0"
-            severity="danger"
-            :aria-label="t('products.tooltips.delete')"
-            @click="confirmDeleteProduct(product)"
-          />
-        </div>
-        <div class="mt-2 space-y-1.5">
-          <div
-            v-for="variation in product.variations"
-            :key="variation.id"
-            class="flex items-center justify-between gap-2 pl-3 pr-1 py-1 bg-[#fff5f9] rounded-lg border border-gray-100"
-          >
-            <div class="min-w-0">
-              <div class="text-sm font-medium truncate">{{ variation.variation_name || t('products.table.standard') }}</div>
-              <div class="text-sm text-gray-500">{{ formatMoney(variation.price) }}</div>
-            </div>
-            <div class="flex items-center gap-1 flex-shrink-0">
-              <Button
-                icon="pi pi-minus"
-                class="p-button-rounded p-button-text"
-                severity="danger"
-                :aria-label="t('products.table.stock') + ' −1'"
-                :disabled="variation.stock_quantity <= 0"
-                @click="adjustStock(variation.id, -1)"
-              />
-              <Tag :value="variation.stock_quantity" :severity="getStockSeverity(variation.stock_quantity)" class="min-w-[2.5rem] justify-center" />
-              <Button
-                icon="pi pi-plus"
-                class="p-button-rounded p-button-text"
-                severity="success"
-                :aria-label="t('products.table.stock') + ' +1'"
-                @click="adjustStock(variation.id, 1)"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      <Paginator
-        v-if="shownProducts.length > PHONE_ROWS"
-        v-model:first="phoneFirst"
-        :rows="PHONE_ROWS"
-        :totalRecords="shownProducts.length"
-        :template="PHONE_PAGINATOR_TEMPLATE"
-        currentPageReportTemplate="{currentPage} / {totalPages}"
-      />
-    </div>
-
     <DataTable
-      v-else
       :value="shownProducts"
       responsiveLayout="scroll"
       class="p-datatable-sm table-cells-top"
@@ -199,6 +129,7 @@
         </template>
       </Column>
     </DataTable>
+    </template>
 
     <!-- Product Dialog -->
     <Dialog
@@ -357,6 +288,8 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useNotify } from "../composables/useNotify";
 import { api, ApiError } from "../api/http";
 import { formatMoney } from "../utils/format";
@@ -370,6 +303,18 @@ import { useAuthStore } from "../stores/auth";
 import { useConfirm } from "primevue/useconfirm";
 
 const { t } = useI18n();
+// Phones (design B, MOBILE_PLAN step 6): a product per row, its stock on the right.
+const stockOf = (p: any) => (p.variations || []).reduce((n: number, v: any) => n + Number(v.stock_quantity || 0), 0);
+const phoneRow = (p: any): PhoneRow => ({
+  title: p.name,
+  subtitle: [(p.variations || []).map((v: any) => v.variation_name).filter(Boolean).join(", "), p.description].filter(Boolean).join(" · "),
+  aside: `${t("products.table.stock")}: ${stockOf(p)}`,
+  asideTone: stockOf(p) > 0 ? "mute" : "bad",
+});
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("products.tooltips.edit"), icon: "pi pi-pencil", run: (p) => editProduct(p) },
+  { label: t("products.tooltips.delete"), icon: "pi pi-trash", run: (p) => confirmDeleteProduct(p), danger: true },
+];
 const router = useRouter();
 const authStore = useAuthStore();
 

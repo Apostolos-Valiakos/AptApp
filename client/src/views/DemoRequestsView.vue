@@ -1,5 +1,7 @@
 <template>
   <div class="space-y-6">
+    <PhoneItemList v-if="isPhone" testid="demo-phone" :items="requests" :row="phoneRow" :keyOf="(r: any) => r.id" :actions="phoneActions" />
+    <template v-else>
     <!-- Page Header -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
       <div class="flex items-center gap-3">
@@ -77,12 +79,16 @@
         </Column>
       </DataTable>
     </div>
+    </template>
   </div>
 
   <ConfirmDialog></ConfirmDialog>
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { api } from "../api/http";
@@ -91,6 +97,18 @@ import { useI18n } from "vue-i18n";
 import { useConfirm } from "primevue/useconfirm";
 
 const { t, locale } = useI18n();
+const isPhone = useIsPhone();
+// Phones (design B, MOBILE_PLAN step 6): a request per row, its state on the right.
+const phoneRow = (r: any): PhoneRow => ({
+  title: r.name,
+  subtitle: [r.shop_name, r.email, r.phone].filter(Boolean).join(" · "),
+  aside: t(`demoRequests.status.${r.status}`),
+  asideTone: r.status === "contacted" ? "ok" : "warn",
+});
+const phoneActions = (r: any): PhoneAction<any>[] => [
+  { label: r.status === "contacted" ? t("demoRequests.markNew") : t("demoRequests.markContacted"), icon: "pi pi-check", run: (x) => toggleStatus(x) },
+  { label: t("common.delete"), icon: "pi pi-trash", run: (x) => confirmDelete(x), danger: true },
+];
 const notify = useNotify();
 const confirm = useConfirm();
 

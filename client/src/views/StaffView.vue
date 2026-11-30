@@ -1,5 +1,7 @@
 <template>
   <div class="space-y-6">
+    <PhoneItemList v-if="isPhone" testid="staff-phone" :items="filteredStaff" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('staff.addNew')" @open="editStaff" @add="openNew" />
+    <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
@@ -173,6 +175,7 @@
       </DataTable>
       <Menu ref="rowMenu" :model="rowMenuItems" :popup="true" />
     </div>
+    </template>
   </div>
 
   <!-- Add/Edit Staff Dialog -->
@@ -581,6 +584,8 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useNotify } from "../composables/useNotify";
 import { toLocalDateStr } from "../utils/staffAvailability";
 import { passwordOk } from "../utils/password";
@@ -599,6 +604,15 @@ import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone"
 import { useAuthStore } from "../stores/auth";
 
 const { t, locale } = useI18n();
+// Phones (design B, MOBILE_PLAN step 6): a person per row; ⋯ for their login,
+// time off and deleting.
+const phoneRow = (s: any): PhoneRow => ({ title: s.name, subtitle: s.specialty || s.phone || "", dim: s.is_active === false });
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("staff.tooltips.edit"), icon: "pi pi-pencil", run: (s) => editStaff(s) },
+  { label: t("staff.tooltips.timeOff"), icon: "pi pi-calendar-minus", run: (s) => openTimeOffDialog(s) },
+  { label: t("staff.tooltips.createLogin"), icon: "pi pi-key", run: (s) => openLoginDialog(s) },
+  { label: t("staff.tooltips.delete"), icon: "pi pi-trash", run: (s) => confirmDelete(s), danger: true },
+];
 const isAdmin = computed(() => useAuthStore().isAnalyticsAllowed);
 // A fresh rules form each time the dialog opens; a new staff member getting
 // their id on Save keeps it, with any rules still to send.

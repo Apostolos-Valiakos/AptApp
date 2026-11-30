@@ -1,5 +1,7 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+    <PhoneItemList v-if="isPhone" testid="giftcards-phone" :items="visibleGiftCards" :row="phoneRow" :keyOf="(c: any) => c.id" :actions="phoneActions" :addLabel="t('giftCards.addNew')" @open="editCard" @add="openNewDialog" />
+    <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
@@ -137,6 +139,7 @@
         </template>
       </Column>
     </DataTable>
+    </template>
 
     <!-- Create / Edit Dialog -->
     <Dialog
@@ -216,6 +219,8 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { api, withMessage } from "../api/http";
@@ -230,6 +235,17 @@ import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone"
 import { useResource } from "../composables/useResource";
 
 const { t, locale } = useI18n();
+// Phones (design B, MOBILE_PLAN step 6): a card per row, its balance on the right.
+const phoneRow = (c: any): PhoneRow => ({
+  title: c.card_number,
+  subtitle: [c.customer_name, t(`giftCards.status.${c.status}`)].filter(Boolean).join(" · "),
+  aside: formatMoney(Number(c.remaining_balance || 0)),
+  asideTone: Number(c.remaining_balance) > 0 ? "ok" : "mute",
+});
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("giftCards.tooltips.edit"), icon: "pi pi-pencil", run: (c) => editCard(c) },
+  { label: t("giftCards.tooltips.delete"), icon: "pi pi-trash", run: (c) => confirmDeleteCard(c), danger: true },
+];
 const toast = useToast();
 const notify = useNotify();
 const confirm = useConfirm();

@@ -72,6 +72,7 @@
     <ExpenseReport v-if="section === 'report'" />
     <ExpenseSuppliers v-else-if="section === 'suppliers'" ref="suppliersPanel" @changed="loadSuppliers" @addExpense="openForSupplier" />
 
+    <PhoneItemList v-else-if="isPhone" testid="expenses-phone" :items="visible" :row="phoneRow" :keyOf="(e: any) => e.id" :actions="phoneActions" :addLabel="t('expenses.add')" @open="openEdit" @add="openNew" />
     <div v-else class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
       <div class="flex justify-between items-center mb-4 flex-wrap gap-2 px-1 sm:px-0">
         <span class="text-sm text-gray-500">{{ t("expenses.count", { n: visible.length }) }}</span>
@@ -220,6 +221,9 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { useAdminActions } from "../composables/useResource";
@@ -238,6 +242,18 @@ import ExpenseCategoriesDialog from "../components/expenses/ExpenseCategoriesDia
 import ExpenseSuppliers from "../components/expenses/ExpenseSuppliers.vue";
 
 const { t, locale } = useI18n();
+const isPhone = useIsPhone();
+// Phones (design B, MOBILE_PLAN step 6): an expense per row, its amount on the right.
+const phoneRow = (e: any): PhoneRow => ({
+  title: e.description || e.category_name || "—",
+  subtitle: [e.expense_date ? String(e.expense_date).slice(0, 10).split("-").reverse().join("/") : "", e.category_name, e.supplier_name].filter(Boolean).join(" · "),
+  aside: formatMoney(Number(e.amount || 0)),
+  asideTone: "bad",
+});
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("common.edit"), icon: "pi pi-pencil", run: (e) => openEdit(e) },
+  { label: t("common.delete"), icon: "pi pi-trash", run: (e) => remove(e), danger: true },
+];
 const settingsStore = useSettingsStore();
 // Frontdesk has only the daily expenses; admins also the monthly ones, the
 // suppliers and the report.

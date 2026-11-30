@@ -1,5 +1,54 @@
 <template>
   <div class="space-y-6">
+    <!-- Phones (design B, MOBILE_PLAN step 6): a search box, one list that
+         loads more as it scrolls, a row opens the client, ⋯ its actions, and
+         + a new client. The header with the title is the layout's. -->
+    <div v-if="isPhone" class="space-y-3" data-testid="clients-phone">
+      <div class="flex gap-2">
+        <label class="ph-search flex-1">
+          <i class="pi pi-search"></i>
+          <input v-model="search" type="search" :placeholder="t('clients.search')" :aria-label="t('clients.search')" data-testid="clients-phone-search" />
+        </label>
+        <button v-if="isShopAdmin" type="button" class="ph-row-btn ph-card !w-[50px] !h-[50px]" :aria-label="t('clients.export.button')" data-testid="clients-export" @click="openExport">
+          <i class="pi pi-file-excel"></i>
+        </button>
+      </div>
+      <div class="ph-label px-1">{{ t("clients.subtitle", { count: totalClients }) }}</div>
+      <div v-if="clients.length" class="ph-list" data-testid="clients-phone-list">
+        <div v-for="c in clients" :key="c.id" class="ph-row" data-testid="clients-phone-row">
+          <button type="button" class="flex items-center gap-3 flex-1 min-w-0 text-left min-h-[44px]" @click="openProfile(c)">
+            <span class="ph-avatar">{{ initialsOf(c) }}</span>
+            <span class="ph-row-main">
+              <b>{{ c.first_name }} {{ c.last_name }}</b>
+              <span>{{ c.phone ? formatPhone(c.phone) : c.email || "—" }}</span>
+              <span v-if="c.notes" class="!text-[#93652a]"><i class="pi pi-file-edit text-[10px] mr-1"></i>{{ c.notes }}</span>
+            </span>
+          </button>
+          <span v-if="Number(c.outstanding_balance) > 0" class="ph-pill ph-pill-bad flex-none" data-testid="clients-phone-debt">{{ formatMoney(Number(c.outstanding_balance)) }}</span>
+          <button type="button" class="ph-row-btn" :aria-label="t('common.actions')" data-testid="clients-phone-more" @click="rowActions = c">
+            <i class="pi pi-ellipsis-v"></i>
+          </button>
+        </div>
+      </div>
+      <p v-else-if="!loading" class="ph-empty" data-testid="clients-phone-empty">{{ t("clients.empty.title") }}</p>
+      <!-- Scrolling to here loads the next page. -->
+      <div ref="moreSentinel" class="h-10 flex items-center justify-center text-[var(--ph-muted)]">
+        <i v-if="loading" class="pi pi-spin pi-spinner"></i>
+      </div>
+      <button type="button" class="ph-fab" :aria-label="t('clients.addNew')" data-testid="clients-new" @click="openNew">
+        <i class="pi pi-plus"></i>
+      </button>
+      <Drawer :visible="!!rowActions" position="bottom" class="ph-drawer !h-auto" :header="rowActions ? `${rowActions.first_name} ${rowActions.last_name}` : ''" @update:visible="(v: boolean) => !v && (rowActions = null)">
+        <div v-if="rowActions" class="ph-actions" data-testid="clients-phone-actions">
+          <button type="button" class="ph-action" @click="act(openProfile)"><i class="pi pi-user"></i>{{ t("clients.actions.viewProfile") }}</button>
+          <a v-if="rowActions.phone" :href="`tel:${rowActions.phone}`" class="ph-action"><i class="pi pi-phone"></i>{{ formatPhone(rowActions.phone) }}</a>
+          <button type="button" class="ph-action" data-testid="clients-phone-invite" @click="act(inviteClient)"><i class="pi pi-envelope"></i>{{ t("clients.actions.inviteToPortal") }}</button>
+          <button v-if="isShopAdmin" type="button" class="ph-action ph-action-danger" data-testid="clients-phone-delete" @click="act(confirmDelete)"><i class="pi pi-trash"></i>{{ t("clients.actions.delete") }}</button>
+        </div>
+      </Drawer>
+    </div>
+
+    <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
@@ -192,6 +241,7 @@
         </Column>
       </DataTable>
     </div>
+    </template>
 
     <!-- Excel export: the columns to include -->
     <Dialog
@@ -451,7 +501,8 @@ import { exportXlsx } from "../utils/exportXlsx";
 import { api, ApiError, withMessage } from "../api/http";
 import { usePhoneMatches } from "../composables/usePhoneMatches";
 import PhoneMatches from "../components/PhoneMatches.vue";
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, onMounted, onBeforeUnmount, computed, watch } from "vue";
+import { formatMoney } from "../utils/format";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useToast } from "primevue/usetoast";
@@ -516,7 +567,7 @@ onMounted(() => {
 
 // Server-side pagination + search
 const totalClients = ref(0);
-const pageRows = ref(15);
+const pageRows = ref(isPhone.value ? 30 : 15);
 const pageOffset = ref(0);
 
 const fetchClients = async () => {
@@ -529,7 +580,8 @@ const fetchClients = async () => {
     if (search.value.trim()) params.append("search", search.value.trim());
 
     const data = await api.get(`/api/v1/clients?${params}`);
-    clients.value = data.clients || [];
+    // Phones add each page to the list (it scrolls); computers show one page.
+    clients.value = isPhone.value && pageOffset.value > 0 ? [...clients.value, ...(data.clients || [])] : data.clients || [];
     totalClients.value = data.total || 0;
   } catch (err) {
     console.error(err);
@@ -538,6 +590,30 @@ const fetchClients = async () => {
     loading.value = false;
   }
 };
+
+// Phones: the next page when the end of the list comes into view.
+const moreSentinel = ref<HTMLElement | null>(null);
+const loadMore = () => {
+  if (loading.value || clients.value.length >= totalClients.value) return;
+  pageOffset.value = clients.value.length;
+  fetchClients();
+};
+let moreObserver: IntersectionObserver | null = null;
+watch(moreSentinel, (el) => {
+  moreObserver?.disconnect();
+  if (!el || typeof IntersectionObserver === "undefined") return;
+  moreObserver = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore());
+  moreObserver.observe(el);
+});
+onBeforeUnmount(() => moreObserver?.disconnect());
+// The row's ⋯ sheet: the client it's for, and running one of its actions.
+const rowActions = ref<any | null>(null);
+const act = (fn: (c: any) => any) => {
+  const c = rowActions.value;
+  rowActions.value = null;
+  if (c) fn(c);
+};
+const initialsOf = (c: any) => [c.first_name, c.last_name].filter(Boolean).map((w: string) => w[0]).join("").toLocaleUpperCase("el").slice(0, 2) || "·";
 
 const onPage = (event: any) => {
   pageOffset.value = event.first;

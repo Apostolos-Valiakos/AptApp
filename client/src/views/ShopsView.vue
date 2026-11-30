@@ -1,5 +1,7 @@
 <template>
   <div class="space-y-6">
+    <PhoneItemList v-if="isPhone" testid="shops-phone" :items="filteredShops" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('platform.shops.addNew')" @open="editShop" @add="openNew" />
+    <template v-else>
     <!-- Page Header -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
       <div class="flex justify-between items-center">
@@ -109,6 +111,7 @@
         </Column>
       </DataTable>
     </div>
+    </template>
   </div>
 
   <!-- Add/Edit Shop Dialog -->
@@ -281,6 +284,9 @@
 </template>
 
 <script setup lang="ts">
+import PhoneItemList from "../components/phone/PhoneItemList.vue";
+import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { api, withMessage } from "../api/http";
@@ -293,6 +299,15 @@ import { useAuthStore } from "../stores/auth";
 import { passwordOk } from "../utils/password";
 
 const { t, locale } = useI18n();
+const isPhone = useIsPhone();
+// Phones (design B, MOBILE_PLAN step 6): a shop per row; ⋯ for its admins
+// and viewing as it.
+const phoneRow = (s: any): PhoneRow => ({ title: s.name, subtitle: [s.plan, s.status].filter(Boolean).join(" · "), dim: s.status && s.status !== "active" });
+const phoneActions = (): PhoneAction<any>[] => [
+  { label: t("platform.shops.tooltips.edit"), icon: "pi pi-pencil", run: (s) => editShop(s) },
+  { label: t("platform.shops.tooltips.manageAdmins"), icon: "pi pi-users", run: (s) => openAdminsDialog(s) },
+  { label: t("platform.shops.tooltips.viewAs"), icon: "pi pi-eye", run: (s) => confirmImpersonate(s) },
+];
 const toast = useToast();
 const notify = useNotify();
 const confirm = useConfirm();
