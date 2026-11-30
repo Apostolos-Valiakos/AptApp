@@ -1,11 +1,17 @@
 <template>
+  <!-- Phones: the login's look (design B), the PURE header with the form in a
+       sheet under it. -->
   <div
-    class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8"
+    :class="isPhone ? 'ph-signup' : 'min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8'"
+    :data-testid="isPhone ? 'phone-signup' : undefined"
   >
-    <div class="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg">
+    <header v-if="isPhone" class="ph-signup-head ph-header-bg">
+      <span class="ph-signup-word" aria-label="Pure Massage & Spa Experience"></span>
+    </header>
+    <div :class="isPhone ? 'ph-signup-sheet' : 'max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg'">
       <div v-if="!tokenError">
-        <div class="text-center mb-8">
-          <h2 class="text-3xl font-extrabold text-gray-900">{{ t('signup.title') }}</h2>
+        <div :class="isPhone ? 'mb-6' : 'text-center mb-8'">
+          <h2 :class="isPhone ? 'ph-serif text-[30px] leading-tight' : 'text-3xl font-extrabold text-gray-900'">{{ t('signup.title') }}</h2>
           <p class="mt-2 text-sm text-gray-600">
             {{ t('signup.subtitle') }}
           </p>
@@ -73,6 +79,9 @@ import Password from "primevue/password";
 import { passwordOk } from "../utils/password";
 import GenderPicker from "../components/GenderPicker.vue";
 import Button from "primevue/button";
+import { useIsPhone } from "../composables/useIsPhone";
+
+const isPhone = useIsPhone();
 
 const route = useRoute();
 const router = useRouter();
@@ -122,3 +131,33 @@ const handleSignup = async () => {
   }
 };
 </script>
+
+<style scoped>
+/* Phones (design B): as the login. */
+.ph-signup {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ph-card);
+  color: var(--ph-ink);
+}
+.ph-signup-head {
+  height: 28dvh;
+  display: grid;
+  place-items: center;
+  padding-top: var(--ph-safe-top);
+}
+.ph-signup-word {
+  width: 130px;
+  aspect-ratio: 600 / 209;
+  background-color: var(--ph-cream);
+  -webkit-mask: url("../assets/brand/pure-word.png") center / contain no-repeat;
+  mask: url("../assets/brand/pure-word.png") center / contain no-repeat;
+}
+.ph-signup-sheet {
+  position: relative;
+  margin-top: -30px;
+  background: var(--ph-card);
+  border-radius: 30px 30px 0 0;
+  padding: 26px 24px calc(var(--ph-safe-bottom) + 26px);
+}
+</style>
