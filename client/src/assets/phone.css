@@ -159,3 +159,25 @@
 .ph-pill-warn { background: var(--ph-warn-bg); color: var(--ph-warn); }
 .ph-pill-bad { background: var(--ph-bad-bg); color: var(--ph-bad); }
 .ph-pill-mute { background: #f1e9df; color: var(--ph-muted); }
+
+/* The page under the phone header (Layout.vue): a cream sheet over the
+   header's bottom edge, with room for the tab bar below. */
+.ph-main {
+  position: relative;
+  margin-top: -26px;
+  min-height: 60vh;
+  background: var(--ph-cream);
+  border-radius: 26px 26px 0 0;
+  padding: 16px 12px calc(var(--ph-safe-bottom) + 104px);
+}
+/* A page that draws its own header (the calendar) only needs the tab bar's room. */
+.ph-main-own {
+  padding: 0;
+}
+
+/* The staff chat button sits above the tab bar and the + button. */
+@media (max-width: 767px) {
+  body.ph-has-tabs .floating-chat.minimized {
+    bottom: calc(var(--ph-safe-bottom) + 172px) !important;
+  }
+}

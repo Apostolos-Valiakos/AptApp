@@ -165,6 +165,19 @@ export default {
     logout: "Αποσύνδεση",
     login: "Είσοδος",
     language: "Γλώσσα",
+    // Phones (design B): the tab bar and «Περισσότερα».
+    more: "Περισσότερα",
+    myDay: "Η μέρα μου",
+    profile: "Προφίλ",
+    till: "Ταμείο",
+    tabs: "Κύριες σελίδες",
+    groups: {
+      shop: "Κατάστημα",
+      sales: "Πωλήσεις",
+      reports: "Αναφορές",
+      platform: "Πλατφόρμα",
+      account: "Λογαριασμός",
+    },
   },
   login: {
     backHome: "Αρχική",

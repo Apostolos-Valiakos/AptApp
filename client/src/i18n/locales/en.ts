@@ -165,6 +165,19 @@ export default {
     logout: 'Logout',
     login: 'Login',
     language: 'Language',
+    // Phones (design B): the tab bar and «More».
+    more: "More",
+    myDay: "My day",
+    profile: "Profile",
+    till: "Till",
+    tabs: "Main pages",
+    groups: {
+      shop: "Shop",
+      sales: "Sales",
+      reports: "Reports",
+      platform: "Platform",
+      account: "Account",
+    },
   },
   login: {
     backHome: 'Home',

@@ -1,9 +1,15 @@
 <template>
   <div
-    class="min-h-screen bg-[var(--p-primary-100)] dark:bg-[var(--p-primary-100)] transition-colors duration-300"
+    class="min-h-screen transition-colors duration-300"
+    :class="phoneShell ? 'bg-[var(--ph-cream)]' : 'bg-[var(--p-primary-100)] dark:bg-[var(--p-primary-100)]'"
   >
+    <!-- Phones (design B, docs/mobile/MOBILE_PLAN.md step 2): the dark header
+         with the page's title, the page on a cream sheet, and the tab bar,
+         instead of this top bar and its menu. A page with a header of its own
+         (meta.phoneOwnHeader, the calendar) draws it itself. -->
+    <PhoneHeader v-if="phoneShell && !route.meta.phoneOwnHeader" :title="phoneTitle" :eyebrow="phoneEyebrow" />
     <nav
-      v-if="!isBarePage"
+      v-if="!isBarePage && !phoneShell"
       class="sticky top-0 z-50 bg-gradient-to-r from-[var(--p-primary-color)] to-[var(--p-primary-600)] shadow-md"
     >
       <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -166,7 +172,8 @@
 
     <div
       v-if="authStore.isImpersonating"
-      class="sticky top-12 z-40 bg-amber-500 text-white text-center py-2 text-sm font-bold flex items-center justify-center gap-3"
+:class="phoneShell ? 'top-0' : 'top-12'"
+      class="sticky z-40 bg-amber-500 text-white text-center py-2 text-sm font-bold flex items-center justify-center gap-3"
     >
       <span>{{ t('platform.banner.viewingAs', { shop: authStore.user?.shopName }) }}</span>
       <button @click="handleExitImpersonation" class="underline">
@@ -178,7 +185,8 @@
          conflicts to resolve (see offline/queue.ts). -->
     <div
       v-if="authStore.isAuthenticated && !authStore.isClient && (pendingWrites.length > 0 || !isOnline)"
-      class="sticky top-12 z-40"
+:class="phoneShell ? 'top-0' : 'top-12'"
+      class="sticky z-40"
       data-testid="offline-banner"
     >
       <div
@@ -264,13 +272,16 @@
 
     <main
       :class="[
-        isFullWidthPage || isBarePage
-          ? 'w-full'
-          : 'max-w-7xl mx-auto pt-8 pb-24 sm:pb-8 px-4 sm:px-6 lg:px-8',
+        phoneShell
+          ? route.meta.phoneOwnHeader ? 'ph-main-own' : 'ph-main'
+          : isFullWidthPage || isBarePage
+            ? 'w-full'
+            : 'max-w-7xl mx-auto pt-8 pb-24 sm:pb-8 px-4 sm:px-6 lg:px-8',
       ]"
     >
       <router-view />
     </main>
+    <PhoneTabBar v-if="phoneShell" />
 
     <FloatingChat v-if="authStore.isAuthenticated && !authStore.isClient" />
   </div>
@@ -304,6 +315,10 @@ import {
 import { canCancelInstead, canKeepMine } from "../offline/sync";
 import type { QueuedWrite } from "../offline/db";
 import { useLogout } from "../composables/useLogout";
+import { useNavItems } from "../composables/useNavItems";
+import { useIsPhone } from "../composables/useIsPhone";
+import PhoneHeader from "./phone/PhoneHeader.vue";
+import PhoneTabBar from "./phone/PhoneTabBar.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -348,130 +363,27 @@ const syncNow = async () => {
 
 const isDark = ref(false);
 
-const navItems = computed(() => [
-  {
-    label: t("nav.calendar"),
-    path: "/app/scheduler",
-    ownerOnly: false,
-    icon: "pi pi-calendar",
-  },
-  {
-    label: t("nav.staff"),
-    path: "/app/staff",
-    ownerOnly: true,
-    icon: "pi pi-users",
-  },
-  {
-    label: t("nav.services"),
-    path: "/app/services",
-    ownerOnly: true,
-    icon: "pi pi-wrench",
-  },
-  {
-    label: t("nav.clients"),
-    path: "/app/clients",
-    ownerOnly: true,
-    icon: "pi pi-address-book",
-  },
-  {
-    label: t("nav.products"),
-    path: "/app/products",
-    ownerOnly: true,
-    icon: "pi pi-box",
-  },
-  {
-    label: t("nav.giftCards"),
-    path: "/app/gift-cards",
-    ownerOnly: true,
-    icon: "pi pi-ticket",
-  },
-  {
-    label: t("nav.membershipTiers"),
-    path: "/app/membership-tiers",
-    ownerOnly: true,
-    icon: "pi pi-id-card",
-  },
-  {
-    label: t("nav.dailyReport"),
-    path: "/app/daily-report",
-    ownerOnly: true,
-    frontdeskOnly: true,
-    icon: "pi pi-wallet",
-  },
-  {
-    label: t("nav.expenses"),
-    path: "/app/expenses",
-    ownerOnly: true,
-    frontdeskOnly: true,
-    icon: "pi pi-receipt",
-  },
-  {
-    label: t("nav.packages"),
-    path: "/app/packages",
-    ownerOnly: true,
-    icon: "pi pi-clone",
-  },
-  {
-    label: t("nav.qrScanner"),
-    path: "/app/qr-scanner",
-    ownerOnly: false,
-    hideFromStaff: true,
-    hideFromAdmin: true,
-    icon: "pi pi-qrcode",
-  },
-  {
-    label: t("nav.analytics"),
-    path: "/app/financials",
-    ownerOnly: false,
-    financialsOnly: true,
-    icon: "pi pi-chart-bar",
-  },
-  {
-    label: t("nav.platform"),
-    path: "/app/platform/shops",
-    ownerOnly: false,
-    platformOnly: true,
-    icon: "pi pi-building",
-  },
-  {
-    label: t("nav.demoRequests"),
-    path: "/app/platform/demo-requests",
-    ownerOnly: false,
-    platformOnly: true,
-    icon: "pi pi-inbox",
-  },
-  {
-    label: t("nav.myPortal"),
-    path: "/portal/home",
-    ownerOnly: false,
-    adminOnly: false,
-    clientOnly: true,
-    icon: "pi pi-home",
-  },
-]);
-
+// The pages and who sees each one: shared with the phone's tab bar and its
+// «Περισσότερα» page (composables/useNavItems.ts).
+const { visibleNavItems } = useNavItems();
 const toggleLocale = useLocaleToggle();
 
-const isShopAdmin = computed(() => authStore.isShopAdmin);
-const isAnalyticsAllowed = computed(() => authStore.isAnalyticsAllowed);
-const isClient = computed(() => authStore.isClient);
-
-const visibleNavItems = computed(() => {
-  if (!authStore.isAuthenticated) return [];
-
-  return navItems.value.filter((item) => {
-    if (isClient.value) return item.clientOnly;
-    if (item.clientOnly) return false;
-    if (item.ownerOnly && !isShopAdmin.value) return false;
-    if (item.financialsOnly && !isAnalyticsAllowed.value) return false;
-    if (item.frontdeskOnly && authStore.user?.role !== "frontdesk") return false;
-    if (item.hideFromAdmin && isAnalyticsAllowed.value) return false;
-    if (item.platformOnly && !authStore.isOwner) return false;
-    if (item.hideFromStaff && authStore.isStaff) return false;
-
-    return true;
-  });
+// Pages with their own full-screen design (the login, styled like the public
+// home page) — no app top bar, no padding.
+const isBarePage = computed(() => !!route.meta.bare);
+// Phones: the design B shell around every staff page (not the login, not the
+// client portal, which has its own).
+const isPhone = useIsPhone();
+const phoneShell = computed(() => isPhone.value && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"));
+const phoneTitle = computed(() => {
+  if (route.path.startsWith("/app/more")) return t("nav.more");
+  if (route.path.startsWith("/app/profile")) return t("nav.profile");
+  const item = [...visibleNavItems.value].sort((x, y) => y.path.length - x.path.length).find((i) => route.path.startsWith(i.path));
+  return item?.label || "Pure";
 });
+const phoneEyebrow = computed(() => authStore.user?.shopName || authStore.user?.shop_name || "");
+// The chat button moves above the tab bar while it's there (assets/phone.css).
+watch(phoneShell, (on) => document.body.classList.toggle("ph-has-tabs", on), { immediate: true });
 
 // Nav links: start at full size and step down until they fit the space
 // left of the right-hand buttons; re-checked on resize and when the links
@@ -511,9 +423,6 @@ let navResizeObserver: ResizeObserver | null = null;
 watch(() => [visibleNavItems.value.length, locale.value], fitNavLinks);
 
 const isFullWidthPage = computed(() => route.path.includes("/app/scheduler"));
-// Pages with their own full-screen design (the login, styled like the public
-// home page) — no app top bar, no padding.
-const isBarePage = computed(() => !!route.meta.bare);
 
 // Logged-in users stay in the app; "/" is the public home page.
 const goHome = () =>

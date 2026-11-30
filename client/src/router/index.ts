@@ -23,6 +23,8 @@ const sensitive = (load: () => Promise<any>) => {
 };
 const FinancialsView = sensitive(() => import("../components/FinancialsView.vue"));
 const profileView = () => import("../views/profileView.vue");
+const MoreView = () => import("../views/MoreView.vue");
+import { PHONE_MAX_WIDTH } from "../composables/useIsPhone";
 const SignupView = () => import("../views/SignupView.vue");
 const ShopsView = () => import("../views/ShopsView.vue");
 const MembershipTiersView = () => import("../views/MembershipTiersView.vue");
@@ -115,6 +117,8 @@ const routes = [
             meta: { requiresOwner: true },
           },
           { path: "profile", component: profileView },
+          // Phones only: every page that isn't a tab (design B, MOBILE_PLAN step 2).
+          { path: "more", component: MoreView, meta: { phoneOnly: true } },
         ],
       },
     ],
@@ -182,6 +186,11 @@ router.beforeEach((to, from, next) => {
 
   if (to.meta.requiresOwner && !authStore.isOwner) {
     return next("/app/scheduler");
+  }
+
+  // A computer has the top bar's menu instead.
+  if (to.meta.phoneOnly && window.innerWidth >= PHONE_MAX_WIDTH) {
+    return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
   }
 
   if (
