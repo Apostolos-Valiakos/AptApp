@@ -1,0 +1,161 @@
+/* The phone design (docs/mobile/MOBILE_PLAN.md, design B): a dark brand
+   header, content on a cream sheet over it, rounded cards, a floating tab bar
+   and bottom sheets. Always Pure's colours (the shop's colour setting doesn't
+   change these); the values are checked by tests/booking/phoneTokens.test.ts
+   against utils/phoneTokens.ts.
+   Only the phone components use the `ph-` classes, so a computer never sees
+   them. */
+:root {
+  --ph-dark: #241c17;
+  --ph-ink: #2a211b;
+  --ph-cream: #f6f1ea;
+  --ph-card: #fffdf9;
+  --ph-line: #eadfd2;
+  --ph-muted: #8f7462;
+  --ph-accent: #b9906f;
+  --ph-ok: #467050;
+  --ph-ok-bg: #e8f0e8;
+  --ph-warn: #935d1a;
+  --ph-warn-bg: #f8eddc;
+  --ph-bad: #a8443a;
+  --ph-bad-bg: #fbeceb;
+  --ph-serif: "Noto Serif Display", Georgia, serif;
+  /* Notched phones: the header and the tab bar keep clear of the bars. */
+  --ph-safe-top: env(safe-area-inset-top, 0px);
+  --ph-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The dark header's background: a warm glow in one corner. */
+.ph-header-bg {
+  background:
+    radial-gradient(120% 90% at 85% 0%, #5a4434 0%, rgba(90, 68, 52, 0) 60%),
+    var(--ph-dark);
+  color: var(--ph-cream);
+}
+
+.ph-serif {
+  font-family: var(--ph-serif);
+  font-weight: 300;
+}
+
+/* Small capitals over a field or a group. */
+.ph-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ph-muted);
+}
+
+.ph-card {
+  background: var(--ph-card);
+  border: 1px solid var(--ph-line);
+  border-radius: 18px;
+}
+
+.ph-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--ph-card);
+  border: 1px solid var(--ph-line);
+  color: var(--ph-ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ph-chip[aria-pressed="true"],
+.ph-chip.on {
+  background: var(--ph-ink);
+  border-color: var(--ph-ink);
+  color: var(--ph-cream);
+}
+
+/* A row of chips that scrolls sideways without a scrollbar. */
+.ph-hscroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ph-hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Two- or three-way switch. */
+.ph-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--ph-card);
+  border: 1.5px solid var(--ph-line);
+}
+.ph-seg > button {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ph-muted);
+}
+.ph-seg > button[aria-pressed="true"] {
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+}
+
+.ph-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--ph-ink);
+  color: var(--ph-card);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ph-btn:disabled {
+  opacity: 0.6;
+}
+.ph-btn-ghost {
+  background: var(--ph-cream);
+  color: var(--ph-ink);
+  border: 1px solid var(--ph-line);
+}
+
+/* Round icon button on the dark header. */
+.ph-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: rgba(246, 241, 234, 0.12);
+  border: 1px solid rgba(246, 241, 234, 0.16);
+  color: var(--ph-cream);
+}
+
+/* Status pills on cards. */
+.ph-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ph-pill-ok { background: var(--ph-ok-bg); color: var(--ph-ok); }
+.ph-pill-warn { background: var(--ph-warn-bg); color: var(--ph-warn); }
+.ph-pill-bad { background: var(--ph-bad-bg); color: var(--ph-bad); }
+.ph-pill-mute { background: #f1e9df; color: var(--ph-muted); }

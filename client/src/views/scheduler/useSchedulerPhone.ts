@@ -1,6 +1,7 @@
 // Phones: the compact top bar, the week strip under it (swipe for the previous or next week) and narrow staff columns.
 import { ref, computed } from "vue";
 import { toLocalDateStr, mondayOf } from "../../utils/staffAvailability";
+import { PHONE_MAX_WIDTH } from "../../composables/useIsPhone";
 import type { useSchedulerCore } from "./useSchedulerCore";
 
 export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
@@ -9,7 +10,8 @@ export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
   } = ctx;
 
   // --- Phone layout: compact top bar, day strip, narrow staff columns ---
-  const PHONE_MAX_WIDTH = 768;
+  // The one phone width (composables/useIsPhone.ts), so the calendar and the
+  // other screens switch together.
   const isPhone = ref(window.innerWidth < PHONE_MAX_WIDTH);
   const mobileMenuOpen = ref(false);
 

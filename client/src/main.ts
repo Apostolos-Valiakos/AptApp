@@ -15,6 +15,10 @@ import { appPreset } from "./theme/appPreset";
 // Core Styles
 import "primeicons/primeicons.css";
 import "./assets/tailwind.css";
+// The phone design (design B): its palette and building blocks, and the serif
+// font its titles use.
+import "./assets/phone.css";
+import "@fontsource/noto-serif-display/300.css";
 
 // Services
 import ToastService from "primevue/toastservice";

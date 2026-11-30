@@ -32,6 +32,9 @@ export const useThemeStore = defineStore("theme", {
     async fetchAndApplyTheme() {
       try {
         if (!useAuthStore().token) return; // Not logged in: keep the default
+        // The client portal is always in Pure's colours (portal/theme): the
+        // shop's colour, written on the page's root, would cover them.
+        if (useAuthStore().isClient) return;
 
         const data = await api.get("/api/v1/shop");
         if (data && data.primary_color) {

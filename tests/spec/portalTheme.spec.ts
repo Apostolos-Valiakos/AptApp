@@ -96,3 +96,23 @@ describe("PT4 text that reads on the shop's colour", () => {
     expect(textOn("not a colour")).toBe("#ffffff");
   });
 });
+
+describe("PT4 the shop's colour stays out of the portal", () => {
+  // Found in the step M browser check (Nov 2026): on the web, the staff app's
+  // theme store wrote the shop's colour (blue in the dev data) on the page's
+  // root, which covered the portal's bronze.
+  test("a client login doesn't write the shop's colour on the page; a staff login still does", async () => {
+    document.documentElement.style.removeProperty("--p-primary-color");
+    saveLogin({ id: "u1", role: "client", shop_id: "s1", client_id: "c1" });
+    fakeServer({ "GET /api/v1/shop": { body: { primary_color: "#0f5ac2" } } });
+    await useThemeStore().fetchAndApplyTheme();
+    expect(document.documentElement.style.getPropertyValue("--p-primary-color")).toBe("");
+
+    saveLogin({ id: "u2", role: "frontdesk", shop_id: "s1" });
+    const { useAuthStore } = await import("../../client/src/stores/auth");
+    useAuthStore().user = { id: "u2", role: "frontdesk", shop_id: "s1" } as any;
+    await useThemeStore().fetchAndApplyTheme();
+    expect(document.documentElement.style.getPropertyValue("--p-primary-color")).toBe("#0f5ac2");
+    document.documentElement.style.removeProperty("--p-primary-color");
+  });
+});
