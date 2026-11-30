@@ -1,81 +1,10 @@
 <template>
   <!-- ===== TOOLBAR ===== -->
   <div
-    class="relative flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 border-b border-gray-100 bg-white flex-shrink-0"
-    :class="isPhone ? 'py-2' : 'py-3'"
+    class="relative flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0"
   >
-    <!-- PHONE: month title, search, menu -->
-    <div
-      v-if="isPhone"
-      class="flex items-center justify-between w-full gap-2"
-    >
-      <div class="relative">
-        <button
-          @click.stop="toggleDatePicker"
-          class="flex items-center gap-1.5 text-lg font-bold text-gray-900 select-none"
-        >
-          {{ mobileMonthTitle }}
-          <i
-            v-if="!calendarDocked"
-            class="pi pi-chevron-down text-xs text-gray-400"
-          ></i>
-        </button>
-        <div
-          v-if="showDatePicker"
-          @click.stop
-          class="absolute top-full left-0 mt-2 z-50 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden"
-        >
-          <div class="flex justify-end px-2 pt-2">
-            <button
-              @click="dockCalendar(true)"
-              class="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:text-[var(--p-primary-600)] hover:bg-[var(--p-primary-50)]"
-              v-tooltip.bottom="t('scheduler.dockCalendar')"
-              :aria-label="t('scheduler.dockCalendar')"
-              data-testid="dock-calendar"
-            >
-              <i class="pi pi-thumbtack text-sm"></i>
-            </button>
-          </div>
-          <DatePicker
-            inline
-            v-model="pickerDate"
-            dateFormat="dd/mm/yy"
-            :minDate="isStaffRole ? todayDate : undefined"
-            @date-select="onDatePicked"
-          />
-        </div>
-      </div>
-      <div class="flex items-center gap-1">
-        <button
-          @click="calendarApi?.today()"
-          class="px-2.5 py-1.5 text-xs font-bold text-[var(--p-primary-700)] bg-[var(--p-primary-50)] rounded-lg"
-        >
-          {{ t("scheduler.mobile.today") }}
-        </button>
-        <button
-          v-if="!isStaffRole"
-          @click="clientSearchVisible = true"
-          class="w-10 h-10 flex items-center justify-center rounded-lg text-[var(--p-primary-600)]"
-          :aria-label="t('clientSearch.button')"
-        >
-          <i class="pi pi-search text-lg"></i>
-        </button>
-        <button
-          @click.stop="
-            mobileMenuOpen = !mobileMenuOpen;
-            showDatePicker = false;
-          "
-          class="w-10 h-10 flex items-center justify-center rounded-lg text-gray-600"
-          :class="mobileMenuOpen ? 'bg-gray-100' : ''"
-          :aria-label="t('scheduler.mobile.menu')"
-        >
-          <i class="pi pi-ellipsis-v text-lg"></i>
-        </button>
-      </div>
-    </div>
-
     <!-- LEFT: Navigation -->
-    <div v-if="!isPhone" class="flex items-center gap-2">
+    <div class="flex items-center gap-2">
       <button
         @click="canGoPrev && calendarApi?.prev()"
         :disabled="!canGoPrev"
@@ -135,17 +64,8 @@
       </div>
     </div>
 
-    <!-- RIGHT: Controls (on phones: the ⋮ menu panel) -->
-    <div
-      v-show="!isPhone || mobileMenuOpen"
-      @click.stop
-      class="flex items-center gap-2 flex-wrap"
-      :class="
-        isPhone
-          ? 'absolute right-2 top-full mt-1 z-50 w-[min(20rem,calc(100vw-1rem))] bg-white rounded-xl shadow-lg border border-gray-100 p-3 flex-col !items-stretch'
-          : ''
-      "
-    >
+    <!-- RIGHT: Controls -->
+    <div @click.stop class="flex items-center gap-2 flex-wrap">
       <!-- Status Filter -->
       <div class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5">
         <button
@@ -181,23 +101,9 @@
         </button>
       </div>
 
-      <!-- Phone: staff who are off or on leave are hidden unless asked for -->
-      <label
-        v-if="isPhone && currentView !== 'dayGridMonth' && !inRoomsView"
-        class="flex items-center justify-between gap-3 text-xs font-medium text-gray-600"
-      >
-        {{ t("scheduler.showAllStaff") }}
-        <ToggleSwitch
-          :modelValue="showAllStaff"
-          data-testid="show-all-staff"
-          @update:modelValue="setShowAllStaff"
-        />
-      </label>
-
       <!-- Zoom -->
       <div
-        class="items-center bg-gray-100 rounded-lg p-0.5"
-        :class="isPhone ? 'flex self-start' : 'hidden sm:flex'"
+        class="items-center bg-gray-100 rounded-lg p-0.5 hidden sm:flex"
       >
         <button
           @click="zoomOut"
@@ -222,7 +128,7 @@
 
       <!-- Client search -->
       <button
-        v-if="!isPhone && !isStaffRole"
+        v-if="!isStaffRole"
         @click="clientSearchVisible = true"
         class="flex items-center gap-1.5 bg-[var(--p-primary-color)] hover:brightness-105 text-white px-3 md:px-4 py-2 rounded-lg text-xs font-bold shadow-sm active:scale-95 transition-all flex-shrink-0"
       >
@@ -254,9 +160,9 @@
 
       <!-- Secondary: Swap + Reorder -->
       <div class="flex items-center gap-1">
-        <!-- Computer: staff who are off or on leave are hidden unless asked for (the phone's is a switch above). -->
+        <!-- Staff who are off or on leave are hidden unless asked for (phones: the ⋮ menu). -->
         <button
-          v-if="!isPhone && currentView !== 'dayGridMonth' && !inRoomsView"
+          v-if="currentView !== 'dayGridMonth' && !inRoomsView"
           @click="setShowAllStaff(!showAllStaff)"
           class="p-2 rounded-lg border transition-colors flex-shrink-0"
           :class="showAllStaff ? 'border-[var(--p-primary-color)] bg-[var(--p-primary-50)] text-[var(--p-primary-700)]' : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800'"
@@ -318,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-// The calendar's toolbar: dates and navigation, the status filter, the view, zoom, client search, swap and staff order (on phones, a compact bar and a menu).
+// The calendar's toolbar on a computer: dates and navigation, the status filter, the view, zoom, client search, swap and staff order. Phones have SchedulerPhoneHeader.vue.
 import ColorModelToggle from "../../components/ColorModelToggle.vue";
 import { useScheduler } from "./context";
 import { useWaitlist } from "../../composables/useWaitlist";
@@ -326,7 +232,7 @@ import { useWaitlist } from "../../composables/useWaitlist";
 const {
   reorderDialogVisible, settings, isStaffRole, showWaitlist, clientSearchVisible, currentTitle, currentView, todayDate, canGoPrev,
   fitStaff, toggleFitStaff, statusFilter, statusFilterOptions, viewOptions, calendarApi, openSwapDialog, t,
-  isPhone, mobileMenuOpen, mobileMonthTitle, showDatePicker, pickerDate, calendarDocked, dockCalendar, toggleDatePicker,
+  showDatePicker, pickerDate, calendarDocked, dockCalendar, toggleDatePicker,
   onDatePicked, showAllStaff, setShowAllStaff, zoomIn, zoomOut, changeView,
   hasRooms, calendarMode, setCalendarMode, inRoomsView,
 } = useScheduler();
