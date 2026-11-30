@@ -168,3 +168,20 @@ test("a server that can't load the revoked sessions doesn't start", async () => 
     sql(DB, "ALTER TABLE users RENAME COLUMN sessions_revoked_at_hidden TO sessions_revoked_at");
   }
 });
+
+test("a successful login sends no password hash, and the name the phone login greets with", async () => {
+  const bcrypt = require("bcrypt");
+  const staffId = sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('Μαρία Δοκιμή', '${SHOP}') RETURNING id`).split("\n")[0];
+  const hash = await bcrypt.hash("Secret1234", 4);
+  sql(DB, `INSERT INTO users (username, password, role, shop_id, staff_id) VALUES ('login.hash.test', '${hash}', 'staff', '${SHOP}', '${staffId}')`);
+  const r = await fetch(`http://localhost:${PORT}/api/v1/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "login.hash.test", password: "Secret1234" }),
+  }).then((x) => x.json());
+  assert.ok(r.token);
+  assert.equal(r.user.username, "login.hash.test");
+  assert.ok(!("password" in r.user), "no password field");
+  assert.ok(!JSON.stringify(r).includes(hash), "the hash appears nowhere");
+  assert.equal(r.user.display_name, "Μαρία Δοκιμή");
+});

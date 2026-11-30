@@ -48,9 +48,13 @@ module.exports = function accountRouter({
     // 1. Find user by username only (don't check password in SQL)
     const result = await pool.query(
       `SELECT u.*, s.name as shop_name, s.status as shop_status, s.force_hide_cash as shop_force_hide_cash,
-              s.force_hide_cash_locked_by as shop_force_hide_cash_locked_by
+              s.force_hide_cash_locked_by as shop_force_hide_cash_locked_by,
+              -- The name the phone login greets with next time («Καλημέρα, Μαρία»).
+              COALESCE(NULLIF(btrim(st.name), ''), NULLIF(btrim(c.first_name), '')) AS display_name
        FROM users u
        LEFT JOIN shops s ON u.shop_id = s.id
+       LEFT JOIN staff st ON st.id = u.staff_id
+       LEFT JOIN clients c ON c.id = u.client_id
        WHERE u.username = $1`,
       [username],
     );
@@ -94,7 +98,9 @@ module.exports = function accountRouter({
       { expiresIn: "24h" },
     );
 
-    res.json({ token, user });
+    // Never the password's hash: the row goes to the browser as it is.
+    const { password: _hash, ...safeUser } = user;
+    res.json({ token, user: safeUser });
   }, { log: "Login Error:", message: "Login failed" }));
 
   // --- PROFILE ROUTE ---
