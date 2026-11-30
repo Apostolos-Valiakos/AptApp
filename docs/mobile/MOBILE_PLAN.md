@@ -1,6 +1,6 @@
 # Phone redesign: plan
 
-Status: **steps M and 0–5 built** (Nov 2026); 6–11 to do. Branch: **`ai-assistant`**.
+Status: **steps M and 0–11 built** (Nov 2026); the Android APK not built yet. Branch: **`ai-assistant`**.
 
 **As built, where it differs from the steps below:**
 - **Font:** the app's own Manrope instead of Inter (already loaded; no new package).
@@ -10,6 +10,19 @@ Status: **steps M and 0–5 built** (Nov 2026); 6–11 to do. Branch: **`ai-assi
 - **The booking window:** restyled on phones with CSS only (`assets/phone.css`). Its behaviour and tests are unchanged.
 - **Staff in the booking panel:** «Όλα τα στοιχεία» opens the booking window read-only, as a tap did before.
 - **Removed:** the old phone day strip (`SchedulerDayStrip.vue`). The calendar's phone header has the week.
+- **Lists (step 6):**
+  - the Clients page has search only: the server has no filter for debts, members or birthdays;
+  - Services on a phone are one list: category order, names and colours are set on a computer;
+  - Expenses has the phone list in its daily section.
+- **Older pages (steps 7 and 9):** a style layer gives them the B look on phones (`.ph-main` in `assets/phone.css`) rather than new layouts. That covers the totals pages (charts kept as cards, as decided), the profile with its folding cards, the staff schedule and the QR scanner.
+- **Dialogs (step 8):** every dialog on a phone is a sheet up to 92% of the screen that scrolls inside, closed by dragging its header down. The client profile fills the screen. Forms aren't marked one by one.
+- **Profile (step 9):** a therapist's phone has no «Περισσότερα» tab, so the profile page also has the language and «Αποσύνδεση».
+- **Portal (step 11):**
+  - the frame is B (dark header with the PURE wordmark, cream sheet, floating tabs, a centred column on a computer);
+  - its screens keep their layout with B colours and type (`portal/theme/portal.css`);
+  - it's always light, and the Appearance setting is gone;
+  - the language is on Profile only;
+  - rewritten requirement tests: PS4 (no rail), PT2 (always light), PF3/PF4 (no appearance).
 - **Also fixed:** the client portal on the web took the shop's colour (blue in the dev data) over its bronze; the login answer no longer carries the password hash.
 Mock-ups (not part of the app), made in Nov 2026: the login
 (`staff-login-mockup.html`), the phone design system (`phone-design.html`) and
