@@ -1,7 +1,16 @@
 # Phone redesign: plan
 
-Status: **planned, nothing built**. Branch: **`ai-assistant`**, after merging
-`pure_changes` into it (step M).
+Status: **steps M and 0–5 built** (Nov 2026); 6–11 to do. Branch: **`ai-assistant`**.
+
+**As built, where it differs from the steps below:**
+- **Font:** the app's own Manrope instead of Inter (already loaded; no new package).
+- **Status colours:** "paid" #467050 and "waiting" #935d1a, darker than first drawn, so their text passes the 4.5:1 contrast test.
+- **Third tab:** «Ταμείο» (the daily report) for the front desk, «Αναλυτικά» for admins, since admins can't open the daily report.
+- **Column cards:** still show the name and the service but not the time (an existing requirement: their place says it). At 7–8 columns, only the service.
+- **The booking window:** restyled on phones with CSS only (`assets/phone.css`). Its behaviour and tests are unchanged.
+- **Staff in the booking panel:** «Όλα τα στοιχεία» opens the booking window read-only, as a tap did before.
+- **Removed:** the old phone day strip (`SchedulerDayStrip.vue`). The calendar's phone header has the week.
+- **Also fixed:** the client portal on the web took the shop's colour (blue in the dev data) over its bronze; the login answer no longer carries the password hash.
 Mock-ups (not part of the app), made in Nov 2026: the login
 (`staff-login-mockup.html`), the phone design system (`phone-design.html`) and
 the comparison of the three approaches (`design-compare.html`). Ask for a copy
@@ -119,7 +128,7 @@ changes the phone screens.
 | `--ph-line` | borders | #eadfd2 |
 | `--ph-muted` | secondary text | #8f7462 |
 | `--ph-accent` | dots, the selected day | #b9906f |
-| ok / warn / bad | paid, waiting, owed / the time now | #4f7a5a / #a86a1f / #a8443a |
+| ok / warn / bad | paid, waiting, owed / the time now | #467050 / #935d1a / #a8443a |
 
 A unit test checks the contrast of text on cream and card (at least 4.5:1) and
 of cream on the header (at least 7:1).
