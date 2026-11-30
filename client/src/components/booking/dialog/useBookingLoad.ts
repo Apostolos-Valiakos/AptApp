@@ -349,7 +349,8 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
         later.suggestAmountToPay();
         loadedBooking = bookingSnapshot();
       });
-      currentTab.value = "Booking";
+      // The phone's booking sheet can open it on the payment tab («Πληρωμή»).
+      currentTab.value = val?._openTab === "Payment" ? "Payment" : "Booking";
       showMobileSidebar.value = false;
     },
     { immediate: true },

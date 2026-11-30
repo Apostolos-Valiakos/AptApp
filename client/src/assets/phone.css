@@ -181,3 +181,76 @@
     bottom: calc(var(--ph-safe-bottom) + 172px) !important;
   }
 }
+
+/* The booking dialog on phones (design B, MOBILE_PLAN step 5): the same
+   form, in the dark header's look, with the B switch for its tabs and round
+   buttons in its footer. Only the look changes here. */
+@media (max-width: 767px) {
+  .fresha-dialog .booking-head {
+    background:
+      radial-gradient(120% 90% at 85% 0%, #5a4434 0%, rgba(90, 68, 52, 0) 60%),
+      var(--ph-dark) !important;
+    border-bottom: 0 !important;
+    padding-top: calc(var(--ph-safe-top) + 12px) !important;
+    padding-bottom: 14px !important;
+  }
+  .fresha-dialog .booking-head h2 {
+    color: var(--ph-cream) !important;
+    font-family: var(--ph-serif);
+    font-weight: 300 !important;
+    font-size: 23px !important;
+  }
+  .fresha-dialog .booking-head .text-gray-500 {
+    color: rgba(246, 241, 234, 0.7) !important;
+  }
+  .fresha-dialog .booking-head button {
+    background: rgba(246, 241, 234, 0.12) !important;
+    border: 1px solid rgba(246, 241, 234, 0.16);
+    color: var(--ph-cream) !important;
+  }
+  .fresha-dialog .booking-tabs {
+    background: var(--ph-cream);
+    padding-top: 12px !important;
+  }
+  .fresha-dialog .booking-tabs [role="tablist"] {
+    background: var(--ph-card) !important;
+    border: 1.5px solid var(--ph-line);
+    border-radius: 14px !important;
+    padding: 3px !important;
+  }
+  .fresha-dialog .booking-tabs [role="tab"] {
+    min-height: 36px;
+    border-radius: 11px !important;
+    color: var(--ph-muted) !important;
+    box-shadow: none !important;
+  }
+  .fresha-dialog .booking-tabs [role="tab"][aria-selected="true"] {
+    background: var(--ph-ink) !important;
+    color: var(--ph-cream) !important;
+  }
+  .fresha-dialog .booking-footer {
+    background: var(--ph-card) !important;
+    border-color: var(--ph-line) !important;
+  }
+  .fresha-dialog .booking-footer .p-button {
+    min-height: 48px;
+    border-radius: 999px;
+  }
+  .fresha-dialog .booking-footer .p-button:not(.p-button-text):not(.p-button-outlined):not(.p-button-secondary):not(.p-button-danger) {
+    background: var(--ph-ink);
+    border-color: var(--ph-ink);
+  }
+}
+
+/* PrimeVue sheets from the bottom on phones (the calendar's menus, the
+   booking sheet): rounded top, no frame of their own. */
+.ph-drawer.p-drawer-bottom,
+.p-drawer-bottom.ph-drawer {
+  border-radius: 28px 28px 0 0;
+  overflow: hidden;
+}
+.ph-sheet.p-drawer {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}

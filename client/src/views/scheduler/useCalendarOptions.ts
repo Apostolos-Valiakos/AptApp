@@ -1,4 +1,5 @@
 // FullCalendar's options: how cards are drawn, and what clicks, drags and hovers do.
+import { phoneColumnColor } from "./phoneColumns";
 import type { OutsideHours } from "../../utils/staffAvailability";
 import { ref, onMounted, watch, nextTick } from "vue";
 import resourceTimeGridPlugin from "@fullcalendar/resource-timegrid";
@@ -25,7 +26,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     DID_NOT_HAPPEN, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
     dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, openNewBooking,
     dropCard, resizeCard, startMoveTogetherHint, stopMoveTogetherHint,
-      inRoomsView, columnTarget, isPlaceStaff,
+      inRoomsView, columnTarget, isPlaceStaff, phoneSheetEvent,
   } = ctx;
 
   // A card booked outside working hours: the outside part is striped, and
@@ -127,7 +128,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     // the hour numbers would drift off their lines when zoomed out.
     expandRows: false,
     dayMinWidth:
-      localStorage.getItem("fitStaff") === "true" ? 0 : getDayMinWidth(),
+      localStorage.getItem("fitStaff") === "true" && window.innerWidth >= PHONE_MAX_WIDTH ? 0 : getDayMinWidth(),
     stickyHeaderDates: true,
     nowIndicator: true,
     weekends: true,
@@ -188,7 +189,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       if (fullCalendar.value) {
         fullCalendar.value
           .getApi()
-          .setOption("dayMinWidth", fitStaff.value ? 0 : getDayMinWidth());
+          .setOption("dayMinWidth", fitStaff.value && !isPhone.value ? 0 : getDayMinWidth());
       }
     },
 
@@ -209,11 +210,20 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
           : "";
       // Phones: the name in a pill (two lines at most), not just an initial,
       // which two staff can share. Grey on a day off.
+      // Design B: a coloured round with the initials, the first name and how
+      // many bookings that day; «Εσύ» on a therapist's own column.
       if (isPhone.value) {
+        const id = String(arg.resource.id);
+        const own = String((authStore.user as any)?.staff_id ?? "") === id;
+        const name = String(arg.resource.title || "");
+        const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toLocaleUpperCase("el") || "·";
+        const count = calendarEvents.value.filter((e: any) => String(e.resourceId) === id && e.extendedProps?.isServiceEvent && !DID_NOT_HAPPEN.includes(e.extendedProps.fullAppointment?.status)).length;
         return {
           html: `
-          <div class="flex items-center justify-center py-1 px-0.5 w-full" title="${title}">
-            <span class="block max-w-full px-1 py-1 rounded-lg text-[11px] font-bold leading-tight text-center break-words line-clamp-2 ${notWorking ? "bg-gray-100 text-gray-400" : "bg-[var(--p-primary-50)] text-[var(--p-primary-700)]"}">${title}</span>
+          <div class="ph-col-head ${notWorking ? "off" : ""} ${own ? "own" : ""}" title="${title}" data-testid="phone-col-head">
+            <span class="ph-col-avatar" style="background:${phoneColumnColor(id)}">${escapeHtml(initials)}</span>
+            <span class="ph-col-name">${own ? escapeHtml(t("scheduler.phone.you")) : escapeHtml(name.split(" ")[0])}</span>
+            <span class="ph-col-count">${count}</span>
           </div>
         `,
         };
@@ -350,8 +360,8 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
           html: `
           <div lang="el" class="relative w-full h-full px-1 py-0.5 flex flex-col leading-tight overflow-hidden uppercase">
             ${overtimeMarks}
-            <div class="flex-shrink-0 text-[9px] font-bold break-words ${durationMins > 15 ? "line-clamp-2" : "line-clamp-1"} ${textClass}">${escapeHtml(props.inPlace ? props.client_surname : props.client_name)}</div>
-            ${durationMins > 15 ? `<div class="min-h-0 text-[8px] break-words ${serviceClass}">${escapeHtml(props.service_name)}</div>` : ""}
+            <div class="fc-ph-client flex-shrink-0 text-[9px] font-bold break-words ${durationMins > 15 ? "line-clamp-2" : "line-clamp-1"} ${textClass}">${escapeHtml(props.inPlace ? props.client_surname : props.client_name)}</div>
+            ${durationMins > 15 ? `<div class="fc-ph-service min-h-0 text-[8px] break-words ${serviceClass}">${escapeHtml(props.service_name)}</div>` : ""}
           </div>
         `,
         };
@@ -397,6 +407,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       if (dayKey) info.el.dataset.dayClientKey = dayKey;
       const apptId = info.event.extendedProps?.appointmentId;
       if (apptId) info.el.dataset.appointmentId = apptId; // used by the browser tests
+      if (info.event.backgroundColor) info.el.style.setProperty("--ph-c", info.event.backgroundColor);
     },
 
     eventDragStart: (info: any) => {
@@ -448,6 +459,11 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
 
     eventClick: (info: any) => {
       const fullAppt = info.event.extendedProps.fullAppointment;
+      // A phone shows the booking in a sheet first (design B, step 5).
+      if (fullAppt && isPhone.value) {
+        phoneSheetEvent.value = { start: info.event.start, end: info.event.end, backgroundColor: info.event.backgroundColor, extendedProps: info.event.extendedProps };
+        return;
+      }
       if (fullAppt) {
         selectedAppointment.value = fullAppt;
         dialogVisible.value = true;

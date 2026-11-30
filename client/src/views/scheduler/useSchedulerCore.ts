@@ -1,4 +1,5 @@
 // The calendar screen's own state: the dialogs, the view shown, the status filter and what follows a booking dialog's save.
+import { phoneColumnWidth } from "./phoneColumns";
 import { useNotify } from "../../composables/useNotify";
 import { ref, watch, computed } from "vue";
 import { useCalendarStore } from "../../stores/calendar";
@@ -68,10 +69,10 @@ export const useSchedulerCore = () => {
 
   // Phones fit about 6-7 narrow staff columns (time gutter ~44px) and scroll
   // sideways for the rest; larger screens keep the roomier width.
+  // Phones: as many columns across as chosen with a pinch (3–8,
+  // phoneColumns.ts); computers: 160px each.
   const getDayMinWidth = () =>
-    window.innerWidth < 768
-      ? Math.max(46, Math.floor((window.innerWidth - 44) / 5.5))
-      : 160;
+    window.innerWidth < 768 ? phoneColumnWidth(window.innerWidth) : 160;
 
   const canGoPrev = computed(() => {
     if (!isStaffRole.value || !currentStart.value) return true;

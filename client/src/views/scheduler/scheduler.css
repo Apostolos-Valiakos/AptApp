@@ -367,3 +367,103 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* ===== Phones: design B (docs/mobile/MOBILE_PLAN.md step 4) =====
+   The grid on the cream sheet: column heads with a coloured round, white
+   cards with their service colour as an edge, hatched hours off, and what a
+   card says shrinking with the columns across (.ph-cols-N, phoneColumns.ts). */
+.ph-cal .fc {
+  --fc-border-color: var(--ph-line);
+  --fc-page-bg-color: var(--ph-cream);
+  --fc-neutral-bg-color: var(--ph-cream);
+  --fc-now-indicator-color: var(--ph-bad);
+  background: var(--ph-cream);
+}
+.ph-cal .fc .fc-scrollgrid {
+  border: 0;
+}
+.ph-cal .fc-col-header-cell {
+  background: var(--ph-cream);
+  border-color: transparent;
+}
+.ph-col-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ph-ink);
+  line-height: 1.15;
+}
+.ph-col-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ph-col-head.own .ph-col-avatar {
+  box-shadow: 0 0 0 2px var(--ph-cream), 0 0 0 4px var(--ph-ink);
+}
+.ph-col-head.off {
+  opacity: 0.45;
+}
+.ph-col-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-col-count {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ph-muted);
+}
+.ph-cal .fc .fc-timegrid-slot-label-cushion {
+  color: var(--ph-muted);
+  font-weight: 600;
+}
+.ph-cal .fc-timegrid-col.fc-day-today {
+  background: transparent;
+}
+/* A card: white with the service colour as its edge (eventDidMount sets --ph-c). */
+.ph-cal .fc-v-event.fresha-event {
+  background: var(--ph-card) !important;
+  border: 1px solid var(--ph-line) !important;
+  border-left: 3px solid var(--ph-c, var(--ph-accent)) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 6px -4px rgba(42, 33, 27, 0.3);
+}
+.ph-cal .fc-v-event.fresha-event .fc-event-main > div {
+  text-transform: none;
+}
+.ph-cal .fc-v-event.fc-timeoff-block {
+  background: repeating-linear-gradient(135deg, rgba(143, 116, 98, 0.12) 0 6px, transparent 6px 12px) !important;
+  border: 1px solid var(--ph-line) !important;
+  border-left-width: 1px !important;
+}
+.ph-cal .fc-off-hours-bg {
+  background: repeating-linear-gradient(135deg, rgba(143, 116, 98, 0.1) 0 6px, transparent 6px 12px) !important;
+  opacity: 1;
+}
+/* 7–8 columns across: the colour and a short service name only (the
+   client and the rest are one tap away). */
+.ph-cols-7 .fc-ph-client,
+.ph-cols-8 .fc-ph-client {
+  display: none;
+}
+.ph-cols-7 .fc-ph-service,
+.ph-cols-8 .fc-ph-service {
+  font-size: 9px;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

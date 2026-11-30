@@ -1,0 +1,227 @@
+// Phones (design B, docs/mobile/MOBILE_PLAN.md steps 3–4): the calendar as a
+// list (one day's bookings in time order) or as columns (therapists or rooms),
+// one day at a time. The list reads the same bookings the columns show
+// (calendarEvents: the status filter, the cash / card filters and changes
+// waiting offline are already applied), so the two never disagree.
+import { computed, ref, watch, onMounted, onUnmounted } from "vue";
+import { buildAgenda, atTime } from "../../utils/agenda";
+import { getWorkingRangesForDate, toLocalDateStr } from "../../utils/staffAvailability";
+import { greetingKey, greetingName } from "../../utils/rememberedLogin";
+import { phoneColumns, setPhoneColumns, phoneColumnWidth, pinchColumns, MIN_COLUMNS, MAX_COLUMNS } from "./phoneColumns";
+
+export type PhoneView = "list" | "staff" | "rooms";
+const VIEW_KEY = "scheduler.phoneView";
+
+// ctx: every other part of the calendar (context.ts); this one comes last.
+export const usePhoneCalendar = (ctx: Record<string, any>) => {
+  const {
+    isPhone, isStaffRole, authStore, calendarStore, calendarEvents, breakBlockEvents, viewDate, currentView, calendarApi,
+    hasRooms, setCalendarMode, calendarMode, shopSlotMinTime, shopSlotMaxTime, selectedAppointment, dialogVisible,
+    openNewBooking, t, fullCalendar, phoneSheetEvent, quickProfileClientId, quickProfileVisible,
+  } = ctx;
+
+  // --- Which view: kept on the device; at first, therapists get their list,
+  // everyone else the columns (as before).
+  const readView = (): PhoneView | null => {
+    try {
+      const v = localStorage.getItem(VIEW_KEY);
+      return v === "list" || v === "staff" || v === "rooms" ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const phoneView = ref<PhoneView>(readView() ?? (isStaffRole.value ? "list" : calendarMode.value === "rooms" ? "rooms" : "staff"));
+  const setPhoneView = (v: PhoneView) => {
+    phoneView.value = v;
+    if (v !== "list") setCalendarMode(v === "rooms" ? "rooms" : "staff");
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {}
+    // The columns were hidden: FullCalendar measures again once shown.
+    if (v !== "list") requestAnimationFrame(() => calendarApi.value?.updateSize());
+  };
+  // No rooms (any more): the rooms view falls back to the therapists.
+  watch(hasRooms, (has) => {
+    if (!has && phoneView.value === "rooms") phoneView.value = "staff";
+  });
+
+  // --- Phones show one day at a time (no week or month).
+  const keepDayView = () => {
+    if (isPhone.value && currentView.value !== "resourceTimeGridDay") {
+      calendarApi.value?.changeView("resourceTimeGridDay");
+      currentView.value = "resourceTimeGridDay";
+    }
+  };
+  watch([isPhone, currentView, fullCalendar], keepDayView);
+
+  // --- Whose list: a therapist starts on their own day; others on everyone.
+  const ownStaffId = computed(() => {
+    const u: any = authStore.user || {};
+    return u.staff_id ?? u.staffId ?? null;
+  });
+  const staffChip = ref<string>(isStaffRole.value && ownStaffId.value ? String(ownStaffId.value) : "all");
+
+  const dayKey = computed(() => toLocalDateStr(viewDate.value));
+  const onTheDay = (start: any) => !!start && toLocalDateStr(new Date(start)) === dayKey.value;
+
+  // The day's booking lines, as cards.
+  const dayCards = computed(() =>
+    (calendarEvents.value as any[])
+      .filter((e) => e.extendedProps?.isServiceEvent && onTheDay(e.start))
+      .map((e) => ({
+        id: String(e.id),
+        start: new Date(e.start),
+        end: new Date(e.end || e.start),
+        staffId: e.extendedProps.staff_id != null ? String(e.extendedProps.staff_id) : null,
+        // Cancelled / no-show: shown, but its time is free again.
+        free: ["cancelled", "no-show", "no_show"].includes(e.extendedProps.fullAppointment?.status),
+        event: e,
+      })),
+  );
+  const dayBreaks = computed(() =>
+    (breakBlockEvents.value as any[])
+      .filter((e) => onTheDay(e.start))
+      .map((e) => ({ id: String(e.id), start: new Date(e.start), end: new Date(e.end), staffId: e.extendedProps?.staffId != null ? String(e.extendedProps.staffId) : null, event: e })),
+  );
+
+  // The chips: everyone, then the therapists with something that day (their
+  // own first for a therapist), in the calendar's staff order.
+  const staffChips = computed(() => {
+    const withCards = new Set(dayCards.value.map((c) => c.staffId));
+    const own = ownStaffId.value != null ? String(ownStaffId.value) : null;
+    const people = (calendarStore.resources as any[])
+      .filter((r) => withCards.has(String(r.id)) || String(r.id) === own)
+      .map((r) => ({ id: String(r.id), name: String(r.name || r.title || "").split(" ")[0] || "—", color: r.color || r.eventColor || null, own: String(r.id) === own }));
+    people.sort((a, b) => Number(b.own) - Number(a.own));
+    return people;
+  });
+
+  const shownStaffId = computed(() => (staffChip.value === "all" ? null : staffChip.value));
+  const shownStaff = computed(() => (calendarStore.resources as any[]).find((r) => String(r.id) === shownStaffId.value) || null);
+
+  // One therapist shown: their working hours that day (their own, or the
+  // shop's hours when they don't keep any), for the gaps and the summary.
+  const workingRanges = computed(() => {
+    const staff = shownStaff.value;
+    if (!staff) return null;
+    const day = viewDate.value;
+    if (!staff.working_hours_enabled) {
+      return [{ start: atTime(day, shopSlotMinTime.value), end: atTime(day, shopSlotMaxTime.value) }];
+    }
+    const ranges = getWorkingRangesForDate(calendarStore.workingHours, staff.id, day);
+    return ranges ? ranges.map((r) => ({ start: atTime(day, r.start), end: atTime(day, r.end) })) : [];
+  });
+
+  // The time now, kept current while the page is open.
+  const now = ref(new Date());
+  let tick: ReturnType<typeof setInterval> | null = null;
+  onMounted(() => (tick = setInterval(() => (now.value = new Date()), 60000)));
+  onUnmounted(() => tick && clearInterval(tick));
+
+  const agendaRows = computed(() =>
+    buildAgenda({
+      day: viewDate.value,
+      cards: dayCards.value.filter((c) => !shownStaffId.value || c.staffId === shownStaffId.value),
+      breaks: dayBreaks.value.filter((b) => !shownStaffId.value || b.staffId === shownStaffId.value),
+      ranges: workingRanges.value,
+      now: now.value,
+    }),
+  );
+
+  // One therapist: how many bookings, the time booked, their hours.
+  const agendaSummary = computed(() => {
+    if (!shownStaffId.value) return null;
+    const cards = agendaRows.value.filter((r) => r.kind === "card" && !(r as any).item.free) as any[];
+    const minutes = cards.reduce((sum, r) => sum + Math.round((r.end.getTime() - r.start.getTime()) / 60000), 0);
+    const ranges = workingRanges.value || [];
+    const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
+    return {
+      bookings: cards.length,
+      minutes,
+      hours: ranges.length ? `${hhmm(ranges[0].start)}–${hhmm(ranges[ranges.length - 1].end)}` : null,
+    };
+  });
+
+  // The header's title: a therapist is greeted by name; others see the day.
+  const phoneTitle = computed(() => {
+    if (!isStaffRole.value) return t("scheduler.phone.title");
+    const own = (calendarStore.resources as any[]).find((r) => String(r.id) === String(ownStaffId.value));
+    const name = greetingName(own?.name);
+    const key = greetingKey(now.value.getHours());
+    return name ? t(`login.greeting.${key}Name`, { name }) : t(`login.greeting.${key}`);
+  });
+
+  // A tap on a card opens the booking; on a gap (front desk), a new booking
+  // there; the + button, a new booking at the next quarter hour.
+  const openCard = (event: any) => {
+    const p = event.extendedProps || {};
+    if (p.fullAppointment) {
+      phoneSheetEvent.value = event;
+    } else if (p.isTimeOffBlock) {
+      selectedAppointment.value = { time_off_id: p.timeOffId, staff_id: p.staffId, start_time: event.start, end_time: event.end, reason: p.reason };
+      dialogVisible.value = true;
+    }
+  };
+  const staffName = (id: string | null) => (calendarStore.resources as any[]).find((r) => String(r.id) === String(id))?.name || "";
+  const openGap = async (start: Date, end: Date) => {
+    if (isStaffRole.value || !shownStaffId.value) return;
+    const until = new Date(Math.min(end.getTime(), start.getTime() + 60 * 60000));
+    await openNewBooking(start, until, shownStaffId.value, staffName(shownStaffId.value));
+  };
+  const newBookingNow = async () => {
+    if (isStaffRole.value) return;
+    const start = new Date(viewDate.value);
+    const n = new Date();
+    if (toLocalDateStr(n) === dayKey.value) start.setHours(n.getHours(), Math.ceil(n.getMinutes() / 15) * 15, 0, 0);
+    else start.setHours(Number(String(shopSlotMinTime.value).slice(0, 2)) || 9, 0, 0, 0);
+    await openNewBooking(start, new Date(start.getTime() + 60 * 60000), shownStaffId.value, staffName(shownStaffId.value));
+  };
+
+  // --- Columns across (step 4): the chosen number sets each column's width;
+  // a sideways pinch on the grid changes it, as do − / + in the ⋮ menu.
+  const applyColumns = () => {
+    if (isPhone.value) calendarApi.value?.setOption("dayMinWidth", phoneColumnWidth(window.innerWidth));
+  };
+  watch([phoneColumns, isPhone, fullCalendar], applyColumns);
+  let pinchStart: { dx: number; dy: number } | null = null;
+  const spread = (e: TouchEvent) => ({ dx: e.touches[0].clientX - e.touches[1].clientX, dy: e.touches[0].clientY - e.touches[1].clientY });
+  const onGridTouchStart = (e: TouchEvent) => {
+    pinchStart = e.touches.length === 2 ? spread(e) : null;
+  };
+  const onGridTouchMove = (e: TouchEvent) => {
+    if (!pinchStart || e.touches.length !== 2) return;
+    const n = pinchColumns(pinchStart, spread(e));
+    if (n !== null && n !== phoneColumns.value) {
+      setPhoneColumns(n);
+      pinchStart = spread(e);
+    }
+  };
+  const onGridTouchEnd = () => {
+    pinchStart = null;
+  };
+
+  // The booking sheet's buttons: the booking dialog (on its payment tab for
+  // «Πληρωμή»), or the client's quick profile.
+  const closeSheet = () => (phoneSheetEvent.value = null);
+  const sheetEdit = (appt: any) => {
+    closeSheet();
+    selectedAppointment.value = appt;
+    dialogVisible.value = true;
+  };
+  const sheetPay = (appt: any) => {
+    closeSheet();
+    selectedAppointment.value = { ...appt, _openTab: "Payment" };
+    dialogVisible.value = true;
+  };
+  const sheetClient = (appt: any) => {
+    closeSheet();
+    quickProfileClientId.value = appt.client_id;
+    quickProfileVisible.value = true;
+  };
+
+  return {
+    closeSheet, sheetEdit, sheetPay, sheetClient,
+    phoneColumns, setPhoneColumns, MIN_COLUMNS, MAX_COLUMNS, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
+    phoneView, setPhoneView, staffChip, staffChips, shownStaffId, agendaRows, agendaSummary, phoneTitle, openCard, openGap, newBookingNow, ownStaffId,
+  };
+};

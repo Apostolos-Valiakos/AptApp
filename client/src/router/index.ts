@@ -62,7 +62,7 @@ const routes = [
         path: "app", // Εσωτερικές σελίδες
         meta: { requiresAuth: true },
         children: [
-          { path: "scheduler", component: SchedulerView },
+          { path: "scheduler", component: SchedulerView, meta: { phoneOwnHeader: true } },
           { path: "staff", component: StaffView },
           { path: "staff-schedule", component: StaffScheduleView },
           { path: "clients", component: ClientsView },

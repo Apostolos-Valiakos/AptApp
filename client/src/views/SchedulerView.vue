@@ -1,10 +1,29 @@
 <template>
-  <div class="flex flex-col h-[calc(100vh-48px)] bg-white" @click="closeMenus">
-    <SchedulerToolbar />
+  <div :class="isPhone ? 'ph-cal' : 'flex flex-col h-[calc(100vh-48px)] bg-white'" @click="closeMenus">
+    <SchedulerToolbar v-if="!isPhone" />
+    <!-- Phones (design B, docs/mobile/MOBILE_PLAN.md steps 3–4): the dark
+         header with the week, then a sheet with the list or the columns. -->
+    <SchedulerPhoneHeader v-if="isPhone" />
 
-    <SchedulerDayStrip />
+    <div :class="isPhone ? 'ph-cal-sheet' : 'contents'">
+    <div v-if="isPhone" class="ph-cal-bar">
+      <div class="ph-seg flex-1" role="group" :aria-label="t('scheduler.phone.viewLabel')" data-testid="phone-view">
+        <button type="button" :aria-pressed="phoneView === 'list'" data-testid="phone-view-list" @click="setPhoneView('list')">{{ t("scheduler.phone.list") }}</button>
+        <button type="button" :aria-pressed="phoneView === 'staff'" data-testid="phone-view-staff" @click="setPhoneView('staff')">{{ t("scheduler.phone.staff") }}</button>
+        <button v-if="hasRooms" type="button" :aria-pressed="phoneView === 'rooms'" data-testid="phone-view-rooms" @click="setPhoneView('rooms')">{{ t("scheduler.phone.rooms") }}</button>
+      </div>
+    </div>
+    <SchedulerAgenda v-if="isPhone && phoneView === 'list'" class="ph-cal-list" />
 
-    <div class="flex-grow flex min-h-0">
+    <div
+      v-show="!isPhone || phoneView !== 'list'"
+      class="flex-grow flex min-h-0"
+      :class="isPhone ? ['ph-cal-grid', `ph-cols-${phoneColumns}`] : []"
+      :data-testid="isPhone ? 'phone-grid' : undefined"
+      @touchstart.passive="isPhone && onGridTouchStart($event)"
+      @touchmove.passive="isPhone && onGridTouchMove($event)"
+      @touchend.passive="isPhone && onGridTouchEnd()"
+    >
       <SchedulerDockedCalendar />
 
       <!-- ===== CALENDAR AREA ===== -->
@@ -67,6 +86,14 @@
         </div>
       </div>
     </div>
+
+    </div>
+    <!-- Phones: a booking tapped, in a sheet first (step 5). -->
+    <BookingSheet v-if="isPhone" :event="phoneSheetEvent" @close="closeSheet" @edit="sheetEdit" @pay="sheetPay" @client="sheetClient" />
+    <!-- Phones: a new booking at the next quarter hour (front desk). -->
+    <button v-if="isPhone && !isStaffRole" type="button" class="ph-cal-fab" :aria-label="t('scheduler.phone.newBooking')" data-testid="phone-new-booking" @click="newBookingNow">
+      <i class="pi pi-plus"></i>
+    </button>
 
     <!-- The calendar's own questions (moving or resizing a card, the waiting
          list, the quick profile). The booking dialog asks in its own box. -->
@@ -146,7 +173,9 @@ import FullCalendar from "@fullcalendar/vue3";
 import "./scheduler/scheduler.css";
 import { provide } from "vue";
 import SchedulerToolbar from "./scheduler/SchedulerToolbar.vue";
-import SchedulerDayStrip from "./scheduler/SchedulerDayStrip.vue";
+import SchedulerPhoneHeader from "./scheduler/SchedulerPhoneHeader.vue";
+import SchedulerAgenda from "./scheduler/SchedulerAgenda.vue";
+import BookingSheet from "../components/booking/BookingSheet.vue";
 import SchedulerDockedCalendar from "./scheduler/SchedulerDockedCalendar.vue";
 import { SchedulerKey } from "./scheduler/context";
 import { onMounted, onUnmounted, watch } from "vue";
@@ -161,6 +190,7 @@ import { useSchedulerZoom } from "./scheduler/useSchedulerZoom";
 import { useCalendarMoves } from "./scheduler/useCalendarMoves";
 import { useLiveReload } from "./scheduler/useLiveReload";
 import { useCalendarOptions } from "./scheduler/useCalendarOptions";
+import { usePhoneCalendar } from "./scheduler/usePhoneCalendar";
 
 // Each part gets what the parts before it made.
 const core = useSchedulerCore();
@@ -172,14 +202,17 @@ const zoom = useSchedulerZoom({ ...core, ...phone, ...docked, ...data, ...hover 
 const moves = useCalendarMoves({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom });
 const live = useLiveReload({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves });
 const options = useCalendarOptions({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live });
-provide(SchedulerKey, { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options });
+const phoneCal = usePhoneCalendar({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options });
+provide(SchedulerKey, { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options, ...phoneCal });
 
 const {
   reorderDialogVisible, calendarStore, isStaffRole, showWaitlist, dialogVisible, clientSearchVisible, quickProfileVisible, quickProfileClientId, fullProfileVisible,
   fullProfileTab, swapDialogVisible, selectedAppointment, fullCalendar, isFetching, shopSlotMinTime, shopSlotMaxTime, handleSwap,
   handleReorderSave, handleSave, handleRefresh, onClientSelected, onBookForClient, quickProfileReloadKey, openFromQuickProfile, onOpenFullProfile,
   t, calendarResources, hoveredAppointment, hoverAnchorRect, slotRowHeight, closeMenus, calendarOptions,
-} = { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options };
+  isPhone, hasRooms, phoneView, setPhoneView, newBookingNow, phoneColumns, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
+  phoneSheetEvent, closeSheet, sheetEdit, sheetPay, sheetClient,
+} = { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options, ...phoneCal };
 
 // The waitlist (front desk and admins) and the times cancellations freed for
 // it: loaded with the calendar, and again after a booking here (one booked
@@ -223,3 +256,57 @@ const openFromWaitlist = (seed: Record<string, any>) => {
 };
 </script>
 
+<style scoped>
+/* Phones (design B): the header, then a cream sheet over it that holds the
+   view switch and the list or the columns; the tab bar floats over its
+   bottom, so both leave room for it. */
+.ph-cal {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--ph-cream);
+}
+.ph-cal-sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: -26px;
+  background: var(--ph-cream);
+  border-radius: 26px 26px 0 0;
+  padding-top: 14px;
+  overflow: hidden;
+}
+.ph-cal-bar {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px 12px;
+  flex: none;
+}
+.ph-cal-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 14px calc(var(--ph-safe-bottom) + 172px);
+}
+.ph-cal-grid {
+  padding-bottom: calc(var(--ph-safe-bottom) + 92px);
+}
+.ph-cal-fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--ph-safe-bottom) + 96px);
+  z-index: 44;
+  width: 58px;
+  height: 58px;
+  border-radius: 20px;
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  box-shadow: 0 12px 24px -10px rgba(42, 33, 27, 0.6);
+}
+</style>

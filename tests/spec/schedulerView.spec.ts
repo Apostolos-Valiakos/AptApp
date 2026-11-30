@@ -877,17 +877,20 @@ describe("the phone's day view", () => {
     expect(shownStaff()).toEqual(["st1", "st2"]);
   });
 
-  test("phones have the switch in the week view too", async () => {
+  // Changed (Nov 2026, design B, docs/mobile/MOBILE_PLAN.md): phones show one
+  // day at a time; the week and month views are on computers only. This test
+  // used to check the staff switch in a phone's week view.
+  test("a phone shows one day: a week view goes back to the day", async () => {
     onPhone();
-    localStorage.setItem("scheduler.showAllStaff", "1");
     const opened = await open("admin", onLeave("st2"));
+    calendarApi.changeView.mockClear();
     await opened.options.datesSet({
       startStr: `${MONDAY}T00:00:00`,
       endStr: "2026-11-09T00:00:00",
       view: { title: "", type: "resourceTimeGridWeek", calendar: { getDate: () => new Date(`${MONDAY}T00:00:00`) } },
     });
     await settle();
-    expect(shownStaff()).toEqual(["st1", "st2"]);
+    expect(calendarApi.changeView).toHaveBeenCalledWith("resourceTimeGridDay");
   });
 
   test("a card shows the name and service, not the time", async () => {

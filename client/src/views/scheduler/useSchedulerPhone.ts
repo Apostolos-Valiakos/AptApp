@@ -14,6 +14,8 @@ export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
   // other screens switch together.
   const isPhone = ref(window.innerWidth < PHONE_MAX_WIDTH);
   const mobileMenuOpen = ref(false);
+  // The card tapped on a phone, shown in the booking sheet (BookingSheet.vue).
+  const phoneSheetEvent = ref<any | null>(null);
 
   const viewDate = computed(() => {
     if (!currentStart.value) return new Date();
@@ -99,5 +101,5 @@ export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
       shiftWeek(dx < 0 ? 1 : -1);
   };
 
-  return { PHONE_MAX_WIDTH, isPhone, mobileMenuOpen, viewDate, sameDay, dateLocale, GREEK_MONTHS, mobileMonthTitle, weekStrip, goToDay, shiftWeek, stripTouch, onStripTouchStart, onStripTouchEnd };
+  return { PHONE_MAX_WIDTH, isPhone, mobileMenuOpen, phoneSheetEvent, viewDate, sameDay, dateLocale, GREEK_MONTHS, mobileMonthTitle, weekStrip, goToDay, shiftWeek, stripTouch, onStripTouchStart, onStripTouchEnd };
 };

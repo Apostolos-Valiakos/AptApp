@@ -1,4 +1,5 @@
-// How the calendar page's components (SchedulerToolbar, SchedulerDayStrip,
+// How the calendar page's components (SchedulerToolbar, SchedulerPhoneHeader,
+// SchedulerAgenda,
 // SchedulerDockedCalendar) reach its parts: SchedulerView provides them all.
 import { inject, type InjectionKey } from "vue";
 import type { useSchedulerCore } from "./useSchedulerCore";
@@ -10,6 +11,7 @@ import type { useSchedulerZoom } from "./useSchedulerZoom";
 import type { useCalendarMoves } from "./useCalendarMoves";
 import type { useLiveReload } from "./useLiveReload";
 import type { useCalendarOptions } from "./useCalendarOptions";
+import type { usePhoneCalendar } from "./usePhoneCalendar";
 
 export type SchedulerContext = ReturnType<typeof useSchedulerCore> &
   ReturnType<typeof useSchedulerPhone> &
@@ -19,7 +21,8 @@ export type SchedulerContext = ReturnType<typeof useSchedulerCore> &
   ReturnType<typeof useSchedulerZoom> &
   ReturnType<typeof useCalendarMoves> &
   ReturnType<typeof useLiveReload> &
-  ReturnType<typeof useCalendarOptions>;
+  ReturnType<typeof useCalendarOptions> &
+  ReturnType<typeof usePhoneCalendar>;
 
 export const SchedulerKey: InjectionKey<SchedulerContext> = Symbol("scheduler");
 
