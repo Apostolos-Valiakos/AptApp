@@ -461,3 +461,57 @@
     min-width: 0;
   }
 }
+
+/* ===== Every dialog on a phone is a sheet from the bottom (MOBILE_PLAN step 8) =====
+   Up to 92% of the screen, scrolling inside, with a handle; swiping its
+   header down closes it (utils/phoneSheetSwipe.ts). The booking dialog
+   already fills the screen; the client profile does too. */
+@media (max-width: 767px) {
+  .p-dialog-mask:has(> .p-dialog:not(.fresha-dialog)) {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .p-dialog:not(.fresha-dialog) {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: 92dvh !important;
+    border: 0 !important;
+    border-radius: 28px 28px 0 0 !important;
+    background: var(--ph-card);
+  }
+  .p-dialog:not(.fresha-dialog) .p-dialog-header {
+    position: relative;
+    padding-top: 24px;
+  }
+  .p-dialog:not(.fresha-dialog) .p-dialog-header::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    border-radius: 4px;
+    background: #e4d8ca;
+    transform: translateX(-50%);
+  }
+  .p-dialog:not(.fresha-dialog) .p-dialog-title {
+    font-family: var(--ph-serif);
+    font-weight: 300;
+    font-size: 22px;
+    color: var(--ph-ink);
+  }
+  .p-dialog:not(.fresha-dialog) .p-dialog-footer {
+    padding-bottom: calc(var(--ph-safe-bottom) + 14px);
+  }
+  .p-dialog:not(.fresha-dialog) .p-dialog-footer .p-button {
+    min-height: 48px;
+    border-radius: 999px;
+    flex: 1;
+  }
+  .p-dialog.client-profile-dialog {
+    max-height: 100dvh !important;
+    height: 100dvh;
+    border-radius: 0 !important;
+  }
+}

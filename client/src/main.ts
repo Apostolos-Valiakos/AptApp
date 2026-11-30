@@ -19,6 +19,8 @@ import "./assets/tailwind.css";
 // font its titles use.
 import "./assets/phone.css";
 import "@fontsource/noto-serif-display/300.css";
+import { installPhoneSheetSwipe } from "./utils/phoneSheetSwipe";
+installPhoneSheetSwipe();
 
 // Services
 import ToastService from "primevue/toastservice";
