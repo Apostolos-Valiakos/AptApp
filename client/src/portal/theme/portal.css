@@ -182,3 +182,72 @@
 /* Soft buttons in dialogs, which are drawn outside .portal-shell. */
 .pp-soft-btn { background: #f8f3ec; color: #765c3f; border: 1px solid #efe6da; }
 .my-app-dark .pp-soft-btn { background: #2a2119; color: #d6ae84; border-color: #3a2e23; }
+
+/* ---------- Design B (docs/mobile/MOBILE_PLAN.md step 11) ----------
+   The portal in the staff app's phone look: cream page, warm white cards,
+   ink buttons and chips, light serif titles, the Up Next card dark like the
+   header. Pure's colours (assets/phone.css); always light. */
+.portal-shell {
+  --portal-bg: var(--ph-cream);
+  --portal-card: var(--ph-card);
+  --portal-border: var(--ph-line);
+  --portal-text: var(--ph-ink);
+  --portal-muted: var(--ph-muted);
+  --pp-surface-2: #f1e9df;
+  --pp-primary-50: #f8f3ec;
+  --pp-primary-100: var(--ph-line);
+  --pp-success: var(--ph-ok); --pp-success-bg: var(--ph-ok-bg);
+  --pp-warn: var(--ph-warn); --pp-warn-bg: var(--ph-warn-bg);
+  --pp-danger: var(--ph-bad); --pp-danger-bg: var(--ph-bad-bg);
+  font-family: Manrope, system-ui, sans-serif;
+}
+.portal-shell .pp-h1,
+.portal-shell .pp-h2,
+.portal-shell .portal-display {
+  font-family: var(--ph-serif);
+  font-weight: 300;
+}
+.portal-shell .pp-card,
+.portal-shell .portal-card,
+.portal-shell .portal-card-raised {
+  background: var(--ph-card);
+  border: 1px solid var(--ph-line);
+  box-shadow: none;
+}
+.portal-shell .pp-btn {
+  border-radius: 999px;
+}
+.portal-shell .pp-btn-primary {
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+}
+.portal-shell .pp-btn-soft {
+  background: var(--ph-cream);
+  color: var(--ph-ink);
+  border-color: var(--ph-line);
+}
+.portal-shell .pp-chip.on,
+.portal-shell .pp-chip[aria-pressed="true"] {
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+}
+.portal-shell .pp-upnext {
+  background:
+    radial-gradient(120% 90% at 85% 0%, #5a4434 0%, rgba(90, 68, 52, 0) 60%),
+    var(--ph-dark);
+  color: var(--ph-cream);
+}
+/* The page's own sheet already rounds the top; the old top padding goes. */
+.portal-shell .ph-portal-col > * {
+  padding-top: 16px;
+}
+.portal-shell .pp-segmented {
+  background: var(--ph-card);
+  border: 1.5px solid var(--ph-line);
+}
+.portal-shell .pp-segmented button.on,
+.portal-shell .pp-segmented button[aria-pressed="true"] {
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+  box-shadow: none;
+}

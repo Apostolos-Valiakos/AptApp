@@ -4,7 +4,6 @@
 // kept on the device (PF5).
 import { describe, expect, test } from "vitest";
 import ProfileView from "../../client/src/portal/views/ProfileView.vue";
-import { useAppearance } from "../../client/src/portal/composables/usePortalTheme";
 import { useAssistantStore } from "../../client/src/portal/stores/assistant";
 import { usePortalWalletStore } from "../../client/src/portal/stores/wallet";
 import { setLocale } from "../../client/src/i18n";
@@ -84,20 +83,18 @@ describe("PF3 the language (K11)", () => {
     option("language", "English").click();
     await settle();
     expect(localStorage.getItem("locale")).toBe("en");
-    expect(pageText()).toContain("Appearance");
+    expect(pageText()).toContain("Language");
     await setLocale("el");
   });
 });
 
-describe("PF4 the appearance (N11)", () => {
-  test("light, dark or like the device", async () => {
+describe("PF4 no appearance setting", () => {
+  // Changed (Nov 2026, design B, docs/mobile/MOBILE_PLAN.md step 11): the
+  // portal is always light, so the light / dark / device choice (N11) is gone.
+  test("Profile has no light / dark choice", async () => {
     await open();
-    option("appearance", el.portal.v2.profile.dark).click();
-    await settle();
-    expect(useAppearance().appearance.value).toBe("dark");
-    option("appearance", el.portal.v2.profile.system).click();
-    await settle();
-    expect(useAppearance().appearance.value).toBe("system");
+    expect(one("appearance")).toBeNull();
+    expect(pageText()).not.toContain(el.portal.v2.profile.appearance);
   });
 });
 

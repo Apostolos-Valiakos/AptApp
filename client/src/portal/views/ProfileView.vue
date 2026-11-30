@@ -1,6 +1,6 @@
 <template>
   <!-- Profile (REDESIGN_SPEC.md §5.5, client-portal-prototype.html): who,
-       account, security, notifications, appearance, language, logging out. -->
+       account, security, notifications, language, logging out. -->
   <div class="px-4 pt-2 pb-4">
     <div class="flex items-center gap-3.5 mt-2 mb-[18px]" data-testid="account">
       <span class="pp-avatar !w-14 !h-14 !text-xl">{{ initials }}</span>
@@ -77,12 +77,7 @@
       </button>
     </section>
 
-    <h2 class="pp-h2">{{ t("portal.v2.profile.appearance") }}</h2>
-    <div class="pp-segmented" role="group" data-testid="appearance">
-      <button v-for="a in appearances" :key="a.value" type="button" :aria-pressed="appearance === a.value" @click="setAppearance(a.value)">{{ a.label }}</button>
-    </div>
-
-    <h2 class="pp-h2 !mt-3.5">{{ t("portal.v2.profile.language") }}</h2>
+    <h2 class="pp-h2">{{ t("portal.v2.profile.language") }}</h2>
     <div class="pp-segmented" role="group" data-testid="language">
       <button v-for="l in languages" :key="l.value" type="button" :aria-pressed="locale === l.value" @click="switchLanguage(l.value)">{{ l.label }}</button>
     </div>
@@ -135,7 +130,6 @@ import { passwordOk } from "../../utils/password";
 import { useAuthStore } from "../../stores/auth";
 import { useNotify } from "../../composables/useNotify";
 import { usePushNotifications } from "../../composables/usePushNotifications";
-import { useAppearance, type Appearance } from "../composables/usePortalTheme";
 import { usePortalNotifications } from "../composables/usePortalNotifications";
 import { forgetPortal } from "../logout";
 import { useBiometricUnlock } from "../native/useSecureSession";
@@ -152,7 +146,6 @@ const wallet = usePortalWalletStore();
 const shop = usePortalShopStore();
 const notify = useNotify();
 const activity = usePortalNotifications({ watchPushes: false });
-const { appearance, setAppearance } = useAppearance();
 const { isSupported, availableHere, permission: pushPermission, enable: enablePush } = usePushNotifications();
 const pushAvailable = computed(() => isSupported && availableHere);
 const native = isNative();
@@ -166,11 +159,6 @@ const turnOnPush = async () => {
 const fullName = computed(() => [wallet.client?.first_name, wallet.client?.last_name].filter(Boolean).join(" "));
 const initials = computed(() => [wallet.client?.first_name, wallet.client?.last_name].map((n) => n?.[0] || "").join(""));
 
-const appearances = computed(() => [
-  { label: t("portal.v2.profile.system"), value: "system" as Appearance },
-  { label: t("portal.v2.profile.light"), value: "light" as Appearance },
-  { label: t("portal.v2.profile.dark"), value: "dark" as Appearance },
-]);
 const languages = [
   { label: "Ελληνικά", value: "el" },
   { label: "English", value: "en" },

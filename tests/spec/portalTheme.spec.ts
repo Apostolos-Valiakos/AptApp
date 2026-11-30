@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import { Theme, palette } from "@primeuix/themes";
-import { usePortalTheme, useAppearance, DARK_CLASS } from "../../client/src/portal/composables/usePortalTheme";
+import { usePortalTheme, DARK_CLASS } from "../../client/src/portal/composables/usePortalTheme";
 import { appPreset } from "../../client/src/theme/appPreset";
 import { useThemeStore } from "../../client/src/stores/themes";
 import { fakeServer, mountScreen, saveLogin, settle } from "./helpers";
@@ -24,7 +24,6 @@ const open = () => {
 };
 
 afterEach(() => {
-  useAppearance().setAppearance("system");
   document.documentElement.classList.remove(DARK_CLASS);
 });
 
@@ -53,26 +52,15 @@ describe("PT1 always Pure's bronze", () => {
   });
 });
 
-describe("PT2 light and dark", () => {
-  test("follows the device unless the client chose", async () => {
-    const device = darkMedia(true);
+describe("PT2 always light", () => {
+  // Changed (Nov 2026, design B, docs/mobile/MOBILE_PLAN.md step 11): the
+  // portal is always light (its header is dark); the client's light / dark
+  // choice and following the device are gone.
+  test("light even when the device is dark", async () => {
+    darkMedia(true);
     open();
     await settle();
-    expect(document.documentElement.classList.contains(DARK_CLASS)).toBe(true);
-    device.flip(false);
     expect(document.documentElement.classList.contains(DARK_CLASS)).toBe(false);
-    useAppearance().setAppearance("dark");
-    await nextTick();
-    expect(document.documentElement.classList.contains(DARK_CLASS)).toBe(true);
-    device.flip(false);
-    expect(document.documentElement.classList.contains(DARK_CLASS)).toBe(true);
-  });
-
-  test("the choice is remembered on this device; \"follow the device\" forgets it", () => {
-    useAppearance().setAppearance("light");
-    expect(localStorage.getItem("portal.appearance")).toBe("light");
-    useAppearance().setAppearance("system");
-    expect(localStorage.getItem("portal.appearance")).toBeNull();
   });
 });
 
@@ -97,7 +85,7 @@ describe("PT4 text that reads on the shop's colour", () => {
   });
 });
 
-describe("PT4 the shop's colour stays out of the portal", () => {
+describe("PT5 the shop's colour stays out of the portal", () => {
   // Found in the step M browser check (Nov 2026): on the web, the staff app's
   // theme store wrote the shop's colour (blue in the dev data) on the page's
   // root, which covered the portal's bronze.

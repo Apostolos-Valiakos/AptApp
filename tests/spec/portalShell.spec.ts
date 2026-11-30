@@ -1,6 +1,6 @@
 // The portal's frame (docs/redesign/REDESIGN_SPEC.md §2), through the real
-// route table: five places, Book in the middle; a rail and a side panel on a
-// desktop; the assistant one tap away from every screen; links of the old
+// route table: five places, Book in the middle; on a desktop the same, in a
+// centred column, with a side panel for the assistant; the assistant one tap away from every screen; links of the old
 // portal still working; notifications from the bell. PS1–PS5.
 // (PS5 was the switch between the old and new portal, gone with the old one.)
 import { afterEach, describe, expect, test } from "vitest";
@@ -86,13 +86,16 @@ describe("PS3 the assistant from every screen", () => {
 });
 
 describe("PS4 a desktop", () => {
-  test("a rail with the same five places instead of tabs, and a language switch", async () => {
+  // Changed (Nov 2026, design B, docs/mobile/MOBILE_PLAN.md step 11): no rail;
+  // a computer shows the phone's screens in a centred column, with the same
+  // tabs. The language moved to Profile (it was in the rail).
+  test("the same five tabs as a phone, under the dark header; no rail", async () => {
     await open("/portal/wallet", { width: 1280 });
-    const rail = byTestId("portal-rail")!;
-    expect([...rail.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/portal/home", "/portal/bookings", "/portal/book", "/portal/wallet", "/portal/profile"]);
-    expect(rail.querySelector('a[aria-current="page"]')!.getAttribute("href")).toBe("/portal/wallet");
-    expect(rail.textContent).toContain("EN");
-    expect(byTestId("portal-tabs")).toBeNull();
+    const tabs = byTestId("portal-tabs")!;
+    expect([...tabs.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/portal/home", "/portal/bookings", "/portal/book", "/portal/wallet", "/portal/profile"]);
+    expect(tabs.querySelector('a[aria-current="page"]')!.getAttribute("href")).toBe("/portal/wallet");
+    expect(byTestId("portal-header")).not.toBeNull();
+    expect(byTestId("portal-rail")).toBeNull();
   });
 });
 

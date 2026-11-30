@@ -14,6 +14,9 @@ import ConfirmationService from "primevue/confirmationservice";
 import Tooltip from "primevue/tooltip";
 import "primeicons/primeicons.css";
 import "../assets/tailwind.css";
+// Design B (docs/mobile/MOBILE_PLAN.md step 11): the phone look's palette and building blocks.
+import "../assets/phone.css";
+import "@fontsource/noto-serif-display/300.css";
 import App from "../App.vue";
 import { createPortalRouter } from "./router";
 import { installSessionRecovery } from "../utils/sessionRecovery";
