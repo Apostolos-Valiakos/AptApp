@@ -515,3 +515,23 @@
     border-radius: 0 !important;
   }
 }
+
+/* The profile's groups as B chips (MOBILE_PLAN step 9). */
+.ph-main nav[role="tablist"] {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  gap: 8px !important;
+}
+.ph-main nav[role="tablist"] > button {
+  border-radius: 999px !important;
+  border: 1px solid var(--ph-line);
+  background: var(--ph-card);
+  color: var(--ph-ink) !important;
+  min-height: 40px;
+}
+.ph-main nav[role="tablist"] > button[aria-selected="true"] {
+  background: var(--ph-ink) !important;
+  border-color: var(--ph-ink);
+  color: var(--ph-cream) !important;
+}

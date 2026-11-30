@@ -136,3 +136,25 @@ describe("PH2.5 language and signing out from «Περισσότερα»", () =>
     i18n.global.locale.value = "el";
   });
 });
+
+describe("PH9.1 the profile page on a phone", () => {
+  test("a therapist (no «Περισσότερα» tab) can change the language and sign out there", async () => {
+    login("staff");
+    fakeServer({ "GET /api/v1/profile": { body: { user_id: "u1", username: "maria", role: "staff" } } });
+    const ProfileView = (await import("../../client/src/views/profileView.vue")).default;
+    mountScreen(ProfileView);
+    await settle();
+    expect(document.querySelector('[data-testid="profile-account-logout"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="profile-account-lang-en"]')).not.toBeNull();
+  });
+
+  test("a computer has neither (its top bar does)", async () => {
+    vi.stubGlobal("innerWidth", 1024);
+    login("staff");
+    fakeServer({ "GET /api/v1/profile": { body: { user_id: "u1", username: "maria", role: "staff" } } });
+    const ProfileView = (await import("../../client/src/views/profileView.vue")).default;
+    mountScreen(ProfileView);
+    await settle();
+    expect(document.querySelector('[data-testid="profile-account-logout"]')).toBeNull();
+  });
+});

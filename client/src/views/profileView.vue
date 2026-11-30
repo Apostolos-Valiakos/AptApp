@@ -76,6 +76,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Phones: the language and signing out (a therapist has no «Περισσότερα»). -->
+    <PhoneAccountRows v-if="isPhone" testid="profile-account" />
   </div>
 
   <ConfirmDialog></ConfirmDialog>
@@ -108,10 +111,13 @@ import BroadcastCard from "./settings/BroadcastCard.vue";
 import PasswordCard from "./settings/PasswordCard.vue";
 import ContestsCard from "./settings/ContestsCard.vue";
 import RoomsCard from "./settings/RoomsCard.vue";
+import PhoneAccountRows from "../components/phone/PhoneAccountRows.vue";
+import { useIsPhone } from "../composables/useIsPhone";
 
 const { t } = useI18n();
 const notify = useNotify();
 const authStore = useAuthStore();
+const isPhone = useIsPhone();
 
 const isLoadingProfile = ref(true);
 const profile = ref<any>({});

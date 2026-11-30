@@ -21,46 +21,23 @@
     </template>
 
     <div class="ph-label px-1 pt-3 pb-2">{{ t("nav.groups.account") }}</div>
-    <div class="ph-card overflow-hidden">
-      <router-link to="/app/profile" class="ph-more-row" data-testid="more-profile">
-        <span class="ph-more-icon"><i class="pi pi-user"></i></span>
+    <PhoneAccountRows testid="more">
+      <router-link to="/app/profile" class="ph-account-row" data-testid="more-profile">
+        <span class="ph-account-icon"><i class="pi pi-user"></i></span>
         <b class="flex-1">{{ t("nav.profile") }}</b>
         <i class="pi pi-chevron-right text-xs text-[#c9b6a5]"></i>
       </router-link>
-      <div class="ph-more-row">
-        <span class="ph-more-icon"><i class="pi pi-globe"></i></span>
-        <b class="flex-1">{{ t("nav.language") }}</b>
-        <div class="ph-seg w-[112px]" role="group" :aria-label="t('nav.language')">
-          <button v-for="l in ['el', 'en']" :key="l" type="button" :aria-pressed="locale === l" :data-testid="`more-lang-${l}`" @click="setLanguage(l)">
-            {{ l.toUpperCase() }}
-          </button>
-        </div>
-      </div>
-    </div>
-    <button type="button" class="ph-btn ph-btn-ghost w-full !mt-4 !text-[var(--ph-bad)]" data-testid="more-logout" @click="logout">
-      <i class="pi pi-sign-out"></i>{{ t("nav.logout") }}
-    </button>
+    </PhoneAccountRows>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { setLocale } from "../i18n";
 import { useNavItems } from "../composables/useNavItems";
-import { useLogout } from "../composables/useLogout";
+import PhoneAccountRows from "../components/phone/PhoneAccountRows.vue";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { moreGroups } = useNavItems();
-const logoutAndClear = useLogout();
-const logout = () => logoutAndClear("/");
-const setLanguage = (lang: string) => {
-  setLocale(lang);
-  try {
-    localStorage.setItem("locale", lang);
-  } catch {
-    // this visit only
-  }
-};
 </script>
 
 <style scoped>
