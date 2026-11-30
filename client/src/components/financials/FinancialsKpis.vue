@@ -1,6 +1,6 @@
 <template>
   <!-- Row 1: the money of the period at a glance — in, out, and what's left. -->
-  <div class="kpi-grid grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 mb-6" data-testid="kpi-money-row">
+  <div class="kpi-grid ph-tiles grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 mb-6" data-testid="kpi-money-row">
     <!-- In: payments received in the period -->
     <button
       type="button"

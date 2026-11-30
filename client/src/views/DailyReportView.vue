@@ -65,7 +65,7 @@
       </div>
     </div>
 
-    <div v-if="data" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div v-if="data" class="ph-tiles grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="daily-tiles">
       <div class="bg-gradient-to-br from-gray-900 to-gray-800 text-white rounded-2xl p-6 sm:col-span-1">
         <div class="text-xs uppercase tracking-wider opacity-70 font-bold">{{ t("dailyReport.collected") }}</div>
         <div class="text-4xl font-extrabold mt-1">{{ formatMoney(data.total_collected) }}</div>

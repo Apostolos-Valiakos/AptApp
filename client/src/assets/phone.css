@@ -388,3 +388,76 @@
 .ph-action-danger {
   color: var(--ph-bad);
 }
+
+/* ===== Older pages inside the phone shell (MOBILE_PLAN steps 7 and 9) =====
+   Pages not drawn for phones yet keep their own layout but take design B's
+   look: cream cards instead of white ones, the ink buttons, rounder fields,
+   no second title under the header's, and charts as full-width cards. Only
+   inside .ph-main, which only phones have. */
+.ph-main .bg-white.rounded-2xl,
+.ph-main .bg-white.rounded-xl {
+  background: var(--ph-card);
+  border: 1px solid var(--ph-line) !important;
+  border-radius: 20px;
+  box-shadow: none !important;
+}
+.ph-main .bg-white.rounded-2xl.p-6,
+.ph-main .bg-white.rounded-2xl.p-4 {
+  padding: 16px;
+}
+/* The header already names the page. */
+.ph-main h1.text-2xl,
+.ph-main h1.text-xl {
+  display: none;
+}
+.ph-main h2.font-bold,
+.ph-main h3.font-bold {
+  font-family: var(--ph-serif);
+  font-weight: 400;
+  font-size: 19px;
+  color: var(--ph-ink);
+}
+/* A page's big dark total. */
+.ph-main .bg-gradient-to-br.from-gray-900 {
+  background: var(--ph-ink);
+  border-radius: 20px;
+}
+.ph-main .p-button:not(.p-button-secondary):not(.p-button-text):not(.p-button-outlined):not(.p-button-danger):not(.p-button-success):not(.p-togglebutton) {
+  background: var(--ph-ink);
+  border-color: var(--ph-ink);
+  color: var(--ph-cream);
+}
+.ph-main .p-button {
+  border-radius: 999px;
+  min-height: 44px;
+}
+.ph-main .p-button.p-button-rounded.p-button-text {
+  min-height: 0;
+}
+.ph-main .p-inputtext,
+.ph-main .p-select,
+.ph-main .p-datepicker-input {
+  border-radius: 14px;
+}
+.ph-main canvas {
+  max-width: 100%;
+}
+.ph-main .p-tablist-tab-list,
+.ph-main .p-tabview-nav {
+  background: transparent;
+}
+/* A page's summary row: two tiles across, the first (the total) full width. */
+@media (max-width: 767px) {
+  .ph-tiles {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  .ph-tiles > :first-child {
+    grid-column: 1 / -1;
+  }
+  .ph-tiles > * {
+    padding: 14px !important;
+    min-width: 0;
+  }
+}

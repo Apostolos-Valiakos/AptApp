@@ -17,7 +17,7 @@
     </div>
 
     <template v-else-if="report">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="ph-tiles grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <div class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.totalActive') }}</div>
           <div class="text-3xl font-bold text-gray-900 mt-1">{{ report.total_active }}</div>
