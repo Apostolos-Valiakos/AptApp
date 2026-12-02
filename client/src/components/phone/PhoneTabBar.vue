@@ -29,7 +29,9 @@ const route = useRoute();
 const { phoneTabs: tabs } = useNavItems();
 
 const activeKey = computed(() => {
-  const exact = tabs.value.find((tab) => route.path === tab.path || route.path.startsWith(`${tab.path}/`));
+  // A page opened from a tab's page (the bonus from the analytics) keeps that tab lit.
+  const path = typeof route.meta.phoneTab === "string" ? route.meta.phoneTab : route.path;
+  const exact = tabs.value.find((tab) => path === tab.path || path.startsWith(`${tab.path}/`));
   if (exact) return exact.key;
   return tabs.value.some((tab) => tab.key === "more") ? "more" : null;
 });

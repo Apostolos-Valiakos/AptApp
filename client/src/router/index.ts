@@ -64,14 +64,16 @@ const routes = [
         children: [
           { path: "scheduler", component: SchedulerView, meta: { phoneOwnHeader: true } },
           { path: "staff", component: StaffView },
-          { path: "staff-schedule", component: StaffScheduleView },
+          // Pages outside the menu name themselves in the phone header (phoneTitle,
+          // an i18n key) and may light the tab they are opened from (phoneTab).
+          { path: "staff-schedule", component: StaffScheduleView, meta: { phoneTitle: "staffSchedule.title" } },
           { path: "clients", component: ClientsView },
           { path: "services", component: ServicesView },
           { path: "products", component: ProductsView },
           {
             path: "product-usage",
             component: ProductUsageView,
-            meta: { requiresAnalytics: true },
+            meta: { requiresAnalytics: true, phoneTitle: "productUsage.title" },
           },
           { path: "gift-cards", component: GiftCardsView },
           {
@@ -98,12 +100,12 @@ const routes = [
           {
             path: "membership-report",
             component: MembershipReportView,
-            meta: { requiresAnalytics: true },
+            meta: { requiresAnalytics: true, phoneTitle: "membershipReport.title", phoneTab: "/app/financials" },
           },
           {
             path: "bonus-report",
             component: BonusReportView,
-            meta: { requiresAnalytics: true },
+            meta: { requiresAnalytics: true, phoneTitle: "bonus.title", phoneTab: "/app/financials" },
           },
           { path: "qr-scanner", component: QrScannerView },
           {

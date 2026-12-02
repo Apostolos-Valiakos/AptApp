@@ -535,3 +535,103 @@
   border-color: var(--ph-ink);
   color: var(--ph-cream) !important;
 }
+
+/* ===== Paginators and calendar toolbars on phones =====
+   A table's paginator stays on one line: ‹, the page numbers and ›, without
+   the jumps to the first and last page or the rows-per-page choice (a phone
+   keeps the table's own default). */
+@media (max-width: 767px) {
+  .p-paginator {
+    padding: 8px 0 !important;
+    background: transparent !important;
+  }
+  .p-paginator-content {
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+  }
+  .p-paginator-first,
+  .p-paginator-last,
+  .p-paginator-rpp-dropdown,
+  .p-paginator-jtp-dropdown {
+    display: none !important;
+  }
+  .p-paginator-pages {
+    gap: 2px;
+  }
+  .p-paginator-page,
+  .p-paginator-prev,
+  .p-paginator-next {
+    min-width: 36px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    color: var(--ph-muted) !important;
+  }
+  .p-paginator-page.p-paginator-page-selected {
+    background: var(--ph-ink) !important;
+    color: var(--ph-cream) !important;
+  }
+  .p-paginator-current {
+    font-size: 12px;
+    color: var(--ph-muted);
+    white-space: nowrap;
+  }
+
+  /* A FullCalendar with its own toolbar (.ph-fc): the title and ‹ Σήμερα ›
+     on one line, the month / week / day switch under them across the width,
+     the buttons in B's colours. */
+  .ph-fc .fc .fc-header-toolbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button-group {
+    display: flex;
+    width: 100%;
+  }
+  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button {
+    flex: 1;
+  }
+  .ph-fc .fc .fc-toolbar-title {
+    font-family: var(--ph-serif);
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ph-ink);
+  }
+  .ph-fc .fc .fc-button {
+    min-height: 38px;
+    padding: 0 12px;
+    background: var(--ph-card);
+    border: 1px solid var(--ph-line);
+    color: var(--ph-ink);
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none !important;
+    text-transform: none;
+  }
+  .ph-fc .fc .fc-button-group > .fc-button {
+    border-radius: 0;
+  }
+  .ph-fc .fc .fc-button-group > .fc-button:first-child {
+    border-radius: 12px 0 0 12px;
+  }
+  .ph-fc .fc .fc-button-group > .fc-button:last-child {
+    border-radius: 0 12px 12px 0;
+  }
+  .ph-fc .fc .fc-button-primary:not(:disabled).fc-button-active,
+  .ph-fc .fc .fc-button-primary:not(:disabled):active {
+    background: var(--ph-ink);
+    border-color: var(--ph-ink);
+    color: var(--ph-cream);
+  }
+  .ph-fc .fc .fc-button-primary:disabled {
+    background: var(--ph-card);
+    border-color: var(--ph-line);
+    color: var(--ph-muted);
+    opacity: 0.6;
+  }
+}

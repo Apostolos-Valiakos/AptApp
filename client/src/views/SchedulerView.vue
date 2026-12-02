@@ -291,7 +291,10 @@ const openFromWaitlist = (seed: Record<string, any>) => {
   overflow-y: auto;
   padding: 0 14px calc(var(--ph-safe-bottom) + 172px);
 }
-.ph-cal-grid {
+/* The columns run to the bottom of the screen, under the floating tab bar,
+   as the computer's calendar fills its window; the hours scroll on past
+   their end so the last ones can be brought above the bar. */
+.ph-cal-grid :deep(.fc-scrollgrid-section-body .fc-scroller) {
   padding-bottom: calc(var(--ph-safe-bottom) + 92px);
 }
 .ph-cal-fab {

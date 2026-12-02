@@ -378,6 +378,7 @@ const phoneShell = computed(() => isPhone.value && authStore.isAuthenticated && 
 const phoneTitle = computed(() => {
   if (route.path.startsWith("/app/more")) return t("nav.more");
   if (route.path.startsWith("/app/profile")) return t("nav.profile");
+  if (typeof route.meta.phoneTitle === "string") return t(route.meta.phoneTitle);
   const item = [...visibleNavItems.value].sort((x, y) => y.path.length - x.path.length).find((i) => route.path.startsWith(i.path));
   return item?.label || "Pure";
 });

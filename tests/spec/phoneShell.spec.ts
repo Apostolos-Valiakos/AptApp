@@ -111,6 +111,20 @@ describe("PH2.4 the layout on a phone and on a computer", () => {
     expect(document.querySelector('[data-testid="phone-header-title"]')!.textContent).toBe(el.nav.giftCards);
   });
 
+  test("a page outside the menu (the bonus) names itself and keeps the analytics tab lit", async () => {
+    login("admin");
+    const meta = realRouter.getRoutes().find((r) => r.path === "/app/bonus-report")!.meta;
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/app", component: Layout, children: [{ path: "bonus-report", component: Page, meta }] }],
+    });
+    await router.push("/app/bonus-report");
+    mountScreen(defineComponent({ render: () => h(Layout) }), { router });
+    await settle();
+    expect(document.querySelector('[data-testid="phone-header-title"]')!.textContent).toBe(el.bonus.title);
+    expect(document.querySelector('[data-testid="phone-tab-money"]')!.classList.contains("on")).toBe(true);
+  });
+
   test("1024px: the top bar as before, no phone header or tab bar", async () => {
     vi.stubGlobal("innerWidth", 1024);
     login("frontdesk");

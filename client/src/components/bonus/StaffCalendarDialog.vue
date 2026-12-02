@@ -10,7 +10,7 @@
     data-testid="staff-calendar"
   >
     <p class="text-xs text-gray-500 mb-3">{{ t("bonus.calendar.note") }}</p>
-    <div class="relative">
+    <div class="relative" :class="{ 'ph-fc': isPhone }">
       <div v-if="loading" class="absolute inset-x-0 top-0 h-0.5 bg-[var(--p-primary-color)] animate-pulse z-10" aria-hidden="true"></div>
       <FullCalendar v-if="visible && staff" ref="calendarRef" :options="options" />
     </div>
@@ -59,6 +59,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import elLocale from "@fullcalendar/core/locales/el";
 import type { CalendarOptions, EventClickArg, EventInput, EventSourceFuncArg } from "@fullcalendar/core";
 import { api } from "../../api/http";
+import { useIsPhone } from "../../composables/useIsPhone";
 import { useSettingsStore } from "../../stores/settings";
 import { clockTime, formatDate, formatMoney } from "../../utils/format";
 import { fullyHidden, hiddenAmount, shownMoney } from "../../utils/paymentFilters";
@@ -70,6 +71,7 @@ const { t, locale } = useI18n();
 const settings = useSettingsStore();
 const loading = ref(false);
 const calendarRef = ref<any>(null);
+const isPhone = useIsPhone();
 
 type Details = {
   client: string;
@@ -148,7 +150,11 @@ const options = computed<CalendarOptions>(() => ({
   initialDate: props.initialDate || new Date(),
   locale: locale.value === "el" ? elLocale : "en-gb",
   firstDay: 1,
-  headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" },
+  // On a phone the title and ‹ Σήμερα › share a line and the views go under
+  // them (assets/phone.css, .ph-fc); the computer's single line doesn't fit.
+  headerToolbar: isPhone.value
+    ? { left: "title", center: "prev,today,next", right: "dayGridMonth,timeGridWeek,timeGridDay" }
+    : { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" },
   height: "auto",
   slotMinTime: "07:00:00",
   slotMaxTime: "24:00:00",
