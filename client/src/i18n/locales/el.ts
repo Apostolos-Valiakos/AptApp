@@ -2349,6 +2349,9 @@ export default {
       oneDay: "1 ημέρα",
       days: "{count} ημέρες",
       block: "Αποκλεισμός ({minutes} λεπτά)",
+      moveIntro: "Πρόκειται να αλλάξετε αυτόν τον αποκλεισμό:",
+      moveTime: "Ώρα",
+      moveStaff: "Προσωπικό",
     },
     reorder: {
       title: "Σειρά προσωπικού",

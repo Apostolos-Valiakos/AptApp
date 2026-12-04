@@ -23,7 +23,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     currentTitle, currentView, currentStart, currentEnd, isFetching, shopSlotMinTime, shopSlotMaxTime, getDayMinWidth,
     fitStaff, calendarApi, t, PHONE_MAX_WIDTH, isPhone, dockedDate, calendarResources,
     DID_NOT_HAPPEN, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
-    dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, openNewBooking,
+    dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, isBlockRangeAllowed, openNewBooking,
     dropCard, resizeCard, startMoveTogetherHint, stopMoveTogetherHint,
       inRoomsView, columnTarget, isPlaceStaff,
   } = ctx;
@@ -140,6 +140,8 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       isRangeAllowedForResource(info.start, info.end, info.resource),
     eventAllow: (dropInfo: any, draggedEvent: any) => {
       const own = draggedEvent?.getResources?.()[0];
+      const block = draggedEvent?.extendedProps;
+      if (block?.isTimeOffBlock) return isBlockRangeAllowed(dropInfo.start, dropInfo.end, (dropInfo.resource || own)?.id ?? block.staffId, block.timeOffId);
       if (inRoomsView.value) {
         // A sauna / hammam card stays in its own column; a treatment's card
         // goes to a room or "no room", never into the sauna.

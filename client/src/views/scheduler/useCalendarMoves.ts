@@ -1,11 +1,13 @@
 // Moving and resizing bookings on the grid (with Ctrl, a booking's cards move together), the checks before a move, and new bookings from an empty slot.
 import { onMounted, onUnmounted, computed } from "vue";
 import { snapshotServices, describeServiceChanges } from "../../utils/appointmentChanges";
-import { isStaffAvailable, describeWorkingDay, overtimeConfirmMessage, askOvertime } from "../../utils/staffAvailability";
+import { isStaffAvailable, isDuringTimeOff, toLocalDateStr, describeWorkingDay, overtimeConfirmMessage, askOvertime } from "../../utils/staffAvailability";
 import { fetchOrQueue } from "../../offline/queue";
 import { knownOverlapIds } from "../../offline/overlaps";
 import { isTempId } from "../../offline/tempIds";
 import { askOverCapacity } from "../../utils/capacity";
+import { api, ApiError } from "../../api/http";
+import { clockTime, formatDate } from "../../utils/format";
 import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useHoverCard } from "./useHoverCard";
 import type { useSchedulerZoom } from "./useSchedulerZoom";
@@ -211,6 +213,19 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
     );
   };
 
+  // Where a time block may be dropped or stretched to: anywhere but over the
+  // staff member's leave or another block (bookings under it are asked
+  // about when it's saved; outside working hours it blocks nothing, but is
+  // harmless).
+  const isBlockRangeAllowed = (start: Date, end: Date, staffId: any, timeOffId: any) =>
+    toLocalDateStr(start) === toLocalDateStr(new Date(end.getTime() - 1)) &&
+    !isDuringTimeOff(
+      (calendarStore.timeOff || []).filter((e: any) => String(e.id) !== String(timeOffId)),
+      staffId,
+      start,
+      end,
+    );
+
   // The overtime entry for a staff member and time range, or null when the
   // range is within their working hours.
   const overtimeEntryFor = (
@@ -262,9 +277,84 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
   };
 
 
+  // A time block (a "break" in staff_time_off) dragged to another time or
+  // staff member, or stretched: after confirming, saved as the block dialog
+  // saves it (useBookingSave saveAsTimeOff), the new block replacing this one.
+  // Bookings under its new time are asked about first, as there.
+  const moveBlock = async (info: any) => {
+    const p = info.event.extendedProps;
+    const staffId = info.newResource?.id ?? p.staffId;
+    const start: Date = info.event.start;
+    const end: Date = info.event.end;
+    // A block is one day's (its row has one date).
+    if (!end || toLocalDateStr(start) !== toLocalDateStr(new Date(end.getTime() - 1))) return info.revert();
+
+    const name = (id: any) => calendarStore.resources.find((r: any) => String(r.id) === String(id))?.name || "";
+    const span = (from: Date, to: Date, withDate: boolean) =>
+      `${withDate ? `${formatDate(from, locale.value, "dayMonth")} ` : ""}${clockTime(from)}–${clockTime(to)}`;
+    const oldStart: Date = info.oldEvent.start;
+    const oldEnd: Date = info.oldEvent.end;
+    const lines: string[] = [];
+    if (String(staffId) !== String(p.staffId)) lines.push(`${t("scheduler.timeOff.moveStaff")}: ${name(p.staffId)} → ${name(staffId)}`);
+    if (oldStart.getTime() !== start.getTime() || oldEnd.getTime() !== end.getTime()) {
+      const otherDay = toLocalDateStr(oldStart) !== toLocalDateStr(start);
+      lines.push(`${t("scheduler.timeOff.moveTime")}: ${span(oldStart, oldEnd, otherDay)} → ${span(start, end, otherDay)}`);
+    }
+    if (!lines.length) return;
+
+    hideHoverCard();
+    flags.moveConfirmOpen = true;
+    const ask = (header: string, message: string, extra: Record<string, unknown> = {}) =>
+      new Promise<boolean>((resolve) =>
+        confirm.require({ header, message, ...extra, accept: () => resolve(true), reject: () => resolve(false), onHide: () => resolve(false) }),
+      );
+    try {
+      const ok = await ask(
+        t("booking.changeConfirm.header"),
+        `${t("scheduler.timeOff.moveIntro")}\n\n${lines.map((l) => `• ${l}`).join("\n")}\n\n${t("booking.changeConfirm.question")}`,
+        { icon: "pi pi-question-circle", acceptLabel: t("booking.changeConfirm.apply"), rejectLabel: t("booking.changeConfirm.cancel") },
+      );
+      if (!ok) return info.revert();
+
+      const save = (force: boolean) =>
+        api.post(`/api/v1/staff/${staffId}/time-off`, {
+          type: "break",
+          start_date: toLocalDateStr(start),
+          end_date: toLocalDateStr(start),
+          start_time: clockTime(start),
+          end_time: clockTime(end),
+          reason: p.reason || null,
+          replaces_id: p.timeOffId,
+          force,
+        });
+      try {
+        await save(false);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 409)) throw e;
+        const conflicts = (e.data as any)?.conflicts || [];
+        const list = conflicts
+          .map((c: any) => `• ${c.client_name || "—"} — ${c.service_name || ""} (${formatDate(c.start_time, locale.value, "numericTime")})`)
+          .join("\n");
+        const force = await ask(t("staff.timeOff.conflictHeader"), t("staff.timeOff.conflictMessage", { count: conflicts.length, list }), {
+          icon: "pi pi-exclamation-triangle",
+          acceptClass: "p-button-warning",
+        });
+        if (!force) return info.revert();
+        await save(true);
+      }
+      await calendarStore.refreshTimeOff();
+    } catch {
+      info.revert();
+      toast.add({ severity: "error", summary: t("staff.timeOff.saveFailed"), life: 3000 });
+    } finally {
+      flags.moveConfirmOpen = false;
+    }
+  };
+
   // Dropping a card at a new time or staff member (Ctrl: all of its
   // appointment's cards), after confirming the change.
   const dropCard = async (info: any) => {
+    if (info.event.extendedProps?.isTimeOffBlock) return moveBlock(info);
     const { appointmentId, serviceIndex, fullAppointment } =
       info.event.extendedProps;
     // Staff view: the new column is a staff member. Rooms view: a room (or
@@ -322,6 +412,7 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
 
   // Stretching or shortening a card, after confirming the change.
   const resizeCard = async (info: any) => {
+    if (info.event.extendedProps?.isTimeOffBlock) return moveBlock(info);
     const { appointmentId, serviceIndex, fullAppointment } =
       info.event.extendedProps;
     const start = info.event.start.getTime();
@@ -435,5 +526,5 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
     document.removeEventListener("mouseup", disarmMoveTogether, true);
   });
 
-  return { oncePerStaff, confirmMove, prepareServicesForUpdate, updateAppointment, staffAvailability, canBookOvertime, isRangeAllowedForResource, overtimeEntryFor, confirmOvertimeSlot, openNewBooking, dropCard, resizeCard, moveTogetherArmed, isMoveTogether, moveTogetherId, markMoveTogether, onMoveTogetherKey, startMoveTogetherHint, stopMoveTogetherHint, onCardMouseDown, disarmMoveTogether };
+  return { moveBlock, isBlockRangeAllowed, oncePerStaff, confirmMove, prepareServicesForUpdate, updateAppointment, staffAvailability, canBookOvertime, isRangeAllowedForResource, overtimeEntryFor, confirmOvertimeSlot, openNewBooking, dropCard, resizeCard, moveTogetherArmed, isMoveTogether, moveTogetherId, markMoveTogether, onMoveTogetherKey, startMoveTogetherHint, stopMoveTogetherHint, onCardMouseDown, disarmMoveTogether };
 };

@@ -1571,6 +1571,98 @@ describe("MV moving and stretching bookings on the grid", () => {
   });
 });
 
+describe("MV-B time blocks move and stretch like booking cards", () => {
+  // A block (a "break") from 10:00 to 11:00, moved or stretched on the grid.
+  const blockMoved = (from: string, to: string, extra: any = {}) => ({
+    event: {
+      start: new Date(`${MONDAY}T${from}:00`),
+      end: new Date(`${MONDAY}T${to}:00`),
+      extendedProps: { isTimeOffBlock: true, timeOffId: "b1", staffId: "st1", reason: "Διάλειμμα" },
+      getResources: () => [{ id: extra.newResource?.id || "st1" }],
+    },
+    oldEvent: { start: new Date(`${MONDAY}T10:00:00`), end: new Date(`${MONDAY}T11:00:00`) },
+    revert: vi.fn(),
+    jsEvent: {},
+    ...(extra.newResource ? { newResource: extra.newResource } : {}),
+  });
+  const saved = (server: any, staffId = "st1") => server.called("POST", `/api/v1/staff/${staffId}/time-off`);
+  const run = async (pending: Promise<unknown>, ...answers: boolean[]) => {
+    for (const a of answers) await answerConfirm(a);
+    await pending;
+    await settle();
+  };
+
+  test("MVB1 dropped at a new time: after confirming, saved as a new block replacing this one, and the blocks reload", async () => {
+    const { server, options } = await open("frontdesk", { "POST /api/v1/staff/st1/time-off": { body: {} } });
+    const loads = server.called("GET", "/api/v1/time-off").length;
+    const move = blockMoved("15:00", "16:00");
+    await run(options.eventDrop(move), true);
+    const [call] = saved(server);
+    expect(call.body).toMatchObject({ type: "break", start_date: MONDAY, end_date: MONDAY, start_time: "15:00", end_time: "16:00", reason: "Διάλειμμα", replaces_id: "b1", force: false });
+    expect(move.revert).not.toHaveBeenCalled();
+    expect(server.called("GET", "/api/v1/time-off").length).toBeGreaterThan(loads);
+  });
+
+  test("MVB2 dropped in another staff member's column: saved for them", async () => {
+    const { server, options } = await open("admin", { "POST /api/v1/staff/st2/time-off": { body: {} } });
+    await run(options.eventDrop(blockMoved("10:00", "11:00", { newResource: { id: "st2" } })), true);
+    expect(saved(server, "st2")).toHaveLength(1);
+    expect(saved(server, "st2")[0].body.replaces_id).toBe("b1");
+  });
+
+  test("MVB3 stretched: the new end is saved", async () => {
+    const { server, options } = await open("admin", { "POST /api/v1/staff/st1/time-off": { body: {} } });
+    await run(options.eventResize(blockMoved("10:00", "11:30")), true);
+    expect(saved(server)[0].body).toMatchObject({ start_time: "10:00", end_time: "11:30" });
+  });
+
+  test("MVB4 not confirmed: nothing is sent and the block goes back", async () => {
+    const { server, options } = await open("admin");
+    const move = blockMoved("15:00", "16:00");
+    await run(options.eventDrop(move), false);
+    expect(saved(server)).toEqual([]);
+    expect(move.revert).toHaveBeenCalled();
+  });
+
+  test("MVB5 over bookings: asked as in the block dialog; yes saves it anyway, no puts it back", async () => {
+    const routes = {
+      "POST /api/v1/staff/st1/time-off": (_url: string, init: any) =>
+        JSON.parse(String(init.body)).force
+          ? { body: {} }
+          : { status: 409, body: { error: "conflicts_found", conflicts: [{ client_name: "Eleni P", service_name: "Massage", start_time: `${MONDAY}T15:00:00` }] } },
+    };
+    const yes = await open("admin", routes);
+    const kept = blockMoved("15:00", "16:00");
+    await run(yes.options.eventDrop(kept), true, true);
+    expect(saved(yes.server).map((c: any) => c.body.force)).toEqual([false, true]);
+    expect(kept.revert).not.toHaveBeenCalled();
+
+    const no = await open("admin", routes);
+    const back = blockMoved("15:00", "16:00");
+    await run(no.options.eventDrop(back), true, false);
+    expect(saved(no.server)).toHaveLength(1);
+    expect(back.revert).toHaveBeenCalled();
+  });
+
+  test("MVB6 it can't land on another block or leave, nor reach into the next day; anywhere else is fine", async () => {
+    const { options } = await open("admin");
+    const block = { getResources: () => [{ id: "st1" }], extendedProps: { isTimeOffBlock: true, timeOffId: "b1", staffId: "st1" } };
+    const range = (from: string, to: string) => ({ start: new Date(`${MONDAY}T${from}:00`), end: new Date(to.includes("T") ? to : `${MONDAY}T${to}:00`), resource: { id: "st1" } });
+    expect(options.eventAllow(range("13:30", "14:30"), block)).toBe(false); // the 13:00–14:00 break
+    expect(options.eventAllow(range("15:00", "16:00"), block)).toBe(true);
+    expect(options.eventAllow(range("18:00", "19:00"), block)).toBe(true); // after hours: allowed
+    expect(options.eventAllow(range("23:00", "2026-11-03T01:00:00"), block)).toBe(false);
+  });
+
+  test("MVB7 staff can't move one", async () => {
+    const { server, options } = await open("staff");
+    const move = blockMoved("15:00", "16:00");
+    await options.eventDrop(move);
+    expect(move.revert).toHaveBeenCalled();
+    expect(saved(server)).toEqual([]);
+  });
+});
+
 describe("RV the Rooms view (docs/rooms/ROOMS_PLAN.md)", () => {
   const rooms = [
     { id: "r1", name: "Μονό", capacity: 1, sort_order: 0, is_active: true, color: null, used: true },

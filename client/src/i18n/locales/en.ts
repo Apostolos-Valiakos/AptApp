@@ -2295,6 +2295,9 @@ export default {
       oneDay: "1 day",
       days: "{count} days",
       block: "Blocked ({minutes} min)",
+      moveIntro: "You're about to change this block:",
+      moveTime: "Time",
+      moveStaff: "Staff",
     },
     reorder: {
       title: "Reorder Staff",

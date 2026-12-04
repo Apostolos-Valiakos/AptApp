@@ -490,13 +490,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
           backgroundColor: "#9ca3af",
           borderColor: "transparent",
           textColor: "#1f2937",
-          // Edited only via the dialog (click → toggle/duration → Save), never
-          // by dragging/resizing on the grid — eventDrop/eventResize below
-          // assume a real appointment's fullAppointment/serviceIndex shape and
-          // would fail for a time-off block.
-          editable: false,
-          startEditable: false,
-          durationEditable: false,
+          // Dragged and stretched like a booking's card (useCalendarMoves
+          // moveBlock), or changed in the dialog.
           classNames: ["fresha-event", "fc-timeoff-block"],
           extendedProps: {
             isTimeOffBlock: true,
