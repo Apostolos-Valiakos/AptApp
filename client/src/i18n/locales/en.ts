@@ -1809,10 +1809,10 @@ export default {
     statusLabel: 'Status',
     blockTime: 'Block time off',
     paidLock: {
-      banner: 'This booking is paid in full: only its notes can change.',
+      banner: 'This booking is paid in full: its services, prices, discount, products and status stay as they are. Time, staff, room, client and notes can change.',
       unlock: 'Unlock to edit',
       unlocked: 'Unlocked: changes will be saved to a paid booking.',
-      refused: 'This booking is paid in full; only an admin can change its time, staff or services.',
+      refused: 'This booking is paid in full; only an admin can change its services, prices, discount, products or status.',
     },
     blockTimeNote: 'Marks this staff member unavailable for this exact time and duration — saved the same way as the time off/day off dialog on the staff page.',
     retailProducts: {

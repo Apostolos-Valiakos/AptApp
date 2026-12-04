@@ -708,11 +708,14 @@ const performSingleUpdate = async (client, id, shopId, body) => {
 };
 
 // --- A fully paid booking is locked ---
-// Once a booking is paid in full (payment_status 'paid'), only its notes can
-// change, unless an admin or super admin changes it (they can unlock it in the
-// booking dialog, or drag it on the calendar). Refunding brings back the
-// unpaid part and with it the right to edit; refunds, price changes, payment
-// method changes and cancelling have their own routes and rules.
+// Once a booking is paid in full (payment_status 'paid'), what it was paid
+// for stays as it is: its services and their prices, the discount, the
+// products and the status. Who does it, when, for how long, in which room,
+// for which client and its notes still change. An admin or super admin may
+// change everything (they can unlock it in the booking dialog). Refunding
+// brings back the unpaid part and with it the right to edit; refunds, price
+// changes, payment method changes and cancelling have their own routes and
+// rules.
 const PAID_EDITORS = ["admin", "super_admin"];
 class PaidLockedError extends Error {
   constructor() {
@@ -748,8 +751,11 @@ const detailsOfRequest = (body) => ({
 
 /**
  * Whether request `body` may change booking `id` as `role`: "free" (not
- * locked), or "notes" (locked, and only its notes differ: save just those).
- * Throws PaidLockedError when it would change anything else.
+ * locked), "notes" (locked, and only its notes differ: save just those, with
+ * no availability checks) or "move" (locked, and only what may change
+ * differs: save it as usual, its paid state pinned with pinPaidState).
+ * Throws PaidLockedError when it would change a service, a price, the
+ * discount, the products or the status.
  */
 const checkPaidLock = async (client, shopId, id, body, role) => {
   if (mayEditPaid(role)) return "free";
@@ -777,8 +783,18 @@ const checkPaidLock = async (client, shopId, id, body, role) => {
     // the screens send that one.
     prices: [centsOf(s.price_override), ...(s.list_price != null ? [centsOf(s.list_price)] : [])],
   }));
-  const sameServices =
+  // The same services at the same prices, whatever their order, staff or times.
+  const unused = [...storedServices];
+  const samePaidServices =
     asked.services.length === storedServices.length &&
+    asked.services.every((a) => {
+      const i = unused.findIndex((s) => s.service === a.service && s.prices.includes(a.price));
+      if (i < 0) return false;
+      unused.splice(i, 1);
+      return true;
+    });
+  const sameServices =
+    samePaidServices &&
     asked.services.every((a, i) => {
       const s = storedServices[i];
       return a.service === s.service && a.staff === s.staff && a.start === s.start && a.minutes === s.minutes && a.room === s.room && s.prices.includes(a.price);
@@ -787,14 +803,26 @@ const checkPaidLock = async (client, shopId, id, body, role) => {
   const storedDiscount = appt.discount_type
     ? `${appt.discount_type}|${appt.discount_type === "code" ? appt.discount_code_id || "" : centsOf(appt.discount_value)}`
     : null;
-  const unchanged =
-    sameServices &&
-    asked.client === appt.client_id &&
+  const paidPartsUnchanged =
+    samePaidServices &&
     (asked.status === null || asked.status === appt.status) &&
     asked.discount === storedDiscount &&
     asked.products.join(",") === storedProducts.join(",");
-  if (!unchanged) throw new PaidLockedError();
-  return "notes";
+  if (!paidPartsUnchanged) throw new PaidLockedError();
+  return sameServices && asked.client === appt.client_id ? "notes" : "move";
+};
+
+// A locked booking saved as a whole ("move"): the request may not change
+// whether it's paid, what was paid as a deposit, its status or whether it's a
+// block, whatever it sends for them (a missing payment_status would otherwise
+// save it as unpaid, and with that unlock it).
+const pinPaidState = async (client, shopId, id, body) => {
+  const { rows } = await client.query(
+    "SELECT status, payment_status, deposit_amount, is_block FROM appointments WHERE id = $1 AND shop_id = $2",
+    [id, shopId],
+  );
+  if (!rows[0]) return body;
+  return { ...body, status: rows[0].status, payment_status: rows[0].payment_status, deposit_amount: rows[0].deposit_amount, is_block: rows[0].is_block };
 };
 
 // A locked booking's notes: the booking's own and each service line's, in
@@ -1089,6 +1117,7 @@ module.exports = {
   assertRoomsInShop,
   PaidLockedError,
   checkPaidLock,
+  pinPaidState,
   updatePaidNotes,
   mayEditPaid,
   addRecurrenceInterval,

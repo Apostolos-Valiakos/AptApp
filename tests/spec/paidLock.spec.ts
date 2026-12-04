@@ -1,7 +1,9 @@
-// A booking paid in full is locked in the booking dialog: its details (client,
-// services, staff, time, status, products) can't change, its notes can. An
-// admin or super admin can unlock it; front desk can't. The server refuses the
-// rest too (tests/server/payments.test.mjs). PL1–PL3.
+// A booking paid in full is locked in the booking dialog: what was paid for
+// (its services and their prices, the discount, the products, the status)
+// can't change; the client, staff, time, length, room and notes can. An admin
+// or super admin can unlock it; front desk can't. The server refuses the rest
+// too (tests/server/payments.test.mjs). PL1–PL3.
+// Changed Dec 2026: before, everything but the notes was locked.
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import BookingDialog from "../../client/src/components/BookingDialog.vue";
@@ -61,17 +63,20 @@ const openBooking = async (role: string, payment_status: string) => {
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 // jsdom has no inert property, so Vue writes inert="false" as an attribute where a browser sets the property: that one isn't locked.
 const locked = (node: Element | null) => !!node?.closest('[inert]:not([inert="false"])');
-const serviceRow = () => byTestId("service-row")!;
-// The row's own fields (service, staff, time, length, price): everything but its note.
-const rowFields = () => serviceRow().querySelector('[inert]:not([inert="false"])');
+// The row's service (and the price, for those who see it) when it's locked.
+const rowFields = () => byTestId("service-row")!.querySelector('[inert]:not([inert="false"])');
 
-describe("PL1 a booking paid in full: the details are locked, the notes aren't", () => {
-  test("front desk: the service row, the client and the status are locked; the row's note isn't; no way to unlock", async () => {
+describe("PL1 a booking paid in full: what was paid for is locked, the rest isn't", () => {
+  test("front desk: the service, its price and the status are locked; the staff, the client and the notes aren't; no way to unlock", async () => {
     await openBooking("frontdesk", "paid");
     expect(byTestId("paid-lock")!.textContent).toContain(el.booking.paidLock.banner);
-    expect(rowFields()).not.toBeNull();
+    expect(locked(byTestId("service-picker"))).toBe(true);
+    const price = byTestId("service-price");
+    if (price) expect(locked(price)).toBe(true);
+    expect(locked(byTestId("booking-status"))).toBe(true);
+    expect(locked(byTestId("service-staff"))).toBe(false);
     expect(locked(byTestId("service-notes"))).toBe(false);
-    expect(locked(byTestId("booking-client-clear"))).toBe(true);
+    expect(locked(byTestId("booking-client-clear"))).toBe(false);
     expect(byTestId("paid-unlock")).toBeNull();
     expect(byTestId("booking-save")).not.toBeNull();
   });
@@ -84,7 +89,7 @@ describe("PL2 an admin can unlock it", () => {
     byTestId("paid-unlock")!.click();
     await settle();
     expect(rowFields()).toBeNull();
-    expect(locked(byTestId("booking-client-clear"))).toBe(false);
+    expect(locked(byTestId("booking-status"))).toBe(false);
     expect(byTestId("paid-lock")!.textContent).toContain(el.booking.paidLock.unlocked);
   });
 });

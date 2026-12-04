@@ -1,6 +1,7 @@
 <template>
   <div v-if="currentTab === 'Booking'" class="space-y-6">
-    <!-- Paid in full: the details are locked, the notes aren't. An admin can unlock. -->
+    <!-- Paid in full: the services, prices, discount, products and status are
+         locked; the client, staff, times, rooms and notes aren't. An admin can unlock. -->
     <div
       v-if="isPaidLocked || paidUnlocked"
       class="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm"
@@ -22,7 +23,7 @@
     </div>
 
     <!-- Client selector -->
-    <div class="space-y-2" :inert="isPaidLocked || undefined">
+    <div class="space-y-2">
       <label
         class="text-xs font-bold text-gray-500 uppercase tracking-wider"
         >{{ t("booking.clientLabel") }}</label
@@ -117,6 +118,7 @@
         >
         <Dropdown
           v-model="form.status"
+          data-testid="booking-status"
           :options="statusOptions"
           optionLabel="label"
           optionValue="value"

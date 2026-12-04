@@ -8,7 +8,7 @@ const { HttpError, asyncHandler, withTransaction } = require("../http");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 const { markBooked } = require("../domain/waitlist");
 // A fully paid booking is locked (see checkPaidLock).
-const { PaidLockedError, checkPaidLock, updatePaidNotes, mayEditPaid, InvalidRoomError } = require("../domain/bookings");
+const { PaidLockedError, checkPaidLock, pinPaidState, updatePaidNotes, mayEditPaid, InvalidRoomError } = require("../domain/bookings");
 
 module.exports = function appointmentsRouter({
   notForStaff,
@@ -341,8 +341,13 @@ module.exports = function appointmentsRouter({
       const validClientId = safeUUID(req.body.client_id);
       let replacementId = null;
 
-      // A fully paid booking: only its notes, unless an admin changes it.
-      const paidLock = scope === "series" ? "free" : await checkPaidLock(client, req.shopId, id, req.body, req.user.role);
+      // A fully paid booking keeps its services, prices, discount, products
+      // and status, unless an admin changes it (checkPaidLock).
+      const lock = scope === "series" ? "free" : await checkPaidLock(client, req.shopId, id, req.body, req.user.role);
+      // Moved, restaffed, given a room or another client: saved as usual, but
+      // it stays as paid as it was.
+      if (lock === "move") req.body = await pinPaidState(client, req.shopId, id, req.body);
+      const paidLock = lock === "move" ? "free" : lock;
 
       if (scope !== "series" && paidLock === "free") {
         await assertBaseVersion(client, req.shopId, id, req.body);
@@ -624,14 +629,6 @@ module.exports = function appointmentsRouter({
       return res.status(400).json({ error: "Two appointment IDs required" });
 
     await withTransaction(async (client) => {
-      // A fully paid booking keeps its time, staff and price: only admins swap it.
-      if (!mayEditPaid(req.user.role)) {
-        const paid = await client.query(
-          "SELECT 1 FROM appointments WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND payment_status = 'paid' LIMIT 1",
-          [[appointment1_id, appointment2_id], req.shopId],
-        );
-        if (paid.rows.length) throw new HttpError(409, { error: "paid_locked" });
-      }
       const q1 = await client.query(
         `SELECT * FROM appointment_services WHERE appointment_id = $1 AND shop_id = $2 ORDER BY id`,
         [appointment1_id, req.shopId],
@@ -643,6 +640,24 @@ module.exports = function appointmentsRouter({
 
       const s1 = q1.rows;
       const s2 = q2.rows;
+
+      // A swap moves staff and times, which a paid booking may change, but
+      // also each line's price and variation, which it may not: front desk
+      // swaps a paid booking only when those are the same on both sides.
+      if (!mayEditPaid(req.user.role)) {
+        const paid = await client.query(
+          "SELECT 1 FROM appointments WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND payment_status = 'paid' LIMIT 1",
+          [[appointment1_id, appointment2_id], req.shopId],
+        );
+        const cents = (v) => (v == null ? null : Math.round(Number(v) * 100));
+        const samePaid =
+          s1.length === s2.length &&
+          s1.every((a, i) => {
+            const b = s2[i];
+            return cents(a.price_override) === cents(b.price_override) && cents(a.list_price) === cents(b.list_price) && (a.variation_name || null) === (b.variation_name || null);
+          });
+        if (paid.rows.length && !samePaid) throw new HttpError(409, { error: "paid_locked" });
+      }
 
       for (let i = 0; i < s1.length && i < s2.length; i++) {
         // variation_name travels with the rest of the swapped bundle (same

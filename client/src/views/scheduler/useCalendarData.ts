@@ -288,13 +288,9 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
             ? `${displayedServiceName} ×${persons}`
             : displayedServiceName;
 
-        // Paid in full: only admins move or resize it (the server refuses
-        // the rest too, see checkPaidLock).
-        const paidLocked = appt.payment_status === "paid" && !["admin", "super_admin"].includes(authStore.user?.role);
         events.push({
           id: `${appt.id}_${index}`,
           resourceId: inRoomsView.value ? roomColumnFor(svc) : svc.staff_id?.toString(),
-          ...(paidLocked ? { startEditable: false, durationEditable: false } : {}),
           title: `${appt.first_name} - ${serviceLabel}`,
           start: svc.start_time,
           end: endTime,

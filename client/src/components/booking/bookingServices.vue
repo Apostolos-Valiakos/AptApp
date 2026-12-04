@@ -28,7 +28,6 @@
       ghost-class="drag-ghost"
       :animation="150"
       :force-fallback="true"
-      :disabled="locked"
       class="space-y-4"
       @update:model-value="onReorder"
     >
@@ -42,7 +41,7 @@
       :data-testid="'service-row'"
     >
       <i
-        v-if="!locked && rowGroups.length > 1 && service === rowGroup.rows[0]"
+        v-if="rowGroups.length > 1 && service === rowGroup.rows[0]"
         class="pi pi-bars service-drag-handle absolute left-2 top-2 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 text-sm"
         :title="t('bookingServices.dragToReorder')"
         data-testid="service-drag-handle"
@@ -58,10 +57,10 @@
         <i class="pi pi-trash text-xs"></i>
       </button>
 
-      <!-- A locked (paid) booking: everything but the row's note. -->
-      <div :inert="locked || undefined">
+      <!-- A locked (paid) booking keeps each row's service and price; its
+           staff, date, time, duration, room and note still change. -->
       <div class="flex flex-col sm:flex-row gap-4 mb-5">
-        <div class="flex-grow">
+        <div class="flex-grow" :inert="locked || undefined" :class="{ 'opacity-60': locked }" data-testid="service-locked-part">
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.service")
           }}</label>
@@ -105,6 +104,7 @@
           </label>
           <Dropdown
             v-model="service.staff_id"
+            data-testid="service-staff"
             :options="getFilteredStaff(service)"
             optionLabel="label"
             optionValue="id"
@@ -162,7 +162,7 @@
             @update:modelValue="() => recalcTimes()"
           />
         </div>
-        <div class="col-span-1 min-w-0" v-if="isShopAdmin">
+        <div class="col-span-1 min-w-0" v-if="isShopAdmin" :inert="locked || undefined" :class="{ 'opacity-60': locked }" data-testid="service-price">
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.price")
           }}</label>
@@ -205,7 +205,6 @@
           data-testid="service-room-select"
           @update:modelValue="(v: string | null) => (service.room_id = v)"
         />
-      </div>
       </div>
 
       <!-- This service's own note, for its staff member (the shop only; the
@@ -286,7 +285,8 @@ const props = defineProps({
   requireStaff: { type: Boolean, default: true },
   shopMinTime: { type: String, default: "00:00" },
   shopMaxTime: { type: String, default: "23:45" },
-  // A booking paid in full: only each row's note can change.
+  // A booking paid in full: its services and their prices stay as paid (no
+  // rows added or removed); who, when, how long and where still change.
   locked: { type: Boolean, default: false },
 });
 
