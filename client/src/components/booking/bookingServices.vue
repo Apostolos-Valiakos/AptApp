@@ -105,6 +105,7 @@
           <Dropdown
             v-model="service.staff_id"
             data-testid="service-staff"
+            @update:modelValue="onStaffChanged(service)"
             :options="getFilteredStaff(service)"
             optionLabel="label"
             optionValue="id"
@@ -154,11 +155,15 @@
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.duration")
           }}</label>
+          <!-- On the gift-card staff member a line always lasts 10 minutes. -->
           <InputNumber
             v-model="service.duration_override"
             suffix=" min"
             class="w-full"
             inputClass="w-full h-[54px] text-sm"
+            :disabled="onGiftCard(service)"
+            :title="onGiftCard(service) ? t('bookingServices.giftCardMinutes', { n: GIFT_CARD_MINUTES }) : undefined"
+            data-testid="service-duration"
             @update:modelValue="() => recalcTimes()"
           />
         </div>
@@ -266,6 +271,7 @@ import TimeDropdown from "./TimeDropdown.vue";
 import { pinStartTimes } from "../../utils/serviceSequence";
 import { splitCombo } from "../../utils/comboSplit";
 import { placeStaffFor } from "../../utils/placeStaff";
+import { GIFT_CARD_MINUTES, isGiftCardStaff } from "../../utils/giftCardStaff";
 const { t } = useI18n();
 const authStore = useAuthStore();
 const isShopAdmin = authStore.isShopAdmin;
@@ -588,7 +594,20 @@ const onServicePicked = (pickedList: PickedService[]) => {
     svc._manualStart = false;
     applyServiceDetails(list, at, { duration_minutes: picked.duration_minutes, price: picked.price });
   });
+  fitGiftCardRows(list);
   recalcTimes(list);
+};
+
+// The gift-card staff member's lines last 10 minutes (utils/giftCardStaff.ts):
+// set when a service is picked for one or a line is moved onto it.
+const onGiftCard = (row: any) => isGiftCardStaff(row?.staff_id, props.staff);
+const fitGiftCardRows = (list: any[]) => {
+  for (const row of list) if (onGiftCard(row)) row.duration_override = GIFT_CARD_MINUTES;
+};
+const onStaffChanged = (row: any) => {
+  if (!onGiftCard(row) || row.duration_override === GIFT_CARD_MINUTES) return;
+  row.duration_override = GIFT_CARD_MINUTES;
+  recalcTimes();
 };
 
 // --- Reordering (drag and drop) ---

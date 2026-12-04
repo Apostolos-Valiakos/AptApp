@@ -6,6 +6,7 @@ import { fetchOrQueue } from "../../offline/queue";
 import { knownOverlapIds } from "../../offline/overlaps";
 import { isTempId } from "../../offline/tempIds";
 import { askOverCapacity } from "../../utils/capacity";
+import { GIFT_CARD_MINUTES, isGiftCardStaff } from "../../utils/giftCardStaff";
 import { api, ApiError } from "../../api/http";
 import { clockTime, formatDate } from "../../utils/format";
 import type { useSchedulerCore } from "./useSchedulerCore";
@@ -387,6 +388,13 @@ export const useCalendarMoves = (ctx: ReturnType<typeof useSchedulerCore> & Retu
       services[serviceIndex].duration_override = (end - start) / 60000;
       if (newResourceId) services[serviceIndex].staff_id = newResourceId;
       if (newRoom) Object.assign(services[serviceIndex], newRoom);
+    }
+    // Onto the gift-card staff member: 10 minutes, as the server saves it
+    // (shown in the confirmation too).
+    for (const s of services) {
+      if (!isGiftCardStaff(s.staff_id, calendarStore.resources)) continue;
+      s.duration_override = GIFT_CARD_MINUTES;
+      s.duration_minutes = GIFT_CARD_MINUTES;
     }
     const overtime = (moveAll ? services : [services[serviceIndex]])
       .map((s: any) => {

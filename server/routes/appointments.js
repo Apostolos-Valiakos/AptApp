@@ -8,7 +8,7 @@ const { HttpError, asyncHandler, withTransaction } = require("../http");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 const { markBooked } = require("../domain/waitlist");
 // A fully paid booking is locked (see checkPaidLock).
-const { PaidLockedError, checkPaidLock, pinPaidState, updatePaidNotes, mayEditPaid, InvalidRoomError } = require("../domain/bookings");
+const { PaidLockedError, checkPaidLock, pinPaidState, updatePaidNotes, mayEditPaid, InvalidRoomError, fixGiftCardDurations } = require("../domain/bookings");
 
 module.exports = function appointmentsRouter({
   notForStaff,
@@ -268,6 +268,8 @@ module.exports = function appointmentsRouter({
       if (cached) return { status: cached.response_status, body: cached.response_body };
 
       let bookingPayload = req.body;
+      // Before the overlap and capacity checks, so they see the real length.
+      await fixGiftCardDurations(client, req.shopId, bookingPayload);
       if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
         delete bookingPayload.allow_unavailable;
         delete bookingPayload.allow_overtime;
@@ -340,6 +342,8 @@ module.exports = function appointmentsRouter({
 
       const validClientId = safeUUID(req.body.client_id);
       let replacementId = null;
+      // Before the paid lock and the checks, so they see the real length.
+      await fixGiftCardDurations(client, req.shopId, req.body);
 
       // A fully paid booking keeps its services, prices, discount, products
       // and status, unless an admin changes it (checkPaidLock).

@@ -2188,6 +2188,7 @@ export default {
     anyStaff: 'Any Staff',
     selectStaff: 'Select staff',
     staffRequired: 'A staff member is required for this service.',
+    giftCardMinutes: 'On gift cards a line always lasts {n} minutes.',
     time: 'Time',
     date: 'Date',
     startTime: 'Start time',

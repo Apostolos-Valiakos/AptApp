@@ -2242,6 +2242,7 @@ export default {
     anyStaff: "Οποιοσδήποτε",
     selectStaff: "Επιλέξτε θεραπευτή",
     staffRequired: "Απαιτείται θεραπευτής για αυτή την υπηρεσία.",
+    giftCardMinutes: "Στις δωροκάρτες η διάρκεια είναι πάντα {n} λεπτά.",
     time: "Ώρα",
     date: "Ημερομηνία",
     startTime: "Ώρα έναρξης",

@@ -1663,6 +1663,20 @@ describe("MV-B time blocks move and stretch like booking cards", () => {
   });
 });
 
+describe("GC3 a card dropped on the Δωροκάρτες column lasts 10 minutes", () => {
+  test("the move is sent with 10 minutes", async () => {
+    const giftStaff = [...staff, { id: "gift", name: "ΔΩΡΟΚΑΡΤΕΣ", first_name: "", last_name: "", sort_order: 2, is_active: true }];
+    const { server, options } = await open("frontdesk", { "GET /api/v1/staff": { body: giftStaff }, "PUT /api/v1/appointments/a1": { body: {} } });
+    const move = { ...moveToEleven(), newResource: { id: "gift" } };
+    const dropping = options.eventDrop(move);
+    await answerConfirm(true);
+    await dropping;
+    await settle();
+    const [sent] = server.called("PUT", "/api/v1/appointments/a1");
+    expect(sent.body.services[0]).toMatchObject({ staff_id: "gift", duration_override: 10 });
+  });
+});
+
 describe("RV the Rooms view (docs/rooms/ROOMS_PLAN.md)", () => {
   const rooms = [
     { id: "r1", name: "Μονό", capacity: 1, sort_order: 0, is_active: true, color: null, used: true },

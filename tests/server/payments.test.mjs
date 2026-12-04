@@ -817,3 +817,32 @@ test("front desk swaps a paid booking only with one at the same prices (a swap m
   assert.equal(startOf(paid), otherStart, "swapped");
   assert.equal(paidOn(paid), 40);
 });
+
+// A gift card sold at the till is booked on the staff member named
+// Δωροκάρτες: every line on it lasts 10 minutes, whatever is sent; other
+// staff keep what was sent.
+test("a line on the Δωροκάρτες staff member is saved at 10 minutes, on booking and on every edit", async () => {
+  const giftCards = sql(DB, `INSERT INTO staff (name, shop_id, is_active) VALUES ('Δωροκάρτες', '${SHOP}', true) RETURNING id`).split("\n")[0];
+  const minutes = (id) => sql(DB, `SELECT string_agg(duration_override::text, ',' ORDER BY start_time) FROM appointment_services WHERE appointment_id = '${id}'`);
+  const start = nextStart();
+  const later = new Date(new Date(start).getTime() + 3600e3).toISOString();
+  const id = await book({
+    allow_overtime: true,
+    services: [
+      { service_id: ids.service, staff_id: giftCards, start_time: start, duration_override: 60, price_override: 40 },
+      { service_id: ids.service, staff_id: ids.staff, start_time: later, duration_override: 45, price_override: 40 },
+    ],
+  });
+  assert.equal(minutes(id), "10,45");
+
+  const body = { ...(await loadForEdit(id)) };
+  body.services = body.services.map((s) => ({ ...s, duration_override: 90 }));
+  const r = await call("PUT", `/api/v1/appointments/${id}`, body);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(minutes(id), "10,90");
+
+  // Moved onto it from another staff member: 10 minutes too.
+  body.services = body.services.map((s) => ({ ...s, staff_id: giftCards, duration_override: 30 }));
+  assert.equal((await call("PUT", `/api/v1/appointments/${id}`, body)).status, 200);
+  assert.equal(minutes(id), "10,10");
+});

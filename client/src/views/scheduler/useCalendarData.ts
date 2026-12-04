@@ -6,6 +6,7 @@ import { toLocalDateStr, getWorkingRangesForDate, outsideWorkingHours, leaveOnDa
 import { displayServiceName } from "../../utils/serviceVariations";
 import { comboLineLabel } from "../../utils/comboSplit";
 import { personsOf, placesOf } from "../../utils/capacity";
+import { isGiftCardStaff } from "../../utils/giftCardStaff";
 import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useSchedulerPhone } from "./useSchedulerPhone";
 
@@ -291,6 +292,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
         events.push({
           id: `${appt.id}_${index}`,
           resourceId: inRoomsView.value ? roomColumnFor(svc) : svc.staff_id?.toString(),
+          // A gift card's line always lasts 10 minutes (utils/giftCardStaff.ts): moved, not stretched.
+          ...(isGiftCardStaff(svc.staff_id, calendarStore.resources) ? { durationEditable: false } : {}),
           title: `${appt.first_name} - ${serviceLabel}`,
           start: svc.start_time,
           end: endTime,
