@@ -58,6 +58,17 @@ describe("APP1 in the app each role lands on its own screens", () => {
   });
 });
 
+// Step 2 (docs/mobile/ONE_APP_PLAN.md): a client's phone never downloads the
+// staff frame, so the login and sign-up pages sit outside it.
+describe("APP5 the login and sign-up pages are outside the staff frame", () => {
+  test("only the staff pages are inside it", () => {
+    const router = createAppRouter(createMemoryHistory(), { native: true });
+    expect(router.resolve("/login").matched).toHaveLength(1);
+    expect(router.resolve("/signup").matched).toHaveLength(1);
+    expect(router.resolve("/app/scheduler").matched.length).toBeGreaterThan(1);
+  });
+});
+
 describe("APP2 a staff login stays signed in to the app", () => {
   test("an admin's saved login is kept, on the calendar", async () => {
     signIn("admin");

@@ -3,10 +3,14 @@ import { defineAsyncComponent, defineComponent, h } from "vue";
 import { useAuthStore } from "../stores/auth";
 import { portalRoute } from "../portal/portalRoute";
 
-// Views — landing/login stay eager (first paint), the rest are lazy-loaded chunks
-import Layout from "../components/Layout.vue";
-import IndexView from "../views/IndexView.vue";
-import SensitiveGate from "../components/SensitiveGate.vue";
+// Views: the login stays eager (first paint), the rest are lazy-loaded chunks.
+// The staff frame (Layout: the menu, live updates, chat, the offline banner)
+// is one too, so a client's phone (the Android app) never downloads it: the
+// login and sign-up pages sit outside it.
+const Layout = () => import("../components/Layout.vue");
+const IndexView = () => import("../views/IndexView.vue");
+// The password gate only matters to admins: downloaded with the page it guards.
+const SensitiveGate = defineAsyncComponent(() => import("../components/SensitiveGate.vue"));
 import LoginView from "../views/LoginView.vue";
 const SchedulerView = () => import("../views/SchedulerView.vue");
 const StaffView = () => import("../views/StaffView.vue");
@@ -38,6 +42,8 @@ const ProductUsageView = sensitive(() => import("../views/ProductUsageView.vue")
 const BonusReportView = sensitive(() => import("../views/BonusReportView.vue"));
 
 const routes = [
+  { path: "/login", name: "login", component: LoginView, meta: { bare: true } },
+  { path: "/signup", name: "Signup", component: SignupView },
   {
     path: "/",
     component: Layout, // Το Layout αγκαλιάζει τα πάντα
@@ -46,17 +52,6 @@ const routes = [
         path: "", // Αυτό είναι το "/"
         name: "home",
         component: IndexView,
-      },
-      {
-        path: "login", // Αυτό είναι το "/login"
-        name: "login",
-        component: LoginView,
-        meta: { bare: true },
-      },
-      {
-        path: "/signup",
-        name: "Signup",
-        component: SignupView,
       },
       {
         path: "app", // Εσωτερικές σελίδες
