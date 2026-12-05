@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// The Android app: the client portal only (login, signup and /portal/*),
-// built into client/dist-portal by `npm run build:portal`. Staff and admin
-// screens stay on the web (client/dist) and are never packaged. One app for
-// every shop: each shop's name, colour and logo come from /shop after login.
+// The Android app: one app for clients and staff (docs/mobile/ONE_APP_PLAN.md),
+// built into client/dist-portal by `npm run build:portal`. Each role lands on
+// its own screens after login; the staff screens are downloaded only when a
+// staff login opens them. One app for every shop.
 const config: CapacitorConfig = {
   appId: "com.purespaexperience.app",
   appName: "Pure Spa Experience",

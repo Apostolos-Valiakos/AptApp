@@ -31,10 +31,6 @@
       </h1>
       <p class="ph-login-sub">{{ remembered ? t("login.subtitleKnown") : t("login.subtitle") }}</p>
 
-      <div v-if="staffSignedOut" class="ph-login-note" data-testid="login-staff-app">
-        <p>{{ t("login.staffApp") }}</p>
-        <a :href="webAppUrl" target="_blank" rel="noopener" data-testid="login-open-web-app">{{ t("login.openWebApp") }} <i class="pi pi-external-link text-xs"></i></a>
-      </div>
       <!-- Why the last attempt was refused; stays until the next one. -->
       <div v-if="errorCode" class="ph-login-error" role="alert" data-testid="login-error">
         <i class="pi pi-exclamation-circle mt-0.5"></i><span>{{ t(LOGIN_ERRORS[errorCode] || "login.errors.unknown") }}</span>
@@ -88,14 +84,6 @@
       <h1 class="pure-login-title">{{ t("login.welcome") }}</h1>
       <p class="pure-login-subtitle">{{ t("login.subtitle") }}</p>
 
-      <!-- A staff account signed in to the Android app, which holds only the
-           client portal (portal/router.ts): signed out, sent to the web app. -->
-      <div v-if="staffSignedOut" class="mb-5 rounded-xl border border-[#eadfd2] bg-[#f6f1ea] p-4 text-sm text-[#2a211b]" data-testid="login-staff-app">
-        <p>{{ t("login.staffApp") }}</p>
-        <a :href="webAppUrl" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-2 font-semibold text-[#8B6F4E]" data-testid="login-open-web-app">
-          {{ t("login.openWebApp") }} <i class="pi pi-external-link text-xs"></i>
-        </a>
-      </div>
 
       <form @submit.prevent="login" class="space-y-5">
         <div class="flex flex-col gap-1.5">
@@ -204,9 +192,6 @@ const onViewport = () => {
 const homeUrl = (import.meta.env.VITE_LANDING_URL as string | undefined) || "/";
 // The Android app's build (vite --mode portal).
 const isAppBuild = import.meta.env.MODE === "portal";
-// The staff web app, opened in the phone's browser from the app.
-const webAppUrl = `${(import.meta.env.VITE_API_BASE_URL as string | undefined) || window.location.origin}/login`;
-const staffSignedOut = ref(!!route.query.staffApp);
 
 // Open in the language the visitor picked on the home page: passed as ?lang=
 // (different ports in development) or read from the page's own setting
@@ -235,7 +220,7 @@ onMounted(() => {
   if (route.query.expired) {
     toast.add({ severity: "warn", summary: t("login.sessionExpired"), life: 6000 });
   }
-  if (route.query.expired || route.query.lang || route.query.staffApp) router.replace({ path: "/login" });
+  if (route.query.expired || route.query.lang) router.replace({ path: "/login" });
   window.visualViewport?.addEventListener("resize", onViewport);
 });
 onBeforeUnmount(() => window.visualViewport?.removeEventListener("resize", onViewport));
@@ -507,24 +492,12 @@ const login = async () => {
   font-size: 14px;
   margin: 0 0 18px;
 }
-.ph-login-note,
 .ph-login-error {
   border-radius: 14px;
   padding: 11px 14px;
   font-size: 13.5px;
   line-height: 1.4;
   margin-bottom: 14px;
-}
-.ph-login-note {
-  background: var(--ph-cream);
-}
-.ph-login-note a {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 6px;
-  font-weight: 600;
-  color: var(--ph-muted);
 }
 .ph-login-error {
   display: flex;

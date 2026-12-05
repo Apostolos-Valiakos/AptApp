@@ -20,7 +20,7 @@ vi.mock("@capacitor/push-notifications", () => ({ PushNotifications: plugins.Pus
 
 import { restoreSession, saveSession, useBiometricUnlock } from "../../client/src/portal/native/useSecureSession";
 import { forgetPortal } from "../../client/src/portal/logout";
-import { createPortalRouter } from "../../client/src/portal/router";
+import { createAppRouter } from "../../client/src/router";
 import { fakeServer, settle } from "./helpers";
 
 const CLIENT = { id: "u1", role: "client", shop_id: "s1", client_id: "c1" };
@@ -91,7 +91,7 @@ describe("SI3 unlock failed or cancelled: the login page", () => {
     expect(await restoreSession()).toBe("locked");
     expect(localStorage.getItem("token")).toBeNull();
     fakeServer();
-    const router = createPortalRouter(createMemoryHistory());
+    const router = createAppRouter(createMemoryHistory(), { native: true });
     await router.push("/portal/home").catch(() => {});
     await settle();
     expect(router.currentRoute.value.path).toBe("/login");

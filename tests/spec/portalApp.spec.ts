@@ -1,80 +1,69 @@
-// The Android app's portal-only build (docs/redesign/ANDROID_HANDOFF.md step
-// 7.2): its router holds login, signup and the portal, nothing of the staff
-// app; server requests go to the production address. APP1–APP4.
+// The Android app (`npm run build:portal`): one app for clients and staff
+// (docs/mobile/ONE_APP_PLAN.md), with the web app's router: each role lands on
+// its own screens and can't open anyone else's; server requests go to the
+// server's address. APP1–APP4.
+// Changed (Dec 2026): the app held only the client portal and signed staff
+// out (APP1, APP2 before).
 import { describe, expect, test } from "vitest";
-import { createMemoryHistory, createRouter } from "vue-router";
-import { routes, createPortalRouter, STAFF_SIGNED_OUT } from "../../client/src/portal/router";
+import { createMemoryHistory } from "vue-router";
+import { createPinia, setActivePinia } from "pinia";
+import { createAppRouter } from "../../client/src/router";
 import { installApiBase, withApiBase, API_PREFIXES } from "../../client/src/apiBase";
 import { useAuthStore } from "../../client/src/stores/auth";
-import LoginView from "../../client/src/views/LoginView.vue";
-import el from "../../client/src/i18n/locales/el";
-import { fakeServer, mountScreen, saveLogin, settle } from "./helpers";
-
-const allPaths = (list: any[], parent = ""): string[] =>
-  list.flatMap((r) => {
-    const full = r.path.startsWith("/") ? r.path : `${parent}/${r.path}`.replace(/\/+/g, "/");
-    return [full, ...allPaths(r.children || [], full)];
-  });
+import { fakeServer, saveLogin, settle } from "./helpers";
 
 // The app's router, guard included, on a memory history.
 const landOn = async (path: string) => {
-  const router = createPortalRouter(createMemoryHistory());
+  const router = createAppRouter(createMemoryHistory(), { native: true });
   await router.push(path).catch(() => {});
   await settle();
   return router.currentRoute.value;
 };
+const signIn = (role: string, extra: Record<string, unknown> = {}) => {
+  localStorage.clear();
+  if (role) saveLogin({ id: "u1", role, shop_id: "s1", ...extra });
+  setActivePinia(createPinia());
+  fakeServer();
+};
 
-describe("APP1 the app's router has the portal, never the staff app", () => {
-  test("only /, /login, /signup, /portal/* and the catch-all; no /app route", () => {
-    const paths = allPaths(routes);
-    expect(paths.filter((p) => p.startsWith("/app"))).toEqual([]);
-    expect(paths.every((p) => ["/", "/login", "/signup", "/:rest(.*)*"].includes(p) || p.startsWith("/portal"))).toBe(true);
-    expect(paths).toContain("/portal/home");
-    expect(paths).toContain("/portal/bookings/:id");
+describe("APP1 in the app each role lands on its own screens", () => {
+  test.each([
+    ["", "/login"],
+    ["client", "/portal/home"],
+    ["frontdesk", "/app/scheduler"],
+    ["admin", "/app/scheduler"],
+    ["staff", "/app/scheduler"],
+    ["owner", "/app/platform/shops"],
+  ])("%s: the app's start (and any unknown address) → %s", async (role, home) => {
+    signIn(role, role === "client" ? { client_id: "cl1" } : {});
+    expect((await landOn("/")).path).toBe(home);
+    expect((await landOn("/somewhere/unknown")).path).toBe(home);
   });
 
-  test("a staff link opens the portal for a client", async () => {
-    saveLogin({ id: "c1", role: "client", shop_id: "s1", client_id: "cl1" });
-    fakeServer();
+  test("a client can't open a staff page; signed out, the portal asks to log in", async () => {
+    signIn("client", { client_id: "cl1" });
     expect((await landOn("/app/scheduler")).path).toBe("/portal/home");
     expect((await landOn("/app/financials")).path).toBe("/portal/home");
+    signIn("");
+    expect((await landOn("/portal/bookings")).path).toBe("/login");
   });
 
-  test("signed out, the portal asks to log in", async () => {
-    fakeServer();
-    expect((await landOn("/portal/bookings")).path).toBe("/login");
+  test("staff can't open the portal; a therapist only their day and profile", async () => {
+    signIn("frontdesk");
+    expect((await landOn("/portal/home")).path).toBe("/app/scheduler");
+    expect((await landOn("/app/clients")).path).toBe("/app/clients");
+    signIn("staff");
+    expect((await landOn("/app/clients")).path).toBe("/app/scheduler");
+    expect((await landOn("/app/profile")).path).toBe("/app/profile");
   });
 });
 
-describe("APP2 a staff account is signed out of the app and pointed to the web", () => {
-  test("an admin's saved login is dropped and the login page says why", async () => {
-    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
-    fakeServer();
-    const route = await landOn("/portal/home");
-    expect(route.path).toBe("/login");
-    expect(route.query[STAFF_SIGNED_OUT]).toBe("1");
-    expect(useAuthStore().isAuthenticated).toBe(false);
-    expect(localStorage.getItem("token")).toBeNull();
-  });
-
-  test("the login page explains, with a link to the web app", async () => {
-    fakeServer();
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/login", component: LoginView }] });
-    await router.push(`/login?${STAFF_SIGNED_OUT}=1`);
-    mountScreen(LoginView, { router });
-    await settle();
-    const notice = document.querySelector<HTMLElement>('[data-testid="login-staff-app"]')!;
-    expect(notice.textContent).toContain(el.login.staffApp);
-    expect(notice.querySelector("a")!.getAttribute("href")).toMatch(/\/login$/);
-  });
-
-  test("no notice on a normal visit", async () => {
-    fakeServer();
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/login", component: LoginView }] });
-    await router.push("/login");
-    mountScreen(LoginView, { router });
-    await settle();
-    expect(document.querySelector('[data-testid="login-staff-app"]')).toBeNull();
+describe("APP2 a staff login stays signed in to the app", () => {
+  test("an admin's saved login is kept, on the calendar", async () => {
+    signIn("admin");
+    expect((await landOn("/app/scheduler")).path).toBe("/app/scheduler");
+    expect(useAuthStore().isAuthenticated).toBe(true);
+    expect(localStorage.getItem("token")).not.toBeNull();
   });
 });
 

@@ -53,7 +53,7 @@ The client portal on a computer shows the same B screens in a centred column.
 | Client portal on a computer | **The B screens in a centred, phone-width column**, the dark header across the top. C's left menu and side panel go. |
 | Branch | **Directly on `ai-assistant`**, after merging `pure_changes` into it (step M). |
 | Rollout | **Replace directly.** Each step replaces the old phone layout when it's merged; there's no switch back. |
-| Android app | On ai-assistant the Android app is **the client portal only** (Capacitor 8, `com.purespaexperience.app`); staff use the web app. No APK per step: the build must keep working (safe areas, no «Αρχική» link), and a new APK is made once the portal steps are done. |
+| Android app | On ai-assistant the Android app was **the client portal only** (Capacitor 8, `com.purespaexperience.app`); it is becoming one app for clients and staff ([ONE_APP_PLAN.md](ONE_APP_PLAN.md)). No APK per step: the build must keep working (safe areas, no «Αρχική» link), and a new APK is made once the portal steps are done. |
 
 ## 2. What's there today (analysis)
 

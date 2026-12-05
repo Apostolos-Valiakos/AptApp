@@ -1,7 +1,8 @@
-// The Android app's entry (client/portal.html, `npm run build:portal`): the
-// client portal only, nothing of the staff app (docs/redesign/REDESIGN_SPEC.md
-// §6.2). Set up like the web entry (../main.ts), with its own router and the
-// portal's look from the first paint.
+// The Android app's entry (client/portal.html, `npm run build:portal`): one
+// app for clients and staff (docs/mobile/ONE_APP_PLAN.md). Set up like the web
+// entry (../main.ts) with the same router, each role landing on its own
+// screens; the staff screens are separate downloads, fetched only when a staff
+// login opens them. Pure's look from the first paint, whatever the role.
 import { createApp, watch } from "vue";
 import { installApiBase } from "../apiBase";
 
@@ -18,7 +19,9 @@ import "../assets/tailwind.css";
 import "../assets/phone.css";
 import "@fontsource/noto-serif-display/300.css";
 import App from "../App.vue";
-import { createPortalRouter } from "./router";
+import router from "../router";
+import { initOfflineSync } from "../offline/queue";
+import { installPhoneSheetSwipe } from "../utils/phoneSheetSwipe";
 import { installSessionRecovery } from "../utils/sessionRecovery";
 import { i18n, savedLocale, setLocale } from "../i18n";
 import { elDatePickerNames } from "../i18n/datePicker";
@@ -40,15 +43,15 @@ const start = async () => {
   const app = createApp(App);
   app.use(createPinia());
 
-  // Secure storage follows the login: kept on sign-in, dropped when it ends
-  // (an expired session too). Logout also clears it (portal/logout.ts).
+  // Secure storage follows the login, whatever the role: kept on sign-in,
+  // dropped when it ends (an expired session too). Logout also clears it.
   const auth = useAuthStore();
   // Signed in already (from before the app kept it): kept now. Not dropped
   // here when there's none: after a cancelled fingerprint it's still wanted.
-  if (auth.token && auth.isClient) void saveSession(auth.token, auth.user);
+  if (auth.token) void saveSession(auth.token, auth.user);
   watch(
     () => auth.token,
-    (token) => void (token && auth.isClient ? saveSession(token, auth.user) : !token && dropSession()),
+    (token) => void (token ? saveSession(token, auth.user) : dropSession()),
   );
 
   // The portal's look everywhere, the login page included: always Pure's
@@ -56,7 +59,6 @@ const start = async () => {
   const preset = portalPreset();
   setOutsidePortalPreset(preset);
 
-  const router = createPortalRouter();
   app.use(router);
   // An expired session goes back to the login page.
   installSessionRecovery(router);
@@ -83,6 +85,10 @@ const start = async () => {
 
   // App Links to /portal/* and Android's back button.
   useDeepLinks().install(router);
+  // The staff screens' offline bookings (idle until a write needs it), and
+  // their dialogs as sheets closed by a swipe down.
+  initOfflineSync();
+  installPhoneSheetSwipe();
   app.mount("#app");
 
   // The status bar matching the page from the start, and the splash

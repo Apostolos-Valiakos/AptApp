@@ -183,8 +183,6 @@ export default {
     backHome: "Αρχική",
     welcome: "Καλώς ήρθατε",
     sessionExpired: "Η σύνδεση έληξε. Συνδεθείτε ξανά.",
-    staffApp: "Η εφαρμογή είναι για πελάτες. Το προσωπικό συνδέεται από την εφαρμογή στο web.",
-    openWebApp: "Άνοιγμα της εφαρμογής στο web",
     subtitle: "Συνδεθείτε στον λογαριασμό σας.",
     // The phone login (design B).
     eyebrow: "Σύνδεση",

@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { defineAsyncComponent, defineComponent, h } from "vue";
 import { useAuthStore } from "../stores/auth";
 import { portalRoute } from "../portal/portalRoute";
@@ -140,70 +140,88 @@ const routes = [
 // The only pages of the staff app a plain "staff" login may open.
 const STAFF_PAGES = ["/app/scheduler", "/app/profile"];
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes,
-});
+// The Android app (`npm run build:portal`, docs/mobile/ONE_APP_PLAN.md) is
+// this same app: every role logs in there and lands on its own screens.
+export const NATIVE_APP = import.meta.env.MODE === "portal";
 
-router.beforeEach((to, from, next) => {
-  const authStore = useAuthStore();
+/** Where a login lands: the portal for a client, the platform for the owner, else the calendar. */
+export const homeFor = (auth: ReturnType<typeof useAuthStore>) =>
+  !auth.isAuthenticated ? "/login" : auth.isClient ? "/portal/home" : auth.isOwner ? "/app/platform/shops" : "/app/scheduler";
 
-  // The public home page at "/" is a separate static site (landing/, served
-  // by the server), so going there from inside the app (logo, logout) is a
-  // full page load. Only for in-app navigation: when the server itself hands
-  // "/" to the app (landing not built, or the Vite dev server), IndexView
-  // shows instead, with no reload loop.
-  // In development the page runs on its own server (VITE_LANDING_URL, see
-  // client/.env.development), so "/" always goes there.
-  const landingUrl = import.meta.env.VITE_LANDING_URL as string | undefined;
-  if (to.path === "/" && (landingUrl || from.matched.length > 0)) {
-    window.location.assign(landingUrl || "/");
-    return next(false);
-  }
+// `history`: the browser's in the app; tests pass a memory history. `native`:
+// the Android app, which has no public home page at "/" and no server behind
+// its addresses: "/" and any unknown address go to the login's own home.
+export const createAppRouter = (history: RouterHistory = createWebHistory(), { native = NATIVE_APP } = {}) => {
+  const router = createRouter({
+    history,
+    routes: native ? [...routes, { path: "/:rest(.*)*", redirect: "/" }] : routes,
+  });
 
-  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    return next("/login");
-  }
+  router.beforeEach((to, from, next) => {
+    const authStore = useAuthStore();
 
-  if (to.path === "/login" && authStore.isAuthenticated) {
-    if (authStore.isClient) return next("/portal/home");
-    return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
-  }
+    if (native && to.path === "/") return next(homeFor(authStore));
 
-  if (to.path.startsWith("/app") && authStore.isClient) {
-    return next("/portal/home");
-  }
+    // The public home page at "/" is a separate static site (landing/, served
+    // by the server), so going there from inside the app (logo, logout) is a
+    // full page load. Only for in-app navigation: when the server itself hands
+    // "/" to the app (landing not built, or the Vite dev server), IndexView
+    // shows instead, with no reload loop.
+    // In development the page runs on its own server (VITE_LANDING_URL, see
+    // client/.env.development), so "/" always goes there.
+    const landingUrl = import.meta.env.VITE_LANDING_URL as string | undefined;
+    if (to.path === "/" && (landingUrl || from.matched.length > 0)) {
+      window.location.assign(landingUrl || "/");
+      return next(false);
+    }
 
-  if (authStore.isStaff && to.path.startsWith("/app") && !STAFF_PAGES.includes(to.path)) {
-    return next("/app/scheduler");
-  }
+    if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+      return next("/login");
+    }
 
-  if (to.meta.requiresAnalytics && !authStore.isAnalyticsAllowed) {
-    return next("/app/scheduler");
-  }
+    if (to.path === "/login" && authStore.isAuthenticated) {
+      if (authStore.isClient) return next("/portal/home");
+      return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
+    }
 
-  if (to.meta.requiresShopAdmin && !authStore.isShopAdmin) {
-    return next("/app/scheduler");
-  }
+    if (to.path.startsWith("/app") && authStore.isClient) {
+      return next("/portal/home");
+    }
 
-  if (to.meta.requiresOwner && !authStore.isOwner) {
-    return next("/app/scheduler");
-  }
+    if (authStore.isStaff && to.path.startsWith("/app") && !STAFF_PAGES.includes(to.path)) {
+      return next("/app/scheduler");
+    }
 
-  // A computer has the top bar's menu instead.
-  if (to.meta.phoneOnly && window.innerWidth >= PHONE_MAX_WIDTH) {
-    return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
-  }
+    if (to.meta.requiresAnalytics && !authStore.isAnalyticsAllowed) {
+      return next("/app/scheduler");
+    }
 
-  if (
-    to.path.startsWith("/portal") &&
-    !authStore.isClient &&
-    authStore.isAuthenticated
-  ) {
-    return next("/app/scheduler");
-  }
+    if (to.meta.requiresShopAdmin && !authStore.isShopAdmin) {
+      return next("/app/scheduler");
+    }
 
-  next();
-});
+    if (to.meta.requiresOwner && !authStore.isOwner) {
+      return next("/app/scheduler");
+    }
 
+    // A computer has the top bar's menu instead.
+    if (to.meta.phoneOnly && window.innerWidth >= PHONE_MAX_WIDTH) {
+      return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
+    }
+
+    if (
+      to.path.startsWith("/portal") &&
+      !authStore.isClient &&
+      authStore.isAuthenticated
+    ) {
+      return next("/app/scheduler");
+    }
+
+    next();
+  });
+
+  return router;
+};
+
+const router = createAppRouter();
 export default router;
