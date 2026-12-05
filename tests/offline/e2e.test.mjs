@@ -363,6 +363,9 @@ before(async () => {
     process.env.APP_DIST_PATH = DIST;
   }
   dbUriValue = createTestDb(DB);
+  // The calendar from 07:00, whatever the dev data's shop has: the tests book
+  // from 09:00 and look for the cards on the grid.
+  q(`UPDATE shops SET slot_min_time = '07:00' WHERE id = '${SHOP}'`);
 
   // A known frontdesk login.
   const hash = require("bcrypt").hashSync(PASSWORD, 4);
@@ -440,12 +443,15 @@ before(async () => {
   ids.existing = (await otherDeviceBooking("09:00", { internal_notes: "made online" })).id;
 
   // Reload inside /app/: the page is now controlled by the service worker.
+  // (The app build has none: its files are on the phone, here always served.)
   await page.reload({ waitUntil: "domcontentloaded" });
-  await waitFor(() => page.evaluate(() => !!navigator.serviceWorker.controller), "the service worker to control the page");
-  await waitFor(
-    () => page.evaluate(async () => !!(await caches.match("/app-shell.html"))),
-    "the app shell in the cache",
-  );
+  if (!APP_BUILD) {
+    await waitFor(() => page.evaluate(() => !!navigator.serviceWorker.controller), "the service worker to control the page");
+    await waitFor(
+      () => page.evaluate(async () => !!(await caches.match("/app-shell.html"))),
+      "the app shell in the cache",
+    );
+  }
   await gotoDay();
   await waitFor(() => cardFor(ids.existing), "the online booking on the calendar");
   // Let the background download (coming weeks + client list) finish.

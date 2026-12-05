@@ -56,7 +56,8 @@ import { barFor, useNativeChrome } from "../../client/src/portal/native/useNativ
 import { usePortalShopStore } from "../../client/src/portal/stores/shop";
 import { usePortalWalletStore } from "../../client/src/portal/stores/wallet";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { fakeServer, settle } from "./helpers";
+import { fakeServer, saveLogin, settle } from "./helpers";
+import { createPinia, setActivePinia } from "pinia";
 
 const HOUR = 3_600_000;
 const booking = (id: string, inHours: number, status = "confirmed") => {
@@ -442,5 +443,29 @@ describe("NT11 the phone's network changes reach the offline queue", () => {
     plugins.Network.addListener.mockClear();
     await bridgeNetworkEvents();
     expect(plugins.Network.addListener).not.toHaveBeenCalled();
+  });
+});
+
+// docs/mobile/ONE_APP_PLAN.md step 5: one app for clients and staff.
+describe("NT12 the back button on a staff login's screens", () => {
+  test("at the calendar (front desk's start) it leaves the app; from another page it goes back", async () => {
+    native.on = true;
+    saveLogin({ id: "u1", role: "frontdesk", shop_id: "s1" });
+    setActivePinia(createPinia());
+    plugins.App.addListener.mockClear();
+    plugins.App.minimizeApp.mockClear();
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:p(.*)*", component: { render: () => null } }] });
+    await router.push("/app/scheduler");
+    await router.push("/app/clients");
+    useDeepLinks().install(router);
+    await settle();
+    const back = plugins.App.addListener.mock.calls.find((c) => c[0] === "backButton")![1];
+    vi.spyOn(window.history, "length", "get").mockReturnValue(3);
+    back();
+    await settle();
+    expect(router.currentRoute.value.path).toBe("/app/scheduler");
+    expect(plugins.App.minimizeApp).not.toHaveBeenCalled();
+    back();
+    expect(plugins.App.minimizeApp).toHaveBeenCalled();
   });
 });

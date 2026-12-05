@@ -96,7 +96,8 @@ const start = async () => {
   // The status bar matching the page from the start, and the splash
   // screen gone once the first screen is drawn.
   const chrome = useNativeChrome();
-  chrome.applyTheme(false, PORTAL_PRIMARY);
+  // Dark: every screen in the app starts with design B's dark header.
+  chrome.applyTheme(true, PORTAL_PRIMARY);
   requestAnimationFrame(() => chrome.hideSplash());
 };
 
