@@ -28,7 +28,7 @@ const REVIEW_COLUMNS = "id, staff_id, to_char(effective_from, 'YYYY-MM-DD') AS e
 // Counts for the bonus as another service: a redemption, or a package's
 // session (a service linked to the one it stands for in the service form).
 const COUNTS_AS_OTHER = `(${IS_REDEMPTION} OR s.bonus_service_id IS NOT NULL)`;
-// What a completed service counts for: the price charged (a variation's own
+// What a counted service was charged (a variation's own
 // price when none was stored, not the main service's); a redemption or a
 // package session, the price of the service it stands for, stored when
 // booked, else priced now: that service's variation of the row's length, else
@@ -44,6 +44,41 @@ const SERVICE_VALUE = `(CASE WHEN ${COUNTS_AS_OTHER} THEN COALESCE(aps.bonus_val
                           WHERE v.service_id = s.id AND v.name = NULLIF(aps.variation_name, '')
                           ORDER BY v.sort_order, v.id LIMIT 1),
                          s.price, 0) END)`;
+// What a service counts for in the hours bonus: its list price, not what was
+// charged (a discount, a free or part-paid line count in full). A redemption
+// or a package session as above; a discounted line, its price before the
+// discount; a combo's line, its treatment part (the part of an hour or more)
+// at the line's length, or Holistic Therapy's price when the combo lists only
+// its sauna or hammam part; any other line, its variation (by name, else of
+// the line's length), else the service's price. The sales target keeps
+// SERVICE_VALUE (what was charged).
+const PRICE_OF_LENGTH = (alias) => `COALESCE(
+                           (SELECT v.price FROM service_variations v
+                            WHERE v.service_id = ${alias}.id AND v.duration_minutes = COALESCE(NULLIF(aps.duration_override, 0), s.duration_minutes)
+                            ORDER BY v.sort_order, v.id LIMIT 1),
+                           ${alias}.price)`;
+const IS_COMBO = "EXISTS (SELECT 1 FROM service_combo_components cc WHERE cc.service_id = s.id)";
+const LIST_VALUE = `(CASE WHEN ${COUNTS_AS_OTHER} THEN ${SERVICE_VALUE}
+                       WHEN aps.list_price IS NOT NULL THEN aps.list_price
+                       WHEN ${IS_COMBO} THEN COALESCE(
+                         (SELECT ${PRICE_OF_LENGTH("part")} FROM service_combo_components cc
+                          JOIN services part ON part.id = cc.component_service_id
+                          WHERE cc.service_id = s.id AND part.duration_minutes >= 60
+                          ORDER BY cc.sort_order, cc.id LIMIT 1),
+                         (SELECT ${PRICE_OF_LENGTH("h")} FROM services h
+                          WHERE h.shop_id = s.shop_id AND lower(trim(h.name)) = 'holistic therapy'
+                          ORDER BY h.is_active DESC, h.id LIMIT 1),
+                         aps.price_override, 0)
+                       ELSE COALESCE(
+                         (SELECT v.price FROM service_variations v
+                          WHERE v.service_id = s.id AND v.name = NULLIF(aps.variation_name, '')
+                          ORDER BY v.sort_order, v.id LIMIT 1),
+                         ${PRICE_OF_LENGTH("s")}, aps.price_override, 0) END)`;
+// The bookings the bonus counts: completed ones, and any other whose time has
+// passed unless it was cancelled or a no-show (a visit nobody marked
+// completed still happened).
+const COUNTED = `(LOWER(a.status) = 'completed'
+                   OR (aps.start_time < NOW() AND LOWER(a.status) NOT IN ('cancelled', 'no-show', 'no_show')))`;
 const MAX_STEPS = 10;
 
 module.exports = function bonusRouter({ authenticateToken, requireAnalyticsAccess, requireSensitiveAccess, requireShopAdminAccess, safeUUID }) {
@@ -231,7 +266,7 @@ module.exports = function bonusRouter({ authenticateToken, requireAnalyticsAcces
                 COALESCE(NULLIF(aps.duration_override, 0), s.duration_minutes, 60) AS booked_minutes,
                 -- A redemption counts at the price of the service it stands for:
                 -- stored when it was booked, else that service's price now.
-                ${SERVICE_VALUE}::float AS price,
+                ${LIST_VALUE}::float AS price,
                 ${IS_REDEMPTION} AS is_redemption,
                 -- A package's session: counts as the service it stands for.
                 (NOT ${IS_REDEMPTION} AND s.bonus_service_id IS NOT NULL) AS is_package,
@@ -247,7 +282,7 @@ module.exports = function bonusRouter({ authenticateToken, requireAnalyticsAcces
          LEFT JOIN services bs ON bs.id = s.bonus_service_id
          LEFT JOIN clients c ON c.id = a.client_id
          LEFT JOIN rooms rm ON rm.id = aps.room_id
-         WHERE a.shop_id = $1 AND LOWER(a.status) = 'completed' AND NOT COALESCE(a.is_block, false)
+         WHERE a.shop_id = $1 AND ${COUNTED} AND NOT COALESCE(a.is_block, false)
            AND aps.staff_id IS NOT NULL
            AND (aps.start_time AT TIME ZONE '${TZ}')::date BETWEEN $2::date AND $3::date
            ${receiptsOnly}`,
@@ -278,7 +313,7 @@ module.exports = function bonusRouter({ authenticateToken, requireAnalyticsAcces
          JOIN appointments a ON a.id = aps.appointment_id
          JOIN services s ON s.id = aps.service_id
          LEFT JOIN services bs ON bs.id = s.bonus_service_id
-         WHERE a.shop_id = $1 AND LOWER(a.status) = 'completed' AND NOT COALESCE(a.is_block, false)
+         WHERE a.shop_id = $1 AND ${COUNTED} AND NOT COALESCE(a.is_block, false)
            AND aps.staff_id IS NOT NULL
            AND (aps.start_time AT TIME ZONE '${TZ}')::date BETWEEN $2::date AND $3::date
            ${receiptsOnly}

@@ -2,7 +2,7 @@
 // staff member's bonus for the dates, and opened, each day and the services
 // that earned it; admins set the rule in the staff form, from a date on.
 // a product's seller earns commission on it. redemptions count as the service they stand for. BN1–BN9.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import BookingProducts from "../../client/src/components/booking/bookingProducts.vue";
 import { useCalendarStore } from "../../client/src/stores/calendar";
@@ -790,7 +790,10 @@ describe("BN16 the report says how each service past the threshold was paid", ()
   });
 });
 
-describe("BN17 each staff member's completed appointments on a calendar", () => {
+// Changed (Dec 2026): the calendar shows the appointments the bonus counts,
+// completed ones and past ones that weren't cancelled or no-shows (before:
+// completed only).
+describe("BN17 each staff member's appointments that count for the bonus on a calendar", () => {
   // This month's 1st: the Bonus page opens on this month, and the calendar
   // on its 1st (the month, and the week holding the 1st).
   const now = new Date();
@@ -803,14 +806,14 @@ describe("BN17 each staff member's completed appointments on a calendar", () => 
     })),
   });
 
-  test("the icon opens a month calendar with only their completed appointments; one opens its details", async () => {
+  test("the icon opens a month calendar with only their counted appointments; one opens its details", async () => {
     saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
     fakeServer({
       "GET /api/v1/reports/bonus": { body: report },
       "GET /api/v1/appointments": {
         body: [
           appt("done", "completed", "MARIA", [["anna", "Μασάζ", 30]]),
-          appt("coming", "confirmed", "SOFIA", [["anna", "Μασάζ", 30]]),
+          appt("missed", "no-show", "SOFIA", [["anna", "Μασάζ", 30]]),
           appt("other", "completed", "NIKI", [["eleni", "Πρόσωπο", 40]]),
           appt("shared", "completed", "KATE", [["eleni", "Σάουνα", 10], ["anna", "Ολιστικό", 35]]),
         ],
@@ -848,5 +851,58 @@ describe("BN17 each staff member's completed appointments on a calendar", () => 
     expect(details).toContain("Ολιστικό");
     expect(details).not.toContain("Σάουνα");
     expect(details).toContain("45,00"); // the booking's value
+  });
+
+  test("each day shows what it earned (hours and that day's products) and the title bar their sum", async () => {
+    const day = (d: number) => new Date(now.getFullYear(), now.getMonth(), d, 12).toLocaleDateString("sv-SE");
+    const anna = report.staff.find((x: any) => x.staff_id === "anna");
+    const thisMonth = {
+      ...report,
+      staff: [{
+        ...anna,
+        days: [{ ...anna.days[0], date: day(1), bonus: 2.5 }, { ...anna.days[0], date: day(2), bonus: 3 }],
+        products: [{ id: "p1", day: day(2), quantity: 1, total_price: 10, product_name: "Λάδι", client_name: null, percent: 10, bonus: 1 }],
+      }],
+    };
+    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
+    fakeServer({ "GET /api/v1/reports/bonus": { body: thisMonth }, "GET /api/v1/appointments": { body: [] } });
+    mountScreen(BonusReportView);
+    await settle();
+    byTestId("bonus-calendar-anna")!.click();
+    await settle();
+    await settle();
+    const calendar = byTestId("staff-calendar")!;
+    const amounts = [...calendar.querySelectorAll('[data-testid="bonus-day-amount"]')].map((e) => e.textContent!.replace(/\s/g, " "));
+    expect(amounts).toEqual(["2,50 €", "4,00 €"]); // the 2nd: €3 hours + €1 products
+    expect(calendar.querySelector(".fc-bonusSum-button")!.textContent!.replace(/\s/g, " ")).toBe("Μπόνους: 6,50 €");
+  });
+
+  test("a past one left unconfirmed or confirmed shows; a cancelled one or one still to come doesn't", async () => {
+    // The 15th: the 1st's bookings are past, the 20th's still to come.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now.getFullYear(), now.getMonth(), 15, 12, 0) });
+    const on = (day: number, id: string, status: string, service: string) => ({
+      ...appt(id, status, "X", [["anna", service, 30]]),
+      services: [{ staff_id: "anna", service_name: service, charged: 30, price: 30, duration_minutes: 60, start_time: new Date(now.getFullYear(), now.getMonth(), day, 10, 0).toISOString(), hidden: null }],
+    });
+    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
+    fakeServer({
+      "GET /api/v1/reports/bonus": { body: report },
+      "GET /api/v1/appointments": {
+        body: [on(1, "left", "confirmed", "Περασμένο"), on(2, "gone", "cancelled", "Ακυρωμένο"), on(20, "later", "confirmed", "Επόμενο")],
+      },
+    });
+    try {
+      mountScreen(BonusReportView);
+      await settle();
+      byTestId("bonus-calendar-anna")!.click();
+      await settle();
+      await settle();
+      const events = [...byTestId("staff-calendar")!.querySelectorAll(".fc-event")].map((e) => e.textContent!).join();
+      expect(events).toContain("Περασμένο");
+      expect(events).not.toContain("Ακυρωμένο");
+      expect(events).not.toContain("Επόμενο");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

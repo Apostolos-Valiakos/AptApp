@@ -1,5 +1,9 @@
 // The staff bonus rule (server/domain/bonus.js): after the day's first 5 hours
 // of completed services, 10% of the price of the service time past them.
+// Changed (Dec 2026): only when the hour after the threshold is worked in
+// full; a day short of that earns no hours bonus. Tests of other rules add an
+// hour at €0 (HOUR0) to complete it: it earns nothing itself, and `paid`
+// leaves it out of the services that earned.
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
@@ -14,6 +18,8 @@ const svc = (time: string, minutes: number, price: number, extra: any = {}) => (
   price,
   ...extra,
 });
+const HOUR0 = (time: string) => svc(time, 60, 0);
+const paid = (day: any) => day.services.filter((s: any) => Number(s.price) > 0);
 
 describe("one day", () => {
   it("nothing within the first 5 hours", () => {
@@ -29,17 +35,30 @@ describe("one day", () => {
   });
 
   it("a service crossing the 5 hours earns on the part after them only", () => {
-    // 4h, then 1.5h at €45: the day ends at 5.5h, so 30 of its 90 minutes are past.
-    const day = bonusForDay([svc("09:00", 120, 40), svc("11:00", 120, 40), svc("13:00", 90, 45)], RULE);
-    expect(day.extra_minutes).toBe(30);
-    expect(day.bonus).toBe(1.5); // 10% of a third of €45
+    // 4h, then 2h at €60: the day ends at 6h, so 60 of its 120 minutes are past.
+    const day = bonusForDay([svc("09:00", 120, 40), svc("11:00", 120, 40), svc("13:00", 120, 60)], RULE);
+    expect(day.extra_minutes).toBe(60);
+    expect(day.bonus).toBe(3); // 10% of half of €60
   });
 
-  it("5.5 hours with a 1-hour service half past them: 10% of half its price", () => {
+  // Changed (Dec 2026): before, 5.5 hours earned on the half hour past.
+  it("5.5 hours: the 6th hour isn't complete, so no hours bonus", () => {
     const day = bonusForDay([svc("09:00", 120, 40), svc("11:00", 150, 50), svc("14:00", 60, 30)], RULE);
-    expect(day.extra_minutes).toBe(30);
-    expect(day.bonus).toBe(1.5);
-    expect(day.services[0]).toMatchObject({ extra_minutes: 30, bonus: 1.5 });
+    expect(day).toMatchObject({ minutes: 330, extra_minutes: 0, bonus: 0, services: [] });
+  });
+
+  it("6.5 hours: the 6th hour complete, then half of the 7th counts too", () => {
+    // 4.5h, then an hour at €30 (half past: €1.50), then an hour at €30 (all past: €3).
+    const day = bonusForDay([svc("09:00", 120, 40), svc("11:00", 150, 50), svc("14:00", 60, 30), svc("15:00", 60, 30)], RULE);
+    expect(day).toMatchObject({ minutes: 390, extra_minutes: 90, bonus: 4.5 });
+  });
+
+  it("a 3-hour threshold: 3.5 hours earn nothing, 4 hours earn the 4th, 4.5 the 4th and half the 5th", () => {
+    const three = { ...RULE, threshold_minutes: 180 };
+    expect(bonusForDay([svc("09:00", 210, 70)], three).bonus).toBe(0);
+    expect(bonusForDay([svc("09:00", 180, 60), svc("12:00", 60, 30)], three).bonus).toBe(3);
+    expect(bonusForDay([svc("09:00", 180, 60), svc("12:00", 60, 30), svc("13:00", 60, 30)], three)).toMatchObject({ extra_minutes: 120, bonus: 6 });
+    expect(bonusForDay([svc("09:00", 180, 60), svc("12:00", 90, 45)], three)).toMatchObject({ extra_minutes: 90, bonus: 4.5 });
   });
 
   it("the worked example: 1.5h crossing at the half, then a whole hour", () => {
@@ -142,9 +161,12 @@ describe("a fixed amount per extra hour", () => {
     expect(day).toMatchObject({ minutes: 360, extra_minutes: 120, bonus: 8, services: [] });
   });
 
-  it("part of an hour is paid in proportion", () => {
-    expect(bonusForDay([svc("09:00", 270, 50)], PER_HOUR).bonus).toBe(2); // 30 minutes
-    expect(bonusForDay([svc("09:00", 255, 50)], PER_HOUR).bonus).toBe(1); // 15 minutes
+  // Changed (Dec 2026): only once the first extra hour is complete.
+  it("short of a whole extra hour: nothing; past it, part of an hour is paid in proportion", () => {
+    expect(bonusForDay([svc("09:00", 270, 50)], PER_HOUR)).toMatchObject({ extra_minutes: 0, bonus: 0 }); // 30 minutes
+    expect(bonusForDay([svc("09:00", 300, 50)], PER_HOUR).bonus).toBe(4); // the 1st extra hour
+    expect(bonusForDay([svc("09:00", 330, 50)], PER_HOUR).bonus).toBe(6); // 1½ hours
+    expect(bonusForDay([svc("09:00", 315, 50)], PER_HOUR).bonus).toBe(5); // 1¼ hours
   });
 
   it("time when services overlap counts once", () => {
@@ -159,8 +181,8 @@ describe("a fixed amount per extra hour", () => {
   });
 
   it("the day's bonus is rounded to the cent", () => {
-    const day = bonusForDay([svc("09:00", 250, 10)], { ...PER_HOUR, amount_per_hour: 5 }); // 10 minutes of €5/hour
-    expect(day.bonus).toBe(0.83);
+    const day = bonusForDay([svc("09:00", 310, 10)], { ...PER_HOUR, amount_per_hour: 5 }); // 70 minutes of €5/hour
+    expect(day.bonus).toBe(5.83);
   });
 
   it("a rule from a date can switch a staff member from percent to per hour", () => {
@@ -347,12 +369,12 @@ describe("a service with 30 minutes or less past the threshold at a fixed amount
 
   it("30 minutes or less of it past the threshold: €2.20 instead of the percent", () => {
     // 4h45 then a 1-hour €60 service: 45′ past → 10% of ¾ of €60, as before.
-    expect(bonusForDay([svc("09:00", 285, 100), svc("13:45", 60, 60)], LAST).bonus).toBe(4.5);
+    expect(bonusForDay([svc("09:00", 285, 100), svc("13:45", 60, 60), HOUR0("14:45")], LAST).bonus).toBe(4.5);
     // 5h then a 30′ Foot Massage (€13): €2.20, not €1.30.
-    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 13)], LAST);
-    expect(day.services.map((s: any) => [s.how, s.bonus])).toEqual([["last", 2.2]]);
-    // 4h45 then 30′: only 15′ past → still €2.20.
-    expect(bonusForDay([svc("09:00", 285, 100), svc("13:45", 30, 13)], LAST).bonus).toBe(2.2);
+    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 13), HOUR0("14:30")], LAST);
+    expect(paid(day).map((s: any) => [s.how, s.bonus])).toEqual([["last", 2.2]]);
+    // (Before Dec 2026 also: 4h45 then 30′, only 15′ past → €2.20. A day
+    // that ends 15′ past the threshold earns nothing now.)
   });
 
   // Changed (Nov 2026): a service under an hour counts after the day's longer
@@ -391,7 +413,7 @@ describe("a service with 30 minutes or less past the threshold at a fixed amount
   });
 
   it("off when the rule has no fixed amount", () => {
-    expect(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 13)], RULE).bonus).toBe(1.3);
+    expect(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 13), HOUR0("14:30")], RULE).bonus).toBe(1.3);
   });
 });
 
@@ -423,10 +445,10 @@ describe("laser by the hour and a deduction per service (aestheticians)", () => 
   });
 
   it("the fixed last-service amount applies to a last non-laser service, not to laser", () => {
-    const lastFacial = bonusForDay([laser("09:00", 240, 300), facial("13:00", 30, 45)], AESTH);
-    expect(lastFacial.services.map((s: any) => [s.how, s.bonus])).toEqual([["last", 2.2]]);
-    const lastLaser = bonusForDay([facial("09:00", 240, 45), laser("13:00", 30, 70)], AESTH);
-    expect(lastLaser.services.map((s: any) => [s.how, s.bonus])).toEqual([["laser", 2]]);
+    const lastFacial = bonusForDay([laser("09:00", 240, 300), facial("13:00", 30, 45), HOUR0("13:30")], AESTH);
+    expect(paid(lastFacial).map((s: any) => [s.how, s.bonus])).toEqual([["last", 2.2]]);
+    const lastLaser = bonusForDay([facial("09:00", 240, 45), laser("13:00", 30, 70), HOUR0("13:30")], AESTH);
+    expect(paid(lastLaser).map((s: any) => [s.how, s.bonus])).toEqual([["laser", 2]]);
   });
 
   it("without a laser amount, laser services are paid like the others", () => {
@@ -445,9 +467,9 @@ describe("services under an hour count last; under 30 minutes, 10% of the price"
   it("a 45′ service in the middle of the day doesn't help reach the threshold: it's counted at the end", () => {
     // 4h, a 45′ (€40) at 13:00, then an hour (€50) at 13:45: the hour reaches
     // the 5 hours; the 45′, counted last, is all past them: 10% of €40.
-    const day = bonusForDay([svc("09:00", 240, 100), svc("13:00", 45, 40), svc("13:45", 60, 50)], LAST);
-    expect(day.services.map((s: any) => [s.price, s.extra_minutes, s.how, s.bonus])).toEqual([[40, 45, "percent", 4]]);
-    expect(day).toMatchObject({ minutes: 345, extra_minutes: 45, bonus: 4 });
+    const day = bonusForDay([svc("09:00", 240, 100), svc("13:00", 45, 40), svc("13:45", 60, 50), HOUR0("14:45")], LAST);
+    expect(paid(day).map((s: any) => [s.price, s.extra_minutes, s.how, s.bonus])).toEqual([[40, 45, "percent", 4]]);
+    expect(day).toMatchObject({ minutes: 405, extra_minutes: 105, bonus: 4 });
   });
 
   it("short ones that don't get past the threshold earn nothing, whatever the time they were done", () => {
@@ -456,27 +478,37 @@ describe("services under an hour count last; under 30 minutes, 10% of the price"
   });
 
   it("under 30 minutes past the threshold: 10% of its whole price, not €2.20", () => {
-    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25)], LAST);
-    expect(day.services.map((s: any) => [s.how, s.bonus])).toEqual([["short_percent", 2.5]]);
-    // Even when only part of it is past.
-    expect(bonusForDay([svc("09:00", 290, 100), svc("14:00", 20, 25)], LAST).services[0]).toMatchObject({ how: "short_percent", bonus: 2.5 });
+    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25), HOUR0("14:20")], LAST);
+    expect(paid(day).map((s: any) => [s.how, s.bonus])).toEqual([["short_percent", 2.5]]);
+    // (Before Dec 2026 also when only part of it was past; counted last in a
+    // day that reaches the whole extra hour, it's always all past now.)
   });
 
   it("exactly 30 minutes isn't under 30: €2.20 as before", () => {
-    expect(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 25)], LAST).services[0]).toMatchObject({ how: "last", bonus: 2.2 });
+    expect(paid(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 25), HOUR0("14:30")], LAST))[0]).toMatchObject({ how: "last", bonus: 2.2 });
   });
 
   it("two short ones past the threshold still earn as a pair", () => {
-    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25), svc("14:20", 20, 25)], LAST);
-    expect(day.services.map((s: any) => [s.how, s.bonus])).toEqual([["pair", 1.6], ["pair", 1.6]]);
+    const day = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25), svc("14:20", 20, 25), HOUR0("14:40")], LAST);
+    expect(paid(day).map((s: any) => [s.how, s.bonus])).toEqual([["pair", 1.6], ["pair", 1.6]]);
+  });
+
+  // Changed (Dec 2026): both follow the staff member's own percent (before: 10% for everyone).
+  it("at 15%: a pair earns 15% of one Holistic (€32), half each; one under 30′ earns 15% of its price", () => {
+    const at15 = { ...LAST, percent: 15 };
+    const pair = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25), svc("14:20", 20, 25), HOUR0("14:40")], at15);
+    expect(paid(pair).map((s: any) => [s.how, s.bonus])).toEqual([["pair", 2.4], ["pair", 2.4]]);
+    const single = bonusForDay([svc("09:00", 300, 100), svc("14:00", 20, 25), HOUR0("14:20")], at15);
+    expect(paid(single).map((s: any) => [s.how, s.bonus])).toEqual([["short_percent", 3.75]]);
   });
 
   it("the booked length decides, not the bonus minutes", () => {
     // Booked for an hour, counted as 50′: still a long one, counted in its
-    // place (4h50 with it); the 45′-booked one comes after, 10′ past: €2.20.
-    const day = bonusForDay([svc("09:00", 240, 100), svc("13:00", 50, 50, { booked_minutes: 60 }), svc("14:00", 20, 30, { booked_minutes: 45 })], LAST);
-    expect(day.services.map((s: any) => [s.price, s.extra_minutes, s.how])).toEqual([[30, 10, "last"]]);
+    // place (4h50 with it, then the hour at €0); the 45′-booked one comes
+    // after, 20′ past: €2.20, not 10% of its price.
+    const day = bonusForDay([svc("09:00", 240, 100), svc("13:00", 50, 50, { booked_minutes: 60 }), svc("14:00", 20, 30, { booked_minutes: 45 }), HOUR0("14:30")], LAST);
+    expect(paid(day).map((s: any) => [s.price, s.extra_minutes, s.how])).toEqual([[30, 20, "last"]]);
     // Booked for 25′ though counted as 30′: under 30, so 10%.
-    expect(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 40, { booked_minutes: 25 })], LAST).services[0]).toMatchObject({ how: "short_percent", bonus: 4 });
+    expect(paid(bonusForDay([svc("09:00", 300, 100), svc("14:00", 30, 40, { booked_minutes: 25 }), HOUR0("14:30")], LAST))[0]).toMatchObject({ how: "short_percent", bonus: 4 });
   });
 });
