@@ -104,3 +104,24 @@ describe("PT5 the shop's colour stays out of the portal", () => {
     document.documentElement.style.removeProperty("--p-primary-color");
   });
 });
+
+// docs/mobile/ONE_APP_PLAN.md step 3: the Android app is one app for clients
+// and staff, always in Pure's colours.
+describe("PT6 in the Android app staff keep Pure's colours too", () => {
+  test("a staff login in the app doesn't write the shop's colour; the choice is still kept for Settings", async () => {
+    vi.stubEnv("MODE", "portal");
+    try {
+      document.documentElement.style.removeProperty("--p-primary-color");
+      saveLogin({ id: "u2", role: "frontdesk", shop_id: "s1" });
+      fakeServer({ "GET /api/v1/shop": { body: { primary_color: "#0f5ac2" } } });
+      const { useAuthStore } = await import("../../client/src/stores/auth");
+      useAuthStore().user = { id: "u2", role: "frontdesk", shop_id: "s1" } as any;
+      const theme = useThemeStore();
+      await theme.fetchAndApplyTheme();
+      expect(document.documentElement.style.getPropertyValue("--p-primary-color")).toBe("");
+      expect(theme.primaryColor).toBe("#0f5ac2");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

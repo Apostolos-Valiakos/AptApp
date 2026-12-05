@@ -3,6 +3,11 @@ import { defineStore } from "pinia";
 import { api } from "../api/http";
 import { palette } from "@primeuix/themes";
 
+// The Android app (`vite --mode portal`) is always in Pure's colours, for
+// every role (docs/mobile/ONE_APP_PLAN.md step 3): the shop's colour, set on
+// the web, never covers them there.
+export const keepsPureLook = () => import.meta.env.MODE === "portal";
+
 export const useThemeStore = defineStore("theme", {
   state: () => ({
     primaryColor: "#8B6F4E", // Default — Pure Massage & Spa warm brown
@@ -11,6 +16,7 @@ export const useThemeStore = defineStore("theme", {
     // 1. This updates the DOM immediately
     applyTheme(colorHex: string) {
       this.primaryColor = colorHex;
+      if (keepsPureLook()) return;
 
       // Generate the shades using PrimeVue's palette helper
       const shades = palette(colorHex);
