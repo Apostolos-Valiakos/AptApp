@@ -107,7 +107,10 @@ app.use(
     origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Reauth-Token"],
+    // Every header the app sends: from the Android app (another origin) a
+    // header missing here makes the browser refuse the request. X-Offline-Replay
+    // is a change made offline being sent (offline/queue.ts).
+    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Reauth-Token", "X-Offline-Replay"],
   }),
 );
 // Compress responses (code, styles, HTML, JSON) — about 70-75% smaller on the

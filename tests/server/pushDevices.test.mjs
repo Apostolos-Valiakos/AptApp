@@ -98,6 +98,24 @@ test("the Android app's origin (https://localhost) is let through; other sites a
   assert.equal((await preflight("https://evil.example")).headers.get("access-control-allow-origin"), null);
 });
 
+// docs/mobile/ONE_APP_PLAN.md step 4: staff in the app send what they saved
+// offline with X-Offline-Replay, and admins' analytics with X-Reauth-Token;
+// a header the server doesn't list makes the phone refuse the request.
+test("from the app, every header the app sends is allowed (offline replays included)", async () => {
+  const r = await fetch(`http://localhost:${PORT}/api/v1/appointments`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://localhost",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type,idempotency-key,x-offline-replay,x-reauth-token",
+    },
+  });
+  const allowed = (r.headers.get("access-control-allow-headers") || "").toLowerCase().split(",").map((h) => h.trim());
+  for (const header of ["authorization", "content-type", "idempotency-key", "x-offline-replay", "x-reauth-token"]) {
+    assert.ok(allowed.includes(header), `${header} is allowed`);
+  }
+});
+
 test("sendPushToClient: announcements reach the client's app devices, reminders don't, dead tokens are dropped", async () => {
   // pushService runs here, in the test, on the same database copy.
   process.env.POSTGRES_URI = dbUri;
