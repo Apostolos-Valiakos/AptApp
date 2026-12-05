@@ -250,6 +250,12 @@ export const useChatStore = defineStore("chat", () => {
       window.dispatchEvent(new CustomEvent("waitlist-changed"));
     });
 
+    // A staff notification for this login: the bell reloads (stores/staffNotifications.ts).
+    socket.value.on("staff-notifications:changed", ({ user_ids }: { user_ids?: string[] } = {}) => {
+      const me = String(useAuthStore().user?.id || "");
+      if (!user_ids || user_ids.map(String).includes(me)) window.dispatchEvent(new CustomEvent("staff-notifications-changed"));
+    });
+
     socket.value.on("card:filter:set", ({ hidden }: { hidden: boolean }) => {
       remoteHideCard.value = hidden;
       cardLocked.value = hidden;

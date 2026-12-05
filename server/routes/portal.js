@@ -164,7 +164,7 @@ module.exports = function portalRouter({
     await pool.query(
       `INSERT INTO push_devices (client_id, shop_id, token, platform) VALUES ($1, $2, $3, $4)
        ON CONFLICT (token) DO UPDATE
-         SET client_id = EXCLUDED.client_id, shop_id = EXCLUDED.shop_id, platform = EXCLUDED.platform, last_seen_at = NOW()`,
+         SET client_id = EXCLUDED.client_id, user_id = NULL, shop_id = EXCLUDED.shop_id, platform = EXCLUDED.platform, last_seen_at = NOW()`,
       [req.user.clientId, req.shopId, token, platform],
     );
     res.status(201).json({ success: true });

@@ -7,7 +7,9 @@
          with the page's title, the page on a cream sheet, and the tab bar,
          instead of this top bar and its menu. A page with a header of its own
          (meta.phoneOwnHeader, the calendar) draws it itself. -->
-    <PhoneHeader v-if="phoneShell && !route.meta.phoneOwnHeader" :title="phoneTitle" :eyebrow="phoneEyebrow" />
+    <PhoneHeader v-if="phoneShell && !route.meta.phoneOwnHeader" :title="phoneTitle" :eyebrow="phoneEyebrow">
+      <template #right><StaffNotificationBell phone /></template>
+    </PhoneHeader>
     <nav
       v-if="!isBarePage && !phoneShell"
       class="sticky top-0 z-50 bg-gradient-to-r from-[var(--p-primary-color)] to-[var(--p-primary-600)] shadow-md"
@@ -67,6 +69,7 @@
               </button>
 
               <template v-if="authStore.isAuthenticated">
+                <StaffNotificationBell />
                 <router-link
                   to="/app/profile"
                   class="flex items-center gap-2 text-white/90 hover:text-white transition-colors flex-shrink-0"
@@ -318,6 +321,7 @@ import { useLogout } from "../composables/useLogout";
 import { useNavItems } from "../composables/useNavItems";
 import { useIsPhone } from "../composables/useIsPhone";
 import PhoneHeader from "./phone/PhoneHeader.vue";
+import StaffNotificationBell from "./StaffNotificationBell.vue";
 import PhoneTabBar from "./phone/PhoneTabBar.vue";
 
 const router = useRouter();

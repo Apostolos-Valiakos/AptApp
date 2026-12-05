@@ -5,6 +5,39 @@ const express = require("express");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
 const pool = require("../db");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
+const { notifyUsers, usersOfStaff } = require("../domain/staffNotifications");
+const { athensTime } = require("../domain/greekDates");
+
+// A client's pass scanned at the front desk: the therapists of their next
+// booking today (from half an hour ago on) hear that they've arrived
+// (docs/mobile/ONE_APP_PLAN.md step 6). After the answer; never throws.
+const announceArrival = async (shopId, client) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT aps.staff_id, aps.start_time, s.name AS service
+       FROM appointments a
+       JOIN appointment_services aps ON aps.appointment_id = a.id
+       LEFT JOIN services s ON s.id = aps.service_id
+       WHERE a.client_id = $1 AND a.shop_id = $2 AND a.status NOT IN ('cancelled', 'no-show', 'no_show')
+         AND (aps.start_time AT TIME ZONE 'Europe/Athens')::date = (NOW() AT TIME ZONE 'Europe/Athens')::date
+         AND aps.start_time >= NOW() - INTERVAL '30 minutes'
+       ORDER BY aps.start_time`,
+      [client.id, shopId],
+    );
+    if (!rows.length) return;
+    // That visit's services (within four hours of the first): everyone on it.
+    const first = rows[0].start_time.getTime();
+    const lines = rows.filter((r) => r.start_time.getTime() - first < 4 * 3600000);
+    const name = `${client.first_name || ""} ${client.last_name || ""}`.trim() || "Πελάτης";
+    const users = await usersOfStaff(shopId, lines.map((r) => r.staff_id));
+    await notifyUsers(shopId, users, "client_arrived", {
+      title: "Ο πελάτης έφτασε",
+      body: `${name}: ${rows[0].service || ""} ${athensTime(rows[0].start_time)}`.trim(),
+    });
+  } catch (err) {
+    console.error("Arrival notification error:", err.message);
+  }
+};
 
 module.exports = function membershipsRouter({
   authenticateToken,
@@ -228,6 +261,7 @@ module.exports = function membershipsRouter({
       };
     }
 
+    void announceArrival(req.shopId, foundClient);
     res.json({
       client: {
         id: foundClient.id,

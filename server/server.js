@@ -140,6 +140,11 @@ app.use(CALENDAR_WRITE_PATHS, (req, res, next) => {
   next();
 });
 
+// Staff notifications about booking changes (a therapist's moved or cancelled
+// bookings, a client's online booking, a waitlist time now free): see
+// bookingNotifications.js.
+app.use(["/api/v1/appointments", "/api/v1/portal/appointments"], require("./bookingNotifications").bookingNotifications());
+
 // The waitlist changed (an entry added, changed, removed, or a freed time
 // dismissed): the front desk's waitlist buttons reload. Cancellations reach
 // them through "appointments:changed".
@@ -322,6 +327,11 @@ const io = new Server(server, {
 });
 
 require("./sockets")(io, { cardFilterCache, cashFilterCache });
+// Staff notifications: the bell refreshed live, phones through FCM.
+require("./domain/staffNotifications").setNotifier({
+  emit: (shopId, event, data) => io.to(`shop:${shopId}`).emit(event, data),
+  send: require("./pushService").sendToAppDevices,
+});
 console.log("✅ Socket.IO initialized");
 
 const fileStorage = multer.memoryStorage();
@@ -651,6 +661,7 @@ app.use(
 );
 // The shop's rooms (docs/rooms/ROOMS_PLAN.md).
 app.use("/api/v1", require("./routes/rooms")({ authenticateToken, pool, safeUUID }));
+app.use("/api/v1", require("./routes/staffNotifications")({ authenticateToken, notForClients, safeUUID }));
 app.use(
   "/api/v1",
   require("./routes/debts")({

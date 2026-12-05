@@ -12,6 +12,7 @@
         <i class="pi pi-list text-[15px]"></i>
         <span v-if="waitlistCount" class="ph-cal-badge" data-testid="waitlist-count">{{ waitlistCount }}</span>
       </button>
+      <StaffNotificationBell phone />
       <button type="button" class="ph-icon-btn" :aria-label="t('scheduler.mobile.menu')" data-testid="phone-cal-menu" @click="menuOpen = true">
         <i class="pi pi-ellipsis-v text-[15px]"></i>
       </button>
@@ -88,6 +89,7 @@ import Drawer from "primevue/drawer";
 import DatePicker from "primevue/datepicker";
 import ToggleSwitch from "primevue/toggleswitch";
 import PhoneHeader from "../../components/phone/PhoneHeader.vue";
+import StaffNotificationBell from "../../components/StaffNotificationBell.vue";
 import { useScheduler } from "./context";
 import { useWaitlist } from "../../composables/useWaitlist";
 

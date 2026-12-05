@@ -3,6 +3,27 @@
 const { isSessionToken, isUserRevoked } = require("./middleware/auth");
 const jwt = require("jsonwebtoken");
 const pool = require("./db");
+const { notifyUsers, deskUsers } = require("./domain/staffNotifications");
+
+// A chat message: the shop's front desk and admins hear of it, the sender
+// aside (docs/mobile/ONE_APP_PLAN.md step 6). A file says so instead of its
+// text; long text is cut. Never throws.
+const announceChatMessage = async (sender, channelId, message) => {
+  try {
+    const channel = await pool.query("SELECT name, shop_id FROM chat_channels WHERE id = $1", [channelId]);
+    const shopId = channel.rows[0]?.shop_id || sender.shopId;
+    if (!shopId) return;
+    const from = message.user?.staff_name || message.user?.username || "Προσωπικό";
+    const text = message.message_type && message.message_type !== "text" ? "📎 Αρχείο" : String(message.content || "");
+    await notifyUsers(shopId, await deskUsers(shopId, sender.userId), "chat_message", {
+      title: channel.rows[0]?.name ? `${from} · ${channel.rows[0].name}` : from,
+      body: text.length > 120 ? `${text.slice(0, 117)}…` : text,
+      url: "/app/scheduler",
+    });
+  } catch (err) {
+    console.error("Chat notification error:", err.message);
+  }
+};
 
 module.exports = function attachSockets(io, { cardFilterCache, cashFilterCache }) {
   // Socket.IO Authentication Middleware
@@ -114,6 +135,7 @@ module.exports = function attachSockets(io, { cardFilterCache, cashFilterCache }
         };
 
         io.to(`channel:${channelId}`).emit("chat:message", messageWithUser);
+        void announceChatMessage(socket.user, channelId, messageWithUser);
 
         await pool.query(
           `UPDATE chat_channels SET updated_at = NOW() WHERE id = $1`,

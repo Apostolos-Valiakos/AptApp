@@ -10,10 +10,17 @@
 // - A tap opens the notification's page (`url`, e.g. /portal/bookings/<id>).
 // - Logout removes the token from the server (unregister).
 // Reminders don't come this way: the phone schedules those itself.
+// Staff logins in the same app (docs/mobile/ONE_APP_PLAN.md step 6) register
+// their phone for their own notifications, at the staff address.
 import { PushNotifications } from "@capacitor/push-notifications";
 import type { Router } from "vue-router";
 import { api } from "../../api/http";
+import { useAuthStore } from "../../stores/auth";
 import { isNative, quietly } from "./platform";
+
+/** Where this login's phone is registered: a client's, or a staff login's. */
+export const pushDeviceUrl = () =>
+  useAuthStore().isClient ? "/api/v1/portal/push-device" : "/api/v1/staff-notifications/push-device";
 
 const TOKEN_KEY = "portal.pushToken";
 let listening = false;
@@ -48,13 +55,13 @@ export const usePush = () => {
       await quietly(() =>
         PushNotifications.addListener("registration", async ({ value }) => {
           saveToken(value);
-          await api.post("/api/v1/portal/push-device", { token: value, platform: "android" }).catch(() => {});
+          await api.post(pushDeviceUrl(), { token: value, platform: "android" }).catch(() => {});
         }),
       );
       await quietly(() =>
         PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
           const url = notification.data?.url;
-          if (typeof url === "string" && url.startsWith("/portal")) router.push(url);
+          if (typeof url === "string" && (url.startsWith("/portal") || url.startsWith("/app"))) router.push(url);
         }),
       );
     }
@@ -66,9 +73,21 @@ export const usePush = () => {
     const token = savedToken();
     saveToken(null);
     if (!available) return;
-    if (token) await api.request("DELETE", "/api/v1/portal/push-device", { token }).catch(() => {});
+    if (token) await api.request("DELETE", pushDeviceUrl(), { token }).catch(() => {});
     await quietly(() => PushNotifications.unregister());
   };
 
-  return { available, register, unregister };
+  /** Asks for the phone's permission (a staff login turning it on from the profile), then registers. */
+  const enable = async (router: Router) => {
+    if (!available) return false;
+    const asked = await quietly(() => PushNotifications.requestPermissions());
+    if (asked?.receive !== "granted") return false;
+    await register(router);
+    return true;
+  };
+
+  /** Whether the phone allows notifications for the app. */
+  const allowed = async () => (available ? (await quietly(() => PushNotifications.checkPermissions()))?.receive === "granted" : false);
+
+  return { available, register, unregister, enable, allowed };
 };

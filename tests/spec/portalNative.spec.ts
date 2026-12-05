@@ -218,6 +218,8 @@ describe("NT4 announcements (FCM): only in a build with Firebase", () => {
   test("with it: registers, and the token goes to the server", async () => {
     native.on = true;
     vi.stubEnv("VITE_FCM_ENABLED", "true");
+    saveLogin({ id: "u1", role: "client", shop_id: "s1", client_id: "c1" });
+    setActivePinia(createPinia());
     const server = fakeServer({ "POST /api/v1/portal/push-device": { status: 201, body: {} } });
     plugins.PushNotifications.checkPermissions.mockResolvedValue({ receive: "granted" });
     await usePush().register(router());
@@ -225,6 +227,14 @@ describe("NT4 announcements (FCM): only in a build with Firebase", () => {
     const onRegistration = plugins.PushNotifications.addListener.mock.calls.find((c) => c[0] === "registration")![1];
     await onRegistration({ value: "fcm-token-123456789012345" });
     expect(server.called("POST", "/api/v1/portal/push-device")[0]?.body).toEqual({ token: "fcm-token-123456789012345", platform: "android" });
+
+    // docs/mobile/ONE_APP_PLAN.md step 6: the same phone with a staff login
+    // goes to the staff address, for their own notifications.
+    saveLogin({ id: "u2", role: "staff", shop_id: "s1" });
+    setActivePinia(createPinia());
+    const staffServer = fakeServer({ "POST /api/v1/staff-notifications/push-device": { status: 201, body: {} } });
+    await onRegistration({ value: "fcm-token-staff-0000000001" });
+    expect(staffServer.called("POST", "/api/v1/staff-notifications/push-device")[0]?.body).toEqual({ token: "fcm-token-staff-0000000001", platform: "android" });
   });
 
   test("web: nothing", async () => {

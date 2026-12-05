@@ -160,6 +160,7 @@ const recordNotificationForShop = async (shopId, { type, title, body, url }) => 
 
 module.exports = {
   setFcmSender,
+  sendToAppDevices,
   sendPushToClient,
   sendPushToShop,
   recordNotification,
