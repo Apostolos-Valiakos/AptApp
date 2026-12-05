@@ -23,7 +23,30 @@ const OTHER_PORT = 3194;
 const BASE = `http://localhost:${APP_PORT}`;
 const PASSWORD = "e2e-offline-pass";
 const TZ = "Europe/Athens";
-const DIST = path.join(ROOT, "client/dist");
+// The web build by default. OFFLINE_E2E_DIST runs it on the Android app's
+// build instead (docs/mobile/ONE_APP_PLAN.md step 4: `vite build --mode
+// portal` with VITE_API_BASE_URL=http://localhost:3193): its files are served
+// apart, from a server that stays up as they stay on the phone, while the
+// app's API server is stopped and started; there is no service worker.
+const APP_BUILD = !!process.env.OFFLINE_E2E_DIST;
+const DIST = process.env.OFFLINE_E2E_DIST || path.join(ROOT, "client/dist");
+const FILES_PORT = 3226;
+const PAGE = APP_BUILD ? `http://localhost:${FILES_PORT}` : BASE;
+let filesServer;
+/** The app build's files, any other address answered with its index.html (as inside the app). */
+const serveFiles = async () => {
+  const fs = await import("node:fs");
+  const http = await import("node:http");
+  const types = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json" };
+  const root = path.resolve(DIST); // the platform's own separators, for the check below
+  filesServer = http.createServer((req, res) => {
+    const wanted = path.join(root, decodeURIComponent(req.url.split("?")[0]));
+    const file = wanted.startsWith(root) && fs.existsSync(wanted) && fs.statSync(wanted).isFile() ? wanted : path.join(root, "index.html");
+    res.writeHead(200, { "Content-Type": types[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => filesServer.listen(FILES_PORT, r));
+};
 
 // Two weeks ahead: inside what the app keeps for offline use (30 days),
 // and a day the tests clear of other bookings first.
@@ -161,7 +184,7 @@ const cardFor = async (id) => (await cards()).find((c) => c.id === id);
 
 // ---- driving the UI ----------------------------------------------------------
 const login = async (p = page) => {
-  await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+  await p.goto(`${PAGE}/login`, { waitUntil: "domcontentloaded" });
   await p.waitForSelector("input[autocomplete=username]");
   await p.type("input[autocomplete=username]", username);
   await p.type("input[type=password]", PASSWORD);
@@ -330,8 +353,15 @@ const queueEmpty = async () => {
 
 // ---------------------------------------------------------------------------
 before(async () => {
-  assert.ok(existsSync(path.join(DIST, "app-sw.js")), "client/dist has no app-sw.js: run `npm run build` first");
-  process.env.APP_DIST_PATH = DIST;
+  if (APP_BUILD) {
+    assert.ok(existsSync(path.join(DIST, "index.html")), `${DIST} has no index.html`);
+    // The page's origin, let through by the app's API server.
+    process.env.ALLOWED_ORIGINS = PAGE;
+    await serveFiles();
+  } else {
+    assert.ok(existsSync(path.join(DIST, "app-sw.js")), "client/dist has no app-sw.js: run `npm run build` first");
+    process.env.APP_DIST_PATH = DIST;
+  }
   dbUriValue = createTestDb(DB);
 
   // A known frontdesk login.
@@ -443,6 +473,7 @@ after(async () => {
   await browser?.close();
   await goOffline();
   otherServer?.stop();
+  filesServer?.close();
   if (dbUriValue) dropTestDb(DB);
 });
 
@@ -689,7 +720,7 @@ describe("offline mode in the browser", () => {
     await second.emulateTimezone(TZ);
     await second.setViewport({ width: 1500, height: 950 });
     second.on("dialog", (d) => d.accept());
-    await second.goto(`${BASE}/app/scheduler`, { waitUntil: "domcontentloaded" });
+    await second.goto(`${PAGE}/app/scheduler`, { waitUntil: "domcontentloaded" });
     await gotoDay(second);
 
     // A background tab doesn't render: bring each one forward to use it.

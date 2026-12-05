@@ -29,6 +29,7 @@ import { portalPreset, PORTAL_PRIMARY } from "./theme/portalPreset";
 import { setOutsidePortalPreset } from "./composables/usePortalTheme";
 import { useDeepLinks } from "./native/useDeepLinks";
 import { useNativeChrome } from "./native/useNativeChrome";
+import { bridgeNetworkEvents } from "./native/useNetwork";
 import { dropSession, restoreSession, saveSession } from "./native/useSecureSession";
 import { useAuthStore } from "../stores/auth";
 
@@ -88,6 +89,7 @@ const start = async () => {
   // The staff screens' offline bookings (idle until a write needs it), and
   // their dialogs as sheets closed by a swipe down.
   initOfflineSync();
+  void bridgeNetworkEvents();
   installPhoneSheetSwipe();
   app.mount("#app");
 

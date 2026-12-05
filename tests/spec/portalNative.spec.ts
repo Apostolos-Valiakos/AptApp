@@ -50,7 +50,7 @@ import { useCalendarSync } from "../../client/src/portal/native/useCalendarSync"
 import { useShare } from "../../client/src/portal/native/useShare";
 import { useMaps } from "../../client/src/portal/native/useMaps";
 import { useBrightness } from "../../client/src/portal/native/useBrightness";
-import { useNetwork } from "../../client/src/portal/native/useNetwork";
+import { useNetwork, bridgeNetworkEvents } from "../../client/src/portal/native/useNetwork";
 import { appPathFor, useDeepLinks } from "../../client/src/portal/native/useDeepLinks";
 import { barFor, useNativeChrome } from "../../client/src/portal/native/useNativeChrome";
 import { usePortalShopStore } from "../../client/src/portal/stores/shop";
@@ -413,5 +413,34 @@ describe("NT10 links, the back button and the app's frame", () => {
     expect(plugins.StatusBar.setStyle).not.toHaveBeenCalled();
     expect(plugins.SplashScreen.hide).not.toHaveBeenCalled();
     meta.remove();
+  });
+});
+
+// docs/mobile/ONE_APP_PLAN.md step 4: the staff screens' offline queue hears
+// about the phone's network at once in the app.
+describe("NT11 the phone's network changes reach the offline queue", () => {
+  test("in the app: each change becomes one online / offline event", async () => {
+    native.on = true;
+    const heard: string[] = [];
+    const listen = (e: Event) => heard.push(e.type);
+    window.addEventListener("online", listen);
+    window.addEventListener("offline", listen);
+    try {
+      await bridgeNetworkEvents();
+      const change = plugins.Network.addListener.mock.calls.at(-1)![1];
+      change({ connected: false, connectionType: "none" });
+      change({ connected: false, connectionType: "none" }); // the same again: no second event
+      change({ connected: true, connectionType: "wifi" });
+      expect(heard).toEqual(["offline", "online"]);
+    } finally {
+      window.removeEventListener("online", listen);
+      window.removeEventListener("offline", listen);
+    }
+  });
+  test("in a browser: nothing (the browser sends its own)", async () => {
+    native.on = false;
+    plugins.Network.addListener.mockClear();
+    await bridgeNetworkEvents();
+    expect(plugins.Network.addListener).not.toHaveBeenCalled();
   });
 });

@@ -39,3 +39,23 @@ export const useNetwork = () => {
   });
   return { online };
 };
+
+/**
+ * In the app: the phone's own network changes (airplane mode, Wi-Fi lost or
+ * back) passed on as the browser's online / offline events, which the staff
+ * screens' offline queue (offline/queue.ts) listens to. Android's WebView
+ * doesn't always send them itself; without them the queue still notices a
+ * failed save, only later. Nothing in a browser.
+ */
+export const bridgeNetworkEvents = async () => {
+  if (!isNative()) return;
+  let last: boolean | null = null;
+  await quietly(() =>
+    Network.addListener("networkStatusChange", (status) => {
+      const now = hasNetwork(status);
+      if (now === last) return;
+      last = now;
+      window.dispatchEvent(new Event(now ? "online" : "offline"));
+    }),
+  );
+};
