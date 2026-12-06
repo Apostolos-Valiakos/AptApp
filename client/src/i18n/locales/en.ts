@@ -2252,6 +2252,8 @@ export default {
     soldBy: 'Sold by',
     noSeller: 'Nobody (no commission)',
     stock: 'Stock',
+    discount: 'Discount',
+    discountKind: 'Kind of discount',
   },
   demoRequests: {
     title: 'Demo Requests',

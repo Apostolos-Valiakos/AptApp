@@ -9,11 +9,26 @@ export const BULK_VAT_PERCENT = 24;
 /** A bulk price (before VAT) with the VAT, to the cent. */
 export const bulkWithVat = (bulk: number) => round2((Number(bulk) * (100 + BULK_VAT_PERCENT)) / 100);
 
-/** Total of service lines (`price_override` ?? `price`) and product lines (`price` × `quantity`). */
+/**
+ * A product line after its own discount (the booking dialog's products tab):
+ * `price` × `quantity`, less `discount_value` percent (`discount_type`
+ * "percent") or that many euros ("fixed"), never below zero. Mirrors the
+ * server's discounts.js productLineTotal. The booking's discount (the payment
+ * tab), when it includes products, comes on top of this.
+ */
+export const productLineTotal = (p: any) => {
+  const gross = round2((Number(p?.price) || 0) * (Number(p?.quantity) || 1));
+  const value = Number(p?.discount_value) || 0;
+  if (!p?.discount_type || value <= 0 || gross <= 0) return gross;
+  const off = p.discount_type === "fixed" ? value : (gross * Math.min(value, 100)) / 100;
+  return round2(gross - Math.min(round2(off), gross));
+};
+
+/** Total of service lines (`price_override` ?? `price`) and product lines (after their own discount). */
 export const appointmentTotal = (services: any[] = [], products: any[] = []) =>
   round2(
     services.reduce((sum, s) => sum + Number(s?.price_override ?? s?.price ?? 0), 0) +
-      products.reduce((sum, p) => sum + Number(p?.price ?? 0) * Number(p?.quantity ?? 1), 0),
+      products.reduce((sum, p) => sum + productLineTotal(p), 0),
   );
 
 /** "paid" once the paid amount covers the total (to the cent), "partial" if anything is paid. */

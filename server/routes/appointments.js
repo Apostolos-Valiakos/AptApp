@@ -222,7 +222,10 @@ module.exports = function appointmentsRouter({
               'product_id', ps.inventory_id,
               'staff_id', ps.staff_id,
               'quantity', ps.quantity,
-              'price', ROUND(COALESCE(ps.list_total, ps.total_price) / NULLIF(ps.quantity, 0), 2)
+              'price', ROUND(COALESCE(ps.list_total, ps.total_price) / NULLIF(ps.quantity, 0), 2),
+              -- The line's own discount (the products tab), with the price above before it.
+              'discount_type', ps.line_discount_type,
+              'discount_value', ps.line_discount_value
             ))
             FROM product_sales ps
             WHERE ps.appointment_id = a.id
@@ -983,7 +986,9 @@ module.exports = function appointmentsRouter({
             );
           }
           await client.query(
-            `UPDATE product_sales SET list_total = total_price WHERE appointment_id = ANY($1)`,
+            // The products' prices become what they were charged: their own
+            // discounts are in that already.
+            `UPDATE product_sales SET list_total = total_price, line_discount_type = NULL, line_discount_value = NULL WHERE appointment_id = ANY($1)`,
             [ids],
           );
         }

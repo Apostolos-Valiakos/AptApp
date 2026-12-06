@@ -2306,6 +2306,8 @@ export default {
     soldBy: "Πωλήθηκε από",
     noSeller: "Κανείς (χωρίς προμήθεια)",
     stock: "Απόθεμα",
+    discount: "Έκπτωση",
+    discountKind: "Είδος έκπτωσης",
   },
   demoRequests: {
     title: "Αιτήματα Demo",

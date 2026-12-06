@@ -83,6 +83,59 @@
         </div>
       </div>
 
+      <!-- The line's own discount: percent (the default) or euros off the line.
+           The booking's discount (payment tab) comes on top of it. -->
+      <div class="mt-3 flex flex-wrap items-end gap-3" data-testid="product-discount">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">{{ t('bookingProducts.discount') }}</label>
+          <div class="inline-flex rounded-lg border border-gray-200 overflow-hidden" role="group" :aria-label="t('bookingProducts.discountKind')">
+            <button
+              v-for="kind in DISCOUNT_KINDS"
+              :key="kind.value"
+              type="button"
+              class="px-3 h-9 text-sm font-semibold transition-colors"
+              :class="(product.discount_type || 'percent') === kind.value ? 'bg-[var(--p-primary-color)] text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+              :aria-pressed="(product.discount_type || 'percent') === kind.value"
+              :data-testid="`product-discount-${kind.value}`"
+              @click="setDiscountKind(index, kind.value)"
+            >
+              {{ kind.label }}
+            </button>
+          </div>
+        </div>
+        <div class="w-32">
+          <InputNumber
+            v-if="(product.discount_type || 'percent') === 'percent'"
+            :modelValue="product.discount_value || 0"
+            suffix=" %"
+            :min="0"
+            :max="100"
+            :maxFractionDigits="2"
+            class="w-full"
+            inputClass="p-inputtext-sm w-full"
+            :aria-label="t('bookingProducts.discount')"
+            data-testid="product-discount-value"
+            @update:modelValue="setField(index, 'discount_value', $event || 0)"
+          />
+          <InputNumber
+            v-else
+            :modelValue="product.discount_value || 0"
+            mode="currency"
+            currency="EUR"
+            :min="0"
+            class="w-full"
+            inputClass="p-inputtext-sm w-full"
+            :aria-label="t('bookingProducts.discount')"
+            data-testid="product-discount-value"
+            @update:modelValue="setField(index, 'discount_value', $event || 0)"
+          />
+        </div>
+        <div class="ml-auto text-right text-sm" data-testid="product-line-total">
+          <span v-if="lineTotal(product) < gross(product)" class="text-gray-400 line-through mr-2">{{ formatMoney(gross(product)) }}</span>
+          <span class="font-bold text-gray-900">{{ formatMoney(lineTotal(product)) }}</span>
+        </div>
+      </div>
+
       <!-- Who sold it: only when someone can earn product commission (or one was already picked). -->
       <div v-if="sellerOptions(product).length" class="mt-3">
         <label class="text-xs text-gray-500 block mb-1">{{ t('bookingProducts.soldBy') }}</label>
@@ -117,6 +170,8 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../../api/http";
 import { useCalendarStore } from "../../stores/calendar";
+import { formatMoney } from "../../utils/format";
+import { productLineTotal, round2 } from "../../utils/money";
 const { t } = useI18n();
 const calendarStore = useCalendarStore();
 
@@ -192,6 +247,8 @@ const addProduct = () => {
       ...seller,
       quantity: 1,
       price: 0,
+      discount_type: "percent",
+      discount_value: 0,
     },
   ];
   emit("update:modelValue", newList);
@@ -209,6 +266,22 @@ const setField = (index: number, field: string, value: unknown) => {
   emit(
     "update:modelValue",
     props.modelValue.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+  );
+};
+
+const DISCOUNT_KINDS = computed(() => [
+  { value: "percent", label: "%" },
+  { value: "fixed", label: "€" },
+]);
+const gross = (p: any) => round2((Number(p.price) || 0) * (Number(p.quantity) || 1));
+const lineTotal = (p: any) => productLineTotal(p);
+// Another kind starts from nothing: 10% isn't €10.
+const setDiscountKind = (index: number, kind: string) => {
+  const row = props.modelValue[index];
+  if ((row.discount_type || "percent") === kind) return;
+  emit(
+    "update:modelValue",
+    props.modelValue.map((r, i) => (i === index ? { ...r, discount_type: kind, discount_value: 0 } : r)),
   );
 };
 

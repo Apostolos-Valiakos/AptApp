@@ -846,3 +846,54 @@ test("a line on the Δωροκάρτες staff member is saved at 10 minutes, on
   assert.equal((await call("PUT", `/api/v1/appointments/${id}`, body)).status, 200);
   assert.equal(minutes(id), "10,10");
 });
+
+// Dec 2026: a product line's own discount (the booking dialog's products tab),
+// percent or euros off the line, with the booking's discount on top when it
+// includes products. The sale is stored at what was charged; the line before
+// any discount and its own discount come back for editing; once paid in full,
+// front desk can't change it.
+test("a product line's own discount is saved, the booking's discount comes on top, and it's locked once paid", async () => {
+  const inventory = sql(DB, `SELECT pi.id FROM product_inventory pi JOIN products p ON p.id = pi.product_id
+                             WHERE p.shop_id = '${SHOP}' ORDER BY pi.id LIMIT 1`);
+  sql(DB, `UPDATE product_inventory SET stock_quantity = 50 WHERE id = '${inventory}'`);
+  const start = nextStart();
+  const services = [{ service_id: ids.service, staff_id: ids.staff, start_time: start, duration_override: 60, price_override: 40 }];
+  const products = [{ product_id: inventory, quantity: 2, price: 20, discount_type: "percent", discount_value: 10 }];
+  const made = await call("POST", "/api/v1/appointments", {
+    client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, allow_overtime: true,
+    services, products, discount_type: "percent", discount_value: 10, discount_scope: "products",
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const id = made.data.id;
+  // 2 × €20 = €40, less 10% = €36, less the booking's 10% = €32.40.
+  assert.equal(sql(DB, `SELECT total_price || '|' || list_total || '|' || line_discount_type || '|' || line_discount_value FROM product_sales WHERE appointment_id = '${id}'`), "32.40|40.00|percent|10.00");
+
+  const day = start.slice(0, 10);
+  const loaded = (await call("GET", `/api/v1/appointments?date=${day}`)).data.find((x) => x.id === id);
+  assert.deepEqual(
+    loaded.products.map((p) => [Number(p.price), p.quantity, p.discount_type, Number(p.discount_value)]),
+    [[20, 2, "percent", 10]],
+    "the dialog gets the price before any discount and the line's own discount",
+  );
+
+  // Euros off, no booking discount: €40 − €5 = €35.
+  const edited = await call("PUT", `/api/v1/appointments/${id}`, {
+    client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, allow_overtime: true,
+    services, products: [{ ...products[0], discount_type: "fixed", discount_value: 5 }],
+  });
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  assert.equal(sql(DB, `SELECT total_price || '|' || line_discount_type FROM product_sales WHERE appointment_id = '${id}'`), "35.00|fixed");
+
+  // Paid in full (€40 + €35): front desk can't change the product's discount.
+  await pay(id, 75);
+  // Paid in full, the booking is completed: the dialog sends it as it is.
+  const body = {
+    client_id: ids.client, status: sql(DB, `SELECT status FROM appointments WHERE id = '${id}'`), save_receipt: true, allow_unavailable: true, allow_overtime: true, payment_status: "paid", deposit_amount: 75,
+    services, products: [{ ...products[0], discount_type: "fixed", discount_value: 5 }],
+  };
+  const same = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...body, internal_notes: "ok" });
+  assert.equal(same.status, 200, JSON.stringify(same.data));
+  const changed = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...body, products: [{ ...products[0], discount_type: "fixed", discount_value: 10 }] });
+  assert.equal(changed.status, 409, JSON.stringify(changed.data));
+  assert.equal(changed.data.error, "paid_locked");
+});
