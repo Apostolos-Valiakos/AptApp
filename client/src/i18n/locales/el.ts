@@ -2335,6 +2335,18 @@ export default {
     },
   },
   scheduler: {
+    focus: {
+      label: "Ημερολόγιο για",
+      everyoneGroup: "Όλοι",
+      everyone: "Όλο το προσωπικό",
+      staff: "Προσωπικό",
+      places: "Σάουνα / χαμάμ",
+      rooms: "Αίθουσες",
+      daySummary: "{bookings} ραντεβού · {staff} θεραπευτές",
+      bookings: "{n} ραντεβού",
+      weekTotal: "Εβδομάδα",
+      noStaff: "Δεν υπάρχει προσωπικό για αυτή την εβδομάδα.",
+    },
     filter: {
       all: "Όλα",
       active: "Ενεργά",

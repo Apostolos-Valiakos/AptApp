@@ -164,6 +164,22 @@
         </button>
       </div>
 
+      <!-- Week and month: whose calendar (useCalendarFocus.ts). Therapists only see their own. -->
+      <Select
+        v-if="focusViews && !isStaffRole"
+        :modelValue="focus"
+        :options="focusOptions"
+        optionLabel="label"
+        optionValue="value"
+        optionGroupLabel="label"
+        optionGroupChildren="items"
+        filter
+        :aria-label="t('scheduler.focus.label')"
+        class="min-w-[12rem] p-inputtext-sm"
+        data-testid="calendar-focus"
+        @update:modelValue="setFocus"
+      />
+
       <!-- View Toggle -->
       <div class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5">
         <button
@@ -232,7 +248,7 @@
 
       <!-- Staff or Rooms columns (docs/rooms/ROOMS_PLAN.md), once the shop has rooms. -->
       <div
-        v-if="hasRooms && currentView !== 'dayGridMonth'"
+        v-if="hasRooms && currentView === 'resourceTimeGridDay'"
         class="flex items-center bg-gray-100 rounded-lg p-0.5 flex-shrink-0"
         role="group"
         :aria-label="t('scheduler.rooms.switchLabel')"
@@ -328,7 +344,7 @@ const {
   fitStaff, toggleFitStaff, statusFilter, statusFilterOptions, viewOptions, calendarApi, openSwapDialog, t,
   isPhone, mobileMenuOpen, mobileMonthTitle, showDatePicker, pickerDate, calendarDocked, dockCalendar, toggleDatePicker,
   onDatePicked, showAllStaff, setShowAllStaff, zoomIn, zoomOut, changeView,
-  hasRooms, calendarMode, setCalendarMode, inRoomsView,
+  hasRooms, calendarMode, setCalendarMode, inRoomsView, focus, setFocus, focusOptions, focusViews,
 } = useScheduler();
 // The waitlist panel and its count (see composables/useWaitlist.ts).
 const { panelVisible: waitlistPanel, count: waitlistCount } = useWaitlist();

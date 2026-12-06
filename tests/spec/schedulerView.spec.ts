@@ -91,8 +91,8 @@ const movedTo = (start: string, end: string) => ({
 });
 const moveToEleven = () => movedTo(`${MONDAY}T11:00:00`, `${MONDAY}T12:00:00`);
 
-const open = async (role: string, routes: Record<string, Handler> = {}) => {
-  saveLogin({ id: "u1", role, shop_id: "s1" });
+const open = async (role: string, routes: Record<string, Handler> = {}, login: Record<string, unknown> = {}) => {
+  saveLogin({ id: "u1", role, shop_id: "s1", ...login });
   setActivePinia(createPinia()); // a fresh page: the store reads the saved login
   const server = fakeServer({ ...baseRoutes, ...routes });
   const wrapper = mountScreen(SchedulerView, { stubs });
@@ -884,7 +884,7 @@ describe("the phone's day view", () => {
     await opened.options.datesSet({
       startStr: `${MONDAY}T00:00:00`,
       endStr: "2026-11-09T00:00:00",
-      view: { title: "", type: "resourceTimeGridWeek", calendar: { getDate: () => new Date(`${MONDAY}T00:00:00`) } },
+      view: { title: "", type: "timeGridWeek", calendar: { getDate: () => new Date(`${MONDAY}T00:00:00`) } },
     });
     await settle();
     expect(shownStaff()).toEqual(["st1", "st2"]);
@@ -960,7 +960,7 @@ describe("LV staff on leave aren't shown on the calendar", () => {
     const { options } = await open("admin", { "GET /api/v1/staff": { body: [staff[0], bella] }, ...annaBooked });
     await show(options, "resourceTimeGridDay", "2026-11-03", "2026-11-04");
     expect(shownColumns().map((r: any) => [r.id, r.notWorking])).toEqual([["st1", true], ["st2", false]]);
-    await show(options, "resourceTimeGridWeek", MONDAY, "2026-11-09");
+    await show(options, "timeGridWeek", MONDAY, "2026-11-09");
     expect(shownColumns().every((r: any) => r.notWorking === false)).toBe(true);
   });
 
@@ -981,17 +981,17 @@ describe("LV staff on leave aren't shown on the calendar", () => {
 
   test("the week view leaves out who's on leave all week; part of it, they're shown", async () => {
     const all = await open("admin", leave(MONDAY, "2026-11-08"));
-    await show(all.options, "resourceTimeGridWeek", MONDAY, "2026-11-09");
+    await show(all.options, "timeGridWeek", MONDAY, "2026-11-09");
     expect(shownStaff()).toEqual(["st1"]);
     all.wrapper.unmount();
     const part = await open("admin", leave(MONDAY, "2026-11-04"));
-    await show(part.options, "resourceTimeGridWeek", MONDAY, "2026-11-09");
+    await show(part.options, "timeGridWeek", MONDAY, "2026-11-09");
     expect(shownStaff()).toEqual(["st1", "st2"]);
   });
 
   test("a booking in the week keeps them in the week view", async () => {
     const { options } = await open("admin", { ...leave(MONDAY, "2026-11-08"), ...bellaBooked("2026-11-05") });
-    await show(options, "resourceTimeGridWeek", MONDAY, "2026-11-09");
+    await show(options, "timeGridWeek", MONDAY, "2026-11-09");
     expect(shownStaff()).toEqual(["st1", "st2"]);
   });
 
@@ -1674,6 +1674,85 @@ describe("GC3 a card dropped on the Δωροκάρτες column lasts 10 minutes
     await settle();
     const [sent] = server.called("PUT", "/api/v1/appointments/a1");
     expect(sent.body.services[0]).toMatchObject({ staff_id: "gift", duration_override: 10 });
+  });
+});
+
+// Dec 2026: the week and month views show one person's calendar, picked from a
+// dropdown, or for everyone a summary (the week as a grid of staff by day, the
+// month as a line per day); a click opens that day. WM1–WM5.
+describe("WM the week and month views: one person, or everyone's summary", () => {
+  const bella = { ...staff[0], id: "st2", name: "Bella", sort_order: 2 };
+  const at = (day: string, hhmm: string) => `${day}T${hhmm}:00`;
+  const bookings = [
+    { ...appointment(), id: "a1", services: [{ ...appointment().services[0], staff_id: "st1", start_time: at(MONDAY, "10:00") }] },
+    { ...appointment(), id: "a2", services: [{ ...appointment().services[0], staff_id: "st2", start_time: at(MONDAY, "12:00") }] },
+    { ...appointment(), id: "a3", services: [{ ...appointment().services[0], staff_id: "st2", start_time: at("2026-11-03", "12:00") }] },
+  ];
+  const routes = { "GET /api/v1/staff": { body: [staff[0], bella] }, "GET /api/v1/appointments": { body: bookings } };
+  const show = async (options: any, type: string, start: string, end: string) => {
+    await options.datesSet({ startStr: `${start}T00:00:00`, endStr: `${end}T00:00:00`, view: { title: "", type, calendar: { getDate: () => new Date(`${start}T00:00:00`) } } });
+    await settle();
+  };
+  const shownEvents = () => {
+    const calls = calendarApi.setOption.mock.calls.filter((c: any[]) => c[0] === "events");
+    return calls[calls.length - 1][1];
+  };
+  const dropdown = (wrapper: any) => wrapper.findAllComponents({ name: "Select" }).find((c: any) => c.attributes("data-testid") === "calendar-focus");
+  afterEach(() => localStorage.removeItem("scheduler.focus"));
+
+  test("WM1 everyone's week: a row per staff member with their bookings each day; a cell opens that day", async () => {
+    const { options } = await open("admin", routes);
+    await show(options, "timeGridWeek", MONDAY, "2026-11-09");
+    expect(shownEvents()).toEqual([]);
+    const rows = [...document.querySelectorAll('[data-testid="week-summary-row"]')].map((r) => r.textContent!.replace(/\s+/g, " "));
+    expect(rows[0]).toContain("Anna");
+    expect(rows[1]).toContain("Bella");
+    expect(document.querySelector('[data-testid="week-summary-cell-st2-2026-11-03"]')!.textContent).toContain("1");
+    calendarApi.changeView.mockClear();
+    document.querySelector<HTMLElement>('[data-testid="week-summary-cell-st2-2026-11-03"]')!.click();
+    await settle();
+    expect(calendarApi.changeView).toHaveBeenCalledWith("resourceTimeGridDay", "2026-11-03");
+  });
+
+  test("WM2 one person picked: only their bookings, the choice remembered; an empty slot books them", async () => {
+    const { wrapper, options } = await open("admin", routes);
+    await show(options, "timeGridWeek", MONDAY, "2026-11-09");
+    dropdown(wrapper).vm.$emit("update:modelValue", "st2");
+    await settle();
+    expect(shownEvents().map((e: any) => e.extendedProps.appointmentId).sort()).toEqual(["a2", "a3"]);
+    expect(localStorage.getItem("scheduler.focus")).toBe("st2");
+    expect(document.querySelector('[data-testid="week-summary"]')).toBeNull();
+    await options.select({ start: new Date(at("2026-11-04", "11:00")), end: new Date(at("2026-11-04", "12:00")), view: { calendar: { unselect: () => {} } } });
+    await settle();
+    expect(bookingDialog(wrapper).props("appointment")).toMatchObject({ staff_id: "st2" });
+  });
+
+  test("WM3 everyone's month: a line per day with bookings and therapists; a click opens the day", async () => {
+    const { options } = await open("admin", routes);
+    await show(options, "dayGridMonth", "2026-10-26", "2026-12-07");
+    const lines = shownEvents();
+    expect(lines.map((e: any) => [e.start, e.title])).toEqual([
+      [MONDAY, el.scheduler.focus.daySummary.replace("{bookings}", "2").replace("{staff}", "2")],
+      ["2026-11-03", el.scheduler.focus.daySummary.replace("{bookings}", "1").replace("{staff}", "1")],
+    ]);
+    calendarApi.changeView.mockClear();
+    options.eventClick({ event: lines[0] });
+    expect(calendarApi.changeView).toHaveBeenCalledWith("resourceTimeGridDay", MONDAY);
+  });
+
+  test("WM4 one person's month: their bookings", async () => {
+    localStorage.setItem("scheduler.focus", "st1");
+    const { options } = await open("admin", routes);
+    await show(options, "dayGridMonth", "2026-10-26", "2026-12-07");
+    expect(shownEvents().map((e: any) => e.extendedProps.appointmentId)).toEqual(["a1"]);
+  });
+
+  test("WM5 a therapist sees only their own, without the dropdown, whatever was saved", async () => {
+    localStorage.setItem("scheduler.focus", "all");
+    const { wrapper, options } = await open("staff", routes, { staff_id: "st2" });
+    await show(options, "timeGridWeek", MONDAY, "2026-11-09");
+    expect(dropdown(wrapper)).toBeUndefined();
+    expect(shownEvents().map((e: any) => e.extendedProps.appointmentId).sort()).toEqual(["a2", "a3"]);
   });
 });
 

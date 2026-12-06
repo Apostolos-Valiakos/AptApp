@@ -117,7 +117,8 @@ export const useSchedulerCore = () => {
   // --- View options ---
   const viewOptions = computed(() => [
     { label: t("scheduler.view.day"), value: "resourceTimeGridDay" },
-    { label: t("scheduler.view.week"), value: "resourceTimeGridWeek" },
+    // One person's week, or everyone's as a summary (useCalendarFocus.ts).
+    { label: t("scheduler.view.week"), value: "timeGridWeek" },
     { label: t("scheduler.view.month"), value: "dayGridMonth" },
   ]);
 

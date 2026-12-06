@@ -13,16 +13,17 @@ import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useSchedulerPhone } from "./useSchedulerPhone";
 import type { useDockedCalendar } from "./useDockedCalendar";
 import type { useCalendarData } from "./useCalendarData";
+import type { useCalendarFocus } from "./useCalendarFocus";
 import type { useHoverCard } from "./useHoverCard";
 import type { useSchedulerZoom } from "./useSchedulerZoom";
 import type { useCalendarMoves } from "./useCalendarMoves";
 
-export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & ReturnType<typeof useSchedulerPhone> & ReturnType<typeof useDockedCalendar> & ReturnType<typeof useCalendarData> & ReturnType<typeof useHoverCard> & ReturnType<typeof useSchedulerZoom> & ReturnType<typeof useCalendarMoves>) => {
+export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & ReturnType<typeof useSchedulerPhone> & ReturnType<typeof useDockedCalendar> & ReturnType<typeof useCalendarData> & ReturnType<typeof useCalendarFocus> & ReturnType<typeof useHoverCard> & ReturnType<typeof useSchedulerZoom> & ReturnType<typeof useCalendarMoves>) => {
   const {
     flags, authStore, calendarStore, isStaffRole, todayDateStr, dialogVisible, selectedAppointment, fullCalendar,
     currentTitle, currentView, currentStart, currentEnd, isFetching, shopSlotMinTime, shopSlotMaxTime, getDayMinWidth,
     fitStaff, calendarApi, t, PHONE_MAX_WIDTH, isPhone, dockedDate, calendarResources,
-    DID_NOT_HAPPEN, calendarEvents, timeOffBackgroundEvents, breakBlockEvents, workingHoursBackgroundEvents, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
+    DID_NOT_HAPPEN, shownEvents, focusStaffId, focusRoomId, openDay, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
     dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, isBlockRangeAllowed, openNewBooking,
     dropCard, resizeCard, startMoveTogetherHint, stopMoveTogetherHint,
       inRoomsView, columnTarget, isPlaceStaff,
@@ -235,6 +236,11 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
 
     eventContent: (arg: any) => {
       const props = arg.event.extendedProps;
+
+      // Everyone's month (useCalendarFocus.ts): the day's line, as written.
+      if (props.daySummary) {
+        return { html: `<div class="px-1.5 py-1 text-[12px] font-semibold whitespace-normal leading-tight" data-testid="day-summary">${escapeHtml(arg.event.title)}</div>` };
+      }
 
       if (props.isTimeOff) {
         return {
@@ -449,6 +455,8 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     },
 
     eventClick: (info: any) => {
+      // A day's line in everyone's month: open that day.
+      if (info.event.extendedProps.daySummary) return openDay(info.event.extendedProps.daySummary);
       const fullAppt = info.event.extendedProps.fullAppointment;
       if (fullAppt) {
         selectedAppointment.value = fullAppt;
@@ -492,6 +500,12 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
         else await openNewBooking(start, end, null, "", target.room ?? null);
         return;
       }
+      // One person's week (no columns): the booking is theirs, or in that room.
+      if (!info.resource && (focusStaffId.value || focusRoomId.value)) {
+        const who = calendarStore.resources.find((r: any) => String(r.id) === focusStaffId.value);
+        await openNewBooking(start, end, focusStaffId.value, who?.name || "", focusRoomId.value ?? undefined);
+        return;
+      }
       await openNewBooking(
         start,
         end,
@@ -501,30 +515,15 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     },
   });
 
+  // The day view's columns and cards; the week and month, the chosen person's
+  // bookings or everyone's summary (useCalendarFocus.ts).
   watch(
-    [
-      calendarResources,
-      calendarEvents,
-      timeOffBackgroundEvents,
-      breakBlockEvents,
-      workingHoursBackgroundEvents,
-    ],
-    ([
-      newResources,
-      newEvents,
-      newTimeOffEvents,
-      newBreakBlockEvents,
-      newWorkingHoursEvents,
-    ]) => {
+    [calendarResources, shownEvents],
+    ([newResources, newEvents]) => {
       if (!fullCalendar.value) return;
       const api = fullCalendar.value.getApi();
       api.setOption("resources", newResources);
-      api.setOption("events", [
-        ...newEvents,
-        ...newTimeOffEvents,
-        ...newBreakBlockEvents,
-        ...newWorkingHoursEvents,
-      ]);
+      api.setOption("events", newEvents);
     },
     { deep: true },
   );

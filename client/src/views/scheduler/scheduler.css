@@ -367,3 +367,17 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* Everyone's month (useCalendarFocus.ts): one line per day, its bookings and
+   therapists; a click opens the day. */
+.fc .fc-day-summary {
+  background: var(--p-primary-50);
+  border: 1px solid var(--p-primary-200);
+  color: var(--p-primary-800);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fc .fc-day-summary .fc-event-title {
+  white-space: normal;
+  padding: 2px 4px;
+}

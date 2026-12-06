@@ -116,8 +116,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   };
   const shopRooms = computed<any[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
   const hasRooms = computed(() => shopRooms.value.some((r: any) => r.is_active));
-  // The month view has no columns: it always shows the bookings as they are.
-  const inRoomsView = computed(() => calendarMode.value === "rooms" && hasRooms.value && currentView.value !== "dayGridMonth");
+  // The day view only: the week and month show one person (or a summary), not columns.
+  const inRoomsView = computed(() => calendarMode.value === "rooms" && hasRooms.value && currentView.value === "resourceTimeGridDay");
   // Column ids in the Rooms view: rooms, places (sauna / hammam) and "no room".
   const ROOM_COL = "room_";
   const PLACE_COL = "place_";
@@ -175,7 +175,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
         working = filtered.filter(
           (r: any) => !(isNotWorkingOnDay(r) || isOnLeaveOnDay(r)) || staffWithAppointmentsOnDay.value.has(String(r.id)),
         );
-      } else if (currentView.value === "resourceTimeGridWeek") {
+      } else if (currentView.value === "timeGridWeek") {
+        // The week's summary grid (useCalendarFocus.ts) has a row per staff member.
         working = filtered.filter((r: any) => !isOnLeaveAllWeek(r) || staffWithAppointmentsShown.value.has(String(r.id)));
       }
       if (working.length > 0) filtered = working;

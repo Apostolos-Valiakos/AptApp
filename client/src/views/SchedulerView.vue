@@ -35,6 +35,8 @@
           :style="{ '--slot-row-height': `${slotRowHeight}px` }"
           class="h-full w-full"
         />
+        <!-- Everyone's week: the summary grid over the calendar. -->
+        <SchedulerWeekSummary v-if="showWeekSummary && calendarResources.length > 0" />
 
         <!-- Empty state -->
         <div
@@ -161,12 +163,16 @@ import { useSchedulerZoom } from "./scheduler/useSchedulerZoom";
 import { useCalendarMoves } from "./scheduler/useCalendarMoves";
 import { useLiveReload } from "./scheduler/useLiveReload";
 import { useCalendarOptions } from "./scheduler/useCalendarOptions";
+import { useCalendarFocus } from "./scheduler/useCalendarFocus";
+import SchedulerWeekSummary from "./scheduler/SchedulerWeekSummary.vue";
 
 // Each part gets what the parts before it made.
 const core = useSchedulerCore();
 const phone = useSchedulerPhone({ ...core });
 const docked = useDockedCalendar({ ...core, ...phone });
-const data = useCalendarData({ ...core, ...phone, ...docked });
+const data0 = useCalendarData({ ...core, ...phone, ...docked });
+// The week and month views' person or summary (useCalendarFocus.ts), with the data.
+const data = { ...data0, ...useCalendarFocus({ ...core, ...phone, ...docked, ...data0 }) };
 const hover = useHoverCard({ ...core, ...phone, ...docked, ...data });
 const zoom = useSchedulerZoom({ ...core, ...phone, ...docked, ...data, ...hover });
 const moves = useCalendarMoves({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom });
@@ -178,7 +184,7 @@ const {
   reorderDialogVisible, calendarStore, isStaffRole, showWaitlist, dialogVisible, clientSearchVisible, quickProfileVisible, quickProfileClientId, fullProfileVisible,
   fullProfileTab, swapDialogVisible, selectedAppointment, fullCalendar, isFetching, shopSlotMinTime, shopSlotMaxTime, handleSwap,
   handleReorderSave, handleSave, handleRefresh, onClientSelected, onBookForClient, quickProfileReloadKey, openFromQuickProfile, onOpenFullProfile,
-  t, calendarResources, hoveredAppointment, hoverAnchorRect, slotRowHeight, closeMenus, calendarOptions,
+  t, calendarResources, hoveredAppointment, hoverAnchorRect, slotRowHeight, closeMenus, calendarOptions, showWeekSummary,
 } = { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options };
 
 // The waitlist (front desk and admins) and the times cancellations freed for

@@ -5,6 +5,7 @@ import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useSchedulerPhone } from "./useSchedulerPhone";
 import type { useDockedCalendar } from "./useDockedCalendar";
 import type { useCalendarData } from "./useCalendarData";
+import type { useCalendarFocus } from "./useCalendarFocus";
 import type { useHoverCard } from "./useHoverCard";
 import type { useSchedulerZoom } from "./useSchedulerZoom";
 import type { useCalendarMoves } from "./useCalendarMoves";
@@ -15,6 +16,7 @@ export type SchedulerContext = ReturnType<typeof useSchedulerCore> &
   ReturnType<typeof useSchedulerPhone> &
   ReturnType<typeof useDockedCalendar> &
   ReturnType<typeof useCalendarData> &
+  ReturnType<typeof useCalendarFocus> &
   ReturnType<typeof useHoverCard> &
   ReturnType<typeof useSchedulerZoom> &
   ReturnType<typeof useCalendarMoves> &

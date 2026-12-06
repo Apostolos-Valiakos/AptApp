@@ -2281,6 +2281,18 @@ export default {
     },
   },
   scheduler: {
+    focus: {
+      label: "Calendar for",
+      everyoneGroup: "Everyone",
+      everyone: "All staff",
+      staff: "Staff",
+      places: "Sauna / hammam",
+      rooms: "Rooms",
+      daySummary: "{bookings} bookings · {staff} therapists",
+      bookings: "{n} booking | {n} bookings",
+      weekTotal: "Week",
+      noStaff: "No staff for this week.",
+    },
     filter: {
       all: "All",
       active: "Active",
