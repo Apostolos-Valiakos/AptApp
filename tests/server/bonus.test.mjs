@@ -1,5 +1,6 @@
 // The staff bonus report and rules: who may see and change them, which
-// bookings count (completed ones, by shop day), and a rule kept from its date.
+// bookings count (completed ones, and past ones not cancelled or no-shows, by
+// shop day), each line at its list price, and a rule kept from its date.
 //
 // Run: node --test tests/server/bonus.test.mjs
 import { test, before, after } from "node:test";
@@ -14,8 +15,17 @@ let admin;
 let frontdesk;
 const ids = {};
 
+// The bonus counts a line at its service's list price (Dec 2026), so a test
+// line at a price is booked on a service of that price, with no variations.
+const priced = new Map();
+const serviceAt = (price) => {
+  if (!priced.has(price)) {
+    priced.set(price, sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('Bonus ${price}', 'Test', 60, ${price}, '${SHOP}') RETURNING id`).split("\n")[0]);
+  }
+  return priced.get(price);
+};
 // A booking with one service for the test staff member, in shop time.
-const book = (local, minutes, price, status = "completed", staffId = ids.staff, serviceId = ids.service) => {
+const book = (local, minutes, price, status = "completed", staffId = ids.staff, serviceId = serviceAt(price)) => {
   const appt = sql(
     DB,
     `INSERT INTO appointments (client_id, status, shop_id) VALUES ('${ids.client}', '${status}', '${SHOP}') RETURNING id`,
@@ -477,10 +487,11 @@ test("laser by the hour, a deduction per service and a fixed amount up to 30′ 
   if (aestheticians) assert.equal(aestheticianRules, "4.00 15.00 2.20 percent");
 
   const member = sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('Laser Tester', '${SHOP}') RETURNING id`).split("\n")[0];
-  const service = (name, category) =>
-    sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('${name}', '${category}', 60, 50, '${SHOP}') RETURNING id`).split("\n")[0];
-  const laser = service("Αποτρίχωση test", "Λειζερ");
-  const facial = service("Facial test", "Πρόσωπο");
+  // One service per price: the bonus counts a line at its list price.
+  const service = (name, category, price) =>
+    sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('${name}', '${category}', 60, ${price}, '${SHOP}') RETURNING id`).split("\n")[0];
+  const laser = { 300: service("Αποτρίχωση test", "Λειζερ", 300), 70: service("Αποτρίχωση test 2", "Λειζερ", 70) };
+  const facial = { 45: service("Facial test", "Πρόσωπο", 45) };
   const rule = (body) => admin("POST", `/api/v1/staff/${member}/bonus-rules`, { effective_from: "2032-01-01", enabled: true, kind: "percent", threshold_minutes: 240, percent: 10, ...body });
   assert.equal((await rule({ laser_amount_per_hour: -1 })).status, 400);
   const saved = await rule({ laser_amount_per_hour: 4, deduction_per_service: 15, last_service_fixed: 2.2 });
@@ -491,10 +502,10 @@ test("laser by the hour, a deduction per service and a fixed amount up to 30′ 
   );
 
   // 3h laser, a 2h €45 facial (1h past 4h), 1h laser, then a 30-min €45 facial last.
-  book("2032-01-05 09:00", 180, 300, "completed", member, laser);
-  book("2032-01-05 12:00", 120, 45, "completed", member, facial);
-  book("2032-01-05 14:00", 60, 70, "completed", member, laser);
-  book("2032-01-05 15:00", 30, 45, "completed", member, facial);
+  book("2032-01-05 09:00", 180, 300, "completed", member, laser[300]);
+  book("2032-01-05 12:00", 120, 45, "completed", member, facial[45]);
+  book("2032-01-05 14:00", 60, 70, "completed", member, laser[70]);
+  book("2032-01-05 15:00", 30, 45, "completed", member, facial[45]);
   const day = (await report("2032-01-05", "2032-01-05")).data.staff.find((s) => s.staff_id === member).days[0];
   assert.deepEqual(day.services.map((s) => [s.how, s.extra_minutes, s.bonus]), [
     ["percent", 60, 1.5],
@@ -507,4 +518,60 @@ test("laser by the hour, a deduction per service and a fixed amount up to 30′ 
   await rule({ laser_amount_per_hour: null, deduction_per_service: 0, last_service_fixed: null });
   const plain = (await report("2032-01-05", "2032-01-05")).data.staff.find((s) => s.staff_id === member).days[0];
   assert.deepEqual(plain.services.map((s) => s.bonus), [2.25, 7, 4.5]);
+});
+
+// Changed (Dec 2026): a visit nobody marked completed still counts once its
+// time has passed (unless cancelled or a no-show), and the hours bonus counts
+// each line at its list price, not what was charged.
+test("past bookings count unless cancelled or no-shows; lines count at their list price", async () => {
+  const member = sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('List Price Tester', '${SHOP}') RETURNING id`).split("\n")[0];
+  const rowOf = async (day) => (await report(day, day)).data.staff.find((s) => s.staff_id === member);
+  const at = (day, time, minutes, status, serviceId, charged, extra = "") => {
+    const appt = sql(DB, `INSERT INTO appointments (client_id, status, shop_id) VALUES ('${ids.client}', '${status}', '${SHOP}') RETURNING id`).split("\n")[0];
+    sql(DB, `INSERT INTO appointment_services (appointment_id, service_id, staff_id, start_time, duration_override, price_override, shop_id${extra ? ", list_price" : ""})
+             VALUES ('${appt}', '${serviceId}', '${member}', TIMESTAMP '${day} ${time}' AT TIME ZONE 'Europe/Athens', ${minutes}, ${charged}, '${SHOP}'${extra ? `, ${extra}` : ""})`);
+  };
+  const forty = serviceAt(40);
+  // A 4-hour threshold: a 5-hour day earns on its 5th hour.
+  const ruled = await admin("POST", `/api/v1/staff/${member}/bonus-rules`, { effective_from: "2020-01-01", enabled: true, kind: "percent", threshold_minutes: 240, percent: 10 });
+  assert.equal(ruled.status, 201, JSON.stringify(ruled.data));
+
+  // A past day: 5 hours, the 5th hour on a booking left "confirmed" (counts),
+  // then a cancelled and a no-show one (don't): 10% of €40 for the 5th hour.
+  for (const [time, status] of [["09:00", "completed"], ["10:00", "completed"], ["11:00", "completed"], ["12:00", "completed"], ["13:00", "confirmed"], ["14:00", "cancelled"], ["15:00", "no-show"]]) {
+    at("2026-10-05", time, 60, status, forty, 40);
+  }
+  assert.deepEqual([(await rowOf("2026-10-05")).minutes, (await rowOf("2026-10-05")).bonus], [300, 4]);
+  // A day still to come: a "confirmed" booking doesn't count yet.
+  for (const time of ["09:00", "10:00", "11:00", "12:00"]) at("2031-10-06", time, 60, "completed", forty, 40);
+  at("2031-10-06", "13:00", 60, "confirmed", forty, 40);
+  const future = await rowOf("2031-10-06");
+  assert.deepEqual([future.minutes, future.bonus], [240, 0], "4 hours: the 5th not counted yet, no bonus");
+
+  // List price: the 5th hour charged €0 counts as €40; one discounted from
+  // €40 to €30 (list_price kept) counts as €40.
+  for (const time of ["09:00", "10:00", "11:00", "12:00"]) at("2031-10-07", time, 60, "completed", forty, 40);
+  at("2031-10-07", "13:00", 60, "completed", forty, 0);
+  assert.equal((await rowOf("2031-10-07")).bonus, 4);
+  for (const time of ["09:00", "10:00", "11:00", "12:00"]) at("2031-10-08", time, 60, "completed", forty, 40);
+  at("2031-10-08", "13:00", 60, "completed", forty, 30, "40");
+  assert.equal((await rowOf("2031-10-08")).bonus, 4);
+
+  // A combo's line: its treatment part (an hour or more) at the line's length;
+  // a combo listing only its sauna part counts as Holistic Therapy's price.
+  const combo = sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('Combo test', 'Test', 90, 35, '${SHOP}') RETURNING id`).split("\n")[0];
+  const treatment = serviceAt(45);
+  const sauna = sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('Sauna part test', 'Test', 30, 5, '${SHOP}') RETURNING id`).split("\n")[0];
+  sql(DB, `INSERT INTO service_combo_components (service_id, component_service_id, sort_order) VALUES ('${combo}', '${treatment}', 0), ('${combo}', '${sauna}', 1)`);
+  for (const time of ["09:00", "10:00", "11:00", "12:00"]) at("2031-10-09", time, 60, "completed", forty, 40);
+  at("2031-10-09", "13:00", 60, "completed", combo, 27);
+  assert.equal((await rowOf("2031-10-09")).bonus, 4.5, "10% of the €45 treatment");
+
+  const saunaOnly = sql(DB, `INSERT INTO services (name, category, duration_minutes, price, shop_id) VALUES ('Combo sauna only test', 'Test', 90, 35, '${SHOP}') RETURNING id`).split("\n")[0];
+  sql(DB, `INSERT INTO service_combo_components (service_id, component_service_id, sort_order) VALUES ('${saunaOnly}', '${sauna}', 0)`);
+  const holistic = sql(DB, `SELECT COALESCE((SELECT v.price FROM service_variations v WHERE v.service_id = h.id AND v.duration_minutes = 60 ORDER BY v.sort_order, v.id LIMIT 1), h.price)
+                            FROM services h WHERE h.shop_id = '${SHOP}' AND lower(trim(h.name)) = 'holistic therapy' ORDER BY h.is_active DESC, h.id LIMIT 1`);
+  for (const time of ["09:00", "10:00", "11:00", "12:00"]) at("2031-10-10", time, 60, "completed", forty, 40);
+  at("2031-10-10", "13:00", 60, "completed", saunaOnly, 30);
+  if (holistic) assert.equal((await rowOf("2031-10-10")).bonus, Math.round(Number(holistic) * 10) / 100, "10% of Holistic Therapy's hour");
 });

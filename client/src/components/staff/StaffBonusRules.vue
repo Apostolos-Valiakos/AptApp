@@ -215,8 +215,10 @@ const cents = (n: number) => n.toLocaleString(locale.value === "el" ? "el-GR" : 
 const describe = (r: Rule) => {
   if (!r.enabled) return t("bonus.rules.off");
   const hours = number(r.threshold_minutes / 60);
-  if (r.kind === "per_hour") return t("bonus.rules.describePerHour", { hours, amount: number(r.amount_per_hour) });
-  const parts = [t("bonus.rules.describe", { hours, percent: number(r.percent) })];
+  // The hour after the threshold must be completed (server/domain/bonus.js).
+  const next = number(r.threshold_minutes / 60 + 1);
+  if (r.kind === "per_hour") return t("bonus.rules.describePerHour", { hours, next, amount: number(r.amount_per_hour) });
+  const parts = [t("bonus.rules.describe", { hours, next, percent: number(r.percent) })];
   if (r.deduction_per_service) parts.push(t("bonus.rules.describeDeduction", { amount: number(r.deduction_per_service) }));
   if (r.laser_amount_per_hour != null) parts.push(t("bonus.rules.describeLaser", { amount: number(r.laser_amount_per_hour) }));
   if (r.last_service_fixed != null) parts.push(t("bonus.rules.describeLast", { amount: cents(r.last_service_fixed) }));

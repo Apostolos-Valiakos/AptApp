@@ -9,6 +9,24 @@ const discountTotal = (type, value, base) => {
   return round2(Math.min(raw, base));
 };
 
+// A product line's own discount (the booking dialog's products tab): "percent"
+// (at most 100) or "fixed" (euros off the line), else none.
+const LINE_DISCOUNT_TYPES = ["percent", "fixed"];
+const lineDiscountOf = (p) => {
+  const type = LINE_DISCOUNT_TYPES.includes(p?.discount_type) ? p.discount_type : null;
+  const value = Number(p?.discount_value) || 0;
+  return type && value > 0 ? { type, value: type === "percent" ? Math.min(value, 100) : value } : null;
+};
+
+/** A product line after its own discount: price × quantity less it, never below 0 (client utils/money.ts mirrors it). */
+const productLineTotal = (p) => {
+  const gross = round2((Number(p?.price) || 0) * (Number(p?.quantity) || 1));
+  const d = lineDiscountOf(p);
+  if (!d || gross <= 0) return gross;
+  const off = d.type === "fixed" ? d.value : (gross * d.value) / 100;
+  return round2(gross - Math.min(round2(off), gross));
+};
+
 // Splits `total` across lines proportionally to their amounts, in integer cents
 // (largest-remainder method), so allocations sum exactly and never exceed a line.
 const allocate = (amounts, total) => {
@@ -32,14 +50,13 @@ const allocate = (amounts, total) => {
 };
 
 // Applies a discount to service prices and/or product lines, per scope:
-// "services" (default), "products", or "total" (both). Returns discounted
+// "services" (default), "products", or "total" (both). Product lines count
+// after their own discount (productLineTotal): the booking's comes on top. Returns discounted
 // copies plus the list prices, so reports keep working off price_override /
 // total_price while list prices stay recoverable for editing.
 const applyDiscount = ({ type, value, scope }, services, products, { includeProducts = true } = {}) => {
   const svcAmounts = services.map((s) => Number(s.price_override) || 0);
-  const prodAmounts = products.map(
-    (p) => (Number(p.price) || 0) * (Number(p.quantity) || 1),
-  );
+  const prodAmounts = products.map(productLineTotal);
   const useServices = scope !== "products";
   const useProducts = scope !== "services" && includeProducts;
   const svcBase = useServices ? svcAmounts : svcAmounts.map(() => 0);
@@ -62,4 +79,4 @@ const applyDiscount = ({ type, value, scope }, services, products, { includeProd
   };
 };
 
-module.exports = { round2, discountTotal, allocate, applyDiscount };
+module.exports = { round2, discountTotal, allocate, applyDiscount, productLineTotal, lineDiscountOf };

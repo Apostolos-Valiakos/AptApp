@@ -1,6 +1,6 @@
 // Making and changing bookings: series, edits, and the checks around them
 // (staff availability, discounts, self-booking, overlaps, places, versions).
-const { applyDiscount } = require("../discounts");
+const { applyDiscount, productLineTotal, lineDiscountOf } = require("../discounts");
 const { HttpError } = require("../http");
 const { safeUUID } = require("./common");
 const { recalculateClientBalance } = require("./balances");
@@ -263,8 +263,38 @@ const assertRoomsInShop = async (client, shopId, services, isBlock) => {
   if (unknown) throw new InvalidRoomError(unknown);
 };
 
+// --- Gift-card sales last 10 minutes ---
+// A gift card sold at the till is booked on a staff member named Δωροκάρτες
+// (or Δωροκάρτα), found by name like the sauna and hammam. Every line on it
+// lasts 10 minutes, whatever a screen, a drag or an import sends; lines
+// saved before this rule keep their length until they're saved again.
+const GIFT_CARD_MINUTES = 10;
+const foldName = (text) =>
+  String(text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+const isGiftCardStaffName = (name) => /^δωροκαρτ(ες|α)$/.test(foldName(name));
+
+/** Sets every line of `body` booked on the gift-card staff member to 10 minutes (in place). */
+const fixGiftCardDurations = async (client, shopId, body) => {
+  const services = Array.isArray(body?.services) ? body.services : [];
+  const staffIds = [...new Set(services.map((s) => safeUUID(s.staff_id)).filter(Boolean))];
+  if (!staffIds.length) return body;
+  const { rows } = await client.query("SELECT id, name FROM staff WHERE id = ANY($1::uuid[]) AND shop_id = $2", [staffIds, shopId]);
+  const giftCardStaff = new Set(rows.filter((r) => isGiftCardStaffName(r.name)).map((r) => String(r.id)));
+  for (const svc of services) {
+    if (!giftCardStaff.has(String(safeUUID(svc.staff_id)))) continue;
+    svc.duration_override = GIFT_CARD_MINUTES;
+    if (svc.duration_minutes !== undefined) svc.duration_minutes = GIFT_CARD_MINUTES;
+  }
+  return body;
+};
+
 const createAppointmentSeries = async (client, data, shopId) => {
   assertProductQuantities(data.products);
+  await fixGiftCardDurations(client, shopId, data);
   const {
     client_id,
     status = "new",
@@ -482,16 +512,18 @@ const createAppointmentSeries = async (client, data, shopId) => {
           if (prod.product_id) {
             const unitPrice = Number(prod.price || 0);
             const qty = Number(prod.quantity || 1);
+            const lineDiscount = lineDiscountOf(prod);
             const lineTotal = disc
               ? disc.productLineTotals[prodIdx]
-              : unitPrice * qty;
+              : productLineTotal(prod);
 
             await client.query(
               `INSERT INTO product_sales (
                     appointment_id, inventory_id, staff_id, client_id,
-                    quantity, total_price, shop_id, sale_date, list_total, unit_bulk_price
+                    quantity, total_price, shop_id, sale_date, list_total, unit_bulk_price,
+                    line_discount_type, line_discount_value
                 ) VALUES ($1, $2, ${SELLER_IN_SHOP}, $4, $5, $6, $7, NOW(), $8,
-                  (SELECT bulk_price FROM product_inventory WHERE id = $2))`,
+                  (SELECT bulk_price FROM product_inventory WHERE id = $2), $9, $10)`,
               [
                 appointmentId,
                 prod.product_id,
@@ -500,7 +532,10 @@ const createAppointmentSeries = async (client, data, shopId) => {
                 qty,
                 lineTotal,
                 shopId,
-                disc ? unitPrice * qty : null,
+                // The line before any discount, when one applies (for editing).
+                disc || lineDiscount ? unitPrice * qty : null,
+                lineDiscount?.type ?? null,
+                lineDiscount?.value ?? null,
               ],
             );
             await client.query(
@@ -518,6 +553,7 @@ const createAppointmentSeries = async (client, data, shopId) => {
 // --- HELPER: Perform Single Update ---
 const performSingleUpdate = async (client, id, shopId, body) => {
   assertProductQuantities(body.products);
+  await fixGiftCardDurations(client, shopId, body);
   const {
     client_id,
     status,
@@ -680,23 +716,28 @@ const performSingleUpdate = async (client, id, shopId, body) => {
       if (prod.product_id) {
         const unitPrice = Number(prod.price || 0);
         const qty = Number(prod.quantity || 1);
+        const lineDiscount = lineDiscountOf(prod);
         const before = earlierSale(prod.product_id);
         await client.query(
           `INSERT INTO product_sales (
-            appointment_id, inventory_id, staff_id, client_id, quantity, total_price, shop_id, sale_date, list_total, unit_bulk_price
+            appointment_id, inventory_id, staff_id, client_id, quantity, total_price, shop_id, sale_date, list_total, unit_bulk_price,
+            line_discount_type, line_discount_value
           ) VALUES ($1, $2, ${SELLER_IN_SHOP}, $4, $5, $6, $7, COALESCE($9::timestamptz, NOW()), $8,
-            COALESCE($10::numeric, (SELECT bulk_price FROM product_inventory WHERE id = $2)))`,
+            COALESCE($10::numeric, (SELECT bulk_price FROM product_inventory WHERE id = $2)), $11, $12)`,
           [
             id,
             prod.product_id,
             sellerOf(prod, before ? before.staff_id : services[0]?.staff_id),
             validClientId,
             qty,
-            disc ? disc.productLineTotals[prodIdx] : unitPrice * qty,
+            disc ? disc.productLineTotals[prodIdx] : productLineTotal(prod),
             shopId,
-            disc ? unitPrice * qty : null,
+            // The line before any discount, when one applies (for editing).
+            disc || lineDiscount ? unitPrice * qty : null,
             before ? before.sale_date : null,
             before ? before.unit_bulk_price : null,
+            lineDiscount?.type ?? null,
+            lineDiscount?.value ?? null,
           ],
         );
         await client.query(
@@ -709,11 +750,14 @@ const performSingleUpdate = async (client, id, shopId, body) => {
 };
 
 // --- A fully paid booking is locked ---
-// Once a booking is paid in full (payment_status 'paid'), only its notes can
-// change, unless an admin or super admin changes it (they can unlock it in the
-// booking dialog, or drag it on the calendar). Refunding brings back the
-// unpaid part and with it the right to edit; refunds, price changes, payment
-// method changes and cancelling have their own routes and rules.
+// Once a booking is paid in full (payment_status 'paid'), what it was paid
+// for stays as it is: its services and their prices, the discount, the
+// products and the status. Who does it, when, for how long, in which room,
+// for which client and its notes still change. An admin or super admin may
+// change everything (they can unlock it in the booking dialog). Refunding
+// brings back the unpaid part and with it the right to edit; refunds, price
+// changes, payment method changes and cancelling have their own routes and
+// rules.
 const PAID_EDITORS = ["admin", "super_admin"];
 class PaidLockedError extends Error {
   constructor() {
@@ -727,6 +771,8 @@ const mayEditPaid = (role) => PAID_EDITORS.includes(role);
 // which room)
 // and each product (which, how many). Notes are left out on purpose.
 const centsOf = (v) => Math.round(Number(v || 0) * 100);
+const productKey = (id, quantity, discount) =>
+  `${id}|${Number(quantity || 1)}|${discount ? `${discount.type}:${centsOf(discount.value)}` : "-"}`;
 const detailsOfRequest = (body) => ({
   client: safeUUID(body.client_id) || null,
   status: body.status || null,
@@ -741,16 +787,20 @@ const detailsOfRequest = (body) => ({
       room: safeUUID(s.room_id) || null,
     }))
     .sort((a, b) => a.start - b.start || String(a.service).localeCompare(String(b.service))),
+  // Each product with its quantity and its own discount (all locked once paid).
   products: (body.products || [])
     .filter((p) => p.product_id)
-    .map((p) => `${p.product_id}|${Number(p.quantity || 1)}`)
+    .map((p) => productKey(p.product_id, p.quantity, lineDiscountOf(p)))
     .sort(),
 });
 
 /**
  * Whether request `body` may change booking `id` as `role`: "free" (not
- * locked), or "notes" (locked, and only its notes differ: save just those).
- * Throws PaidLockedError when it would change anything else.
+ * locked), "notes" (locked, and only its notes differ: save just those, with
+ * no availability checks) or "move" (locked, and only what may change
+ * differs: save it as usual, its paid state pinned with pinPaidState).
+ * Throws PaidLockedError when it would change a service, a price, the
+ * discount, the products or the status.
  */
 const checkPaidLock = async (client, shopId, id, body, role) => {
   if (mayEditPaid(role)) return "free";
@@ -766,7 +816,10 @@ const checkPaidLock = async (client, shopId, id, body, role) => {
      FROM appointment_services WHERE appointment_id = $1 ORDER BY start_time, id`,
     [id],
   );
-  const productsRes = await client.query("SELECT inventory_id, quantity FROM product_sales WHERE appointment_id = $1", [id]);
+  const productsRes = await client.query(
+    "SELECT inventory_id, quantity, line_discount_type, line_discount_value FROM product_sales WHERE appointment_id = $1",
+    [id],
+  );
   const asked = detailsOfRequest(body);
   const storedServices = servicesRes.rows.map((s) => ({
     service: s.service_id,
@@ -778,24 +831,48 @@ const checkPaidLock = async (client, shopId, id, body, role) => {
     // the screens send that one.
     prices: [centsOf(s.price_override), ...(s.list_price != null ? [centsOf(s.list_price)] : [])],
   }));
-  const sameServices =
+  // The same services at the same prices, whatever their order, staff or times.
+  const unused = [...storedServices];
+  const samePaidServices =
     asked.services.length === storedServices.length &&
+    asked.services.every((a) => {
+      const i = unused.findIndex((s) => s.service === a.service && s.prices.includes(a.price));
+      if (i < 0) return false;
+      unused.splice(i, 1);
+      return true;
+    });
+  const sameServices =
+    samePaidServices &&
     asked.services.every((a, i) => {
       const s = storedServices[i];
       return a.service === s.service && a.staff === s.staff && a.start === s.start && a.minutes === s.minutes && a.room === s.room && s.prices.includes(a.price);
     });
-  const storedProducts = productsRes.rows.map((p) => `${p.inventory_id}|${Number(p.quantity)}`).sort();
+  const storedProducts = productsRes.rows
+    .map((p) => productKey(p.inventory_id, p.quantity, lineDiscountOf({ discount_type: p.line_discount_type, discount_value: p.line_discount_value })))
+    .sort();
   const storedDiscount = appt.discount_type
     ? `${appt.discount_type}|${appt.discount_type === "code" ? appt.discount_code_id || "" : centsOf(appt.discount_value)}`
     : null;
-  const unchanged =
-    sameServices &&
-    asked.client === appt.client_id &&
+  const paidPartsUnchanged =
+    samePaidServices &&
     (asked.status === null || asked.status === appt.status) &&
     asked.discount === storedDiscount &&
     asked.products.join(",") === storedProducts.join(",");
-  if (!unchanged) throw new PaidLockedError();
-  return "notes";
+  if (!paidPartsUnchanged) throw new PaidLockedError();
+  return sameServices && asked.client === appt.client_id ? "notes" : "move";
+};
+
+// A locked booking saved as a whole ("move"): the request may not change
+// whether it's paid, what was paid as a deposit, its status or whether it's a
+// block, whatever it sends for them (a missing payment_status would otherwise
+// save it as unpaid, and with that unlock it).
+const pinPaidState = async (client, shopId, id, body) => {
+  const { rows } = await client.query(
+    "SELECT status, payment_status, deposit_amount, is_block FROM appointments WHERE id = $1 AND shop_id = $2",
+    [id, shopId],
+  );
+  if (!rows[0]) return body;
+  return { ...body, status: rows[0].status, payment_status: rows[0].payment_status, deposit_amount: rows[0].deposit_amount, is_block: rows[0].is_block };
 };
 
 // A locked booking's notes: the booking's own and each service line's, in
@@ -1076,6 +1153,10 @@ module.exports = {
   assertRoomsInShop,
   PaidLockedError,
   checkPaidLock,
+  pinPaidState,
+  fixGiftCardDurations,
+  isGiftCardStaffName,
+  GIFT_CARD_MINUTES,
   updatePaidNotes,
   mayEditPaid,
   addRecurrenceInterval,

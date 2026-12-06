@@ -1,5 +1,6 @@
-// The staff bonus. A day's completed services earn under the staff member's
-// rule for that day, one of two kinds:
+// The staff bonus. A day's services (completed, or past and not cancelled
+// or a no-show; routes/bonus.js), each at its list price, earn under the
+// staff member's rule for that day, one of two kinds:
 // - percent: services booked for an hour or more are added up first, in order
 //   of start time, then the shorter ones in theirs ("moved to the end", so the
 //   threshold is reached with the long ones; gaps don't count, overlapping
@@ -10,13 +11,17 @@
 //   threshold instead. With a fixed short-part amount set (last_service_fixed),
 //   any service that isn't laser with 30 minutes or less of it past the
 //   threshold, wherever it is in the day, earns that amount instead (e.g.
-//   €2.20), except one booked for under 30 minutes, which earns 10% of its
-//   price instead (pairs of short services past the threshold still earn
-//   together, see SHORT_PAIR_BONUS). Same-moment services:
+//   €2.20), except one booked for under 30 minutes, which earns the rule's
+//   percent of its price instead (pairs of short services past the threshold
+//   still earn together, see SHORT_PAIR_PRICE). Same-moment services:
 //   the cheaper one counts first. Each service's bonus is rounded to the cent.
 // - per_hour: the time worked (gaps don't count, overlapping time counts once)
 //   past the threshold earns a fixed amount an hour, in proportion for part of
 //   an hour, whatever the services; the day's bonus is rounded to the cent.
+// Either kind earns nothing for a day whose time doesn't reach the threshold
+// plus a whole hour (FIRST_EXTRA_HOUR): with a 3-hour threshold, 3½ hours
+// earn no hours bonus, 4 hours earn it for the 4th hour, and past that part
+// hours count as before (4½ hours: the 4th and half the 5th).
 // Separately, a product sold earns its seller's product commission percent of
 // its profit, on the day it was sold, rounded to the cent: what it was sold for
 // less its bulk price with 24% VAT (each unit's rounded to the cent) times the
@@ -159,21 +164,25 @@ const byStart = (a, b) =>
 // Each service's bonus says how it was worked out (`how`): "percent" of its
 // price less the deduction (`base`), "laser" at the amount per hour, "fixed"
 // at the service's own fixed amount (bonus_fixed, e.g. a diagnostic
-// appointment), "short_percent" at 10% of the whole price for a service
-// booked for under 30 minutes, or "last" at the rule's fixed amount for a
-// service with 30 minutes or less past the threshold (any of the day's, not
-// only the last).
+// appointment), "short_percent" at the rule's percent of the whole price for
+// a service booked for under 30 minutes, or "last" at the rule's fixed amount
+// for a service with 30 minutes or less past the threshold (any of the day's,
+// not only the last).
 // Two short services (30 minutes or less) past the threshold earn together
-// what one Holistic does: 10% of €32.
-const SHORT_PAIR_BONUS = 3.2;
+// what one Holistic (€32) does at the rule's percent, half each: €1.60 each at
+// 10%, €2.40 at 15%.
+const SHORT_PAIR_PRICE = 32;
 const SHORT_SERVICE_MAX_MINUTES = 30;
 // A service booked for less than an hour doesn't count towards reaching the
 // threshold: it's counted after the day's longer ones. One booked for under
-// half an hour, past the threshold and not paired, earns this percent of its
-// whole price ("short_percent") instead of the fixed amount.
+// half an hour, past the threshold and not paired, earns the rule's percent
+// of its whole price ("short_percent") instead of the fixed amount.
 const LONG_SERVICE_MINUTES = 60;
 const UNDER_HALF_HOUR = 30;
-const SHORT_SERVICE_PERCENT = 10;
+// The hour after the threshold must be worked in full before any time past
+// the threshold earns.
+const FIRST_EXTRA_HOUR = 60;
+const reachesFirstExtraHour = (worked, rule) => worked >= rule.threshold_minutes + FIRST_EXTRA_HOUR;
 /** How long a service was booked for (its counted minutes when that isn't known). */
 const bookedOf = (s) => Number(s.booked_minutes ?? s.minutes) || 0;
 
@@ -181,7 +190,7 @@ const bookedOf = (s) => Number(s.booked_minutes ?? s.minutes) || 0;
  * A percent-kind day. `opts.aesthetician`: an aesthetician's short services
  * earn their percent even before the threshold. Past the threshold, short
  * services (not laser, not with a fixed bonus of their own, and wholly past
- * it) are taken in pairs, in time order: each pair earns SHORT_PAIR_BONUS,
+ * it) are taken in pairs, in time order: each pair earns SHORT_PAIR_PRICE's percent,
  * half each ("pair"); an odd one left over is worked out as any other.
  */
 const percentDay = (sorted, rule, opts = {}) => {
@@ -189,13 +198,15 @@ const percentDay = (sorted, rule, opts = {}) => {
   // The hour-or-longer services first, then the shorter ones, each in time order.
   const counted = [...timed.filter((s) => bookedOf(s) >= LONG_SERVICE_MINUTES), ...timed.filter((s) => bookedOf(s) < LONG_SERVICE_MINUTES)];
   const deduction = Number(rule.deduction_per_service || 0);
+  // Short of the threshold plus a whole hour: no time past it earns.
+  const earnsPast = reachesFirstExtraHour(counted.reduce((sum, s) => sum + Number(s.minutes), 0), rule);
   let worked = 0;
   // Each service's minutes past the threshold, in order.
   const lines = counted.map((s) => {
     const minutes = Number(s.minutes);
     const before = worked;
     worked += minutes;
-    const past = Math.max(0, worked - Math.max(before, rule.threshold_minutes));
+    const past = earnsPast ? Math.max(0, worked - Math.max(before, rule.threshold_minutes)) : 0;
     const laser = rule.laser_amount_per_hour != null && isLaser(s);
     const fixed = !laser && s.bonus_fixed != null;
     const short = !laser && !fixed && minutes <= SHORT_SERVICE_MAX_MINUTES;
@@ -227,10 +238,10 @@ const percentDay = (sorted, rule, opts = {}) => {
       amount = round2(Number(s.bonus_fixed));
       how = "fixed";
     } else if (paired.has(l)) {
-      amount = round2(SHORT_PAIR_BONUS / 2);
+      amount = round2((SHORT_PAIR_PRICE * rule.percent) / 100 / 2);
       how = "pair";
     } else if (l.underHalfHour) {
-      amount = round2((Number(s.price) * SHORT_SERVICE_PERCENT) / 100);
+      amount = round2((Number(s.price) * rule.percent) / 100);
       how = "short_percent";
     } else if (rule.last_service_fixed != null && past <= LAST_SERVICE_MAX_MINUTES) {
       amount = round2(rule.last_service_fixed);
@@ -264,7 +275,7 @@ const coveredMinutes = (sorted) => {
 
 const perHourDay = (sorted, rule) => {
   const worked = coveredMinutes(sorted);
-  const extra = Math.max(0, worked - rule.threshold_minutes);
+  const extra = reachesFirstExtraHour(worked, rule) ? worked - rule.threshold_minutes : 0;
   return { minutes: worked, extra_minutes: extra, bonus: round2((extra / 60) * rule.amount_per_hour), services: [] };
 };
 

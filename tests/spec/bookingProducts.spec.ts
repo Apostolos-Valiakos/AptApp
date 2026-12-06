@@ -68,3 +68,28 @@ describe("BP2 picking a product", () => {
     expect(model.value[0]).toMatchObject({ product_id: "gone", price: 7 });
   });
 });
+
+// Dec 2026: each line has its own discount, percent by default.
+describe("BP3 a product line's discount", () => {
+  test("a new line starts at 0%; a value shows the line's price after it", async () => {
+    const { model, wrapper } = await mount([]);
+    document.querySelector<HTMLButtonElement>('button.border-dashed')!.click();
+    await settle();
+    expect(model.value[0]).toMatchObject({ discount_type: "percent", discount_value: 0 });
+    model.value = [{ ...model.value[0], product_id: "v2", price: 20, quantity: 2 }];
+    await settle();
+    control(wrapper, "InputNumber", 2).vm.$emit("update:modelValue", 10);
+    await settle();
+    expect(model.value[0]).toMatchObject({ discount_type: "percent", discount_value: 10 });
+    const shown = document.querySelector('[data-testid="product-line-total"]')!.textContent!.replace(/\s/g, " ");
+    expect(shown).toContain("40,00");
+    expect(shown).toContain("36,00");
+  });
+
+  test("switching to euros starts the amount again from 0", async () => {
+    const { model } = await mount([{ product_id: "v2", quantity: 1, price: 20, discount_type: "percent", discount_value: 10 }]);
+    document.querySelector<HTMLButtonElement>('[data-testid="product-discount-fixed"]')!.click();
+    await settle();
+    expect(model.value[0]).toMatchObject({ discount_type: "fixed", discount_value: 0 });
+  });
+});

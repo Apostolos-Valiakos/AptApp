@@ -290,10 +290,12 @@ describe("PH4.3 what may move on a phone's grid", () => {
     expect(revert).toHaveBeenCalled();
   });
 
-  test("the front desk can't move a paid booking (only admins can)", async () => {
+  // Changed (Dec 2026, the paid lock): a paid booking keeps its services and
+  // prices, but front desk may move it (time, staff), as on a computer.
+  test("the front desk can move a paid booking too", async () => {
     await open({ role: "frontdesk" });
     const events = lastOption("events") as any[];
-    expect(events.find((e) => e.extendedProps?.appointmentId === "a3")).toMatchObject({ startEditable: false, durationEditable: false });
+    expect(events.find((e) => e.extendedProps?.appointmentId === "a3")!.startEditable).toBeUndefined();
     expect(events.find((e) => e.extendedProps?.appointmentId === "a1")!.startEditable).toBeUndefined();
   });
 });

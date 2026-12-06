@@ -190,6 +190,9 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
           staff_id: p.staff_id ?? null,
           quantity: p.quantity || 1,
           price: Number(p.price || 0),
+          // The line's own discount (products tab): percent unless saved otherwise.
+          discount_type: p.discount_type || "percent",
+          discount_value: Number(p.discount_value || 0),
         }))
       : [];
 

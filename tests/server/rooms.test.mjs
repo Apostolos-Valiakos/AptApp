@@ -129,7 +129,8 @@ test("a booking line keeps its room: saved, read back with the room's name, chan
   assert.equal(read.services[0].room_color, "#336699");
 
   const services = read.services.map((s) => ({ service_id: s.service_id, staff_id: s.staff_id, start_time: s.start_time, duration_override: 60, price_override: 40, room_id: other.id }));
-  const body = { client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, services };
+  // allow_overtime: what the dialog sends once the edit's overtime is confirmed.
+  const body = { client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, allow_overtime: true, services };
   assert.equal((await admin("PUT", `/api/v1/appointments/${id}`, body)).status, 200);
   assert.deepEqual(roomsOf(id), [other.id]);
   assert.equal((await admin("PUT", `/api/v1/appointments/${id}`, { ...body, services: services.map((s) => ({ ...s, room_id: null })) })).status, 200);
@@ -170,20 +171,23 @@ test("a swap trades the rooms too", async () => {
   assert.deepEqual(roomsOf(two), [a.id]);
 });
 
-test("a paid booking: front desk can't change its room, but its notes still save with the room as it is", async () => {
+test("a paid booking: front desk can change its room (not what was paid for), and its notes still save", async () => {
   const room = await addRoom({ name: "Πληρωμένο" });
   const other = await addRoom({ name: "Άλλο" });
   const id = await bookIn(room.id);
   assert.equal((await admin("POST", "/api/v1/transactions", { appointment_id: id, client_id: ids.client, amount: 40, payment_method: "cash" })).status, 200);
   const read = await lineOf(id);
   const services = read.services.map((s) => ({ service_id: s.service_id, staff_id: s.staff_id, start_time: s.start_time, duration_override: s.duration_minutes, price_override: s.charged, room_id: s.room_id }));
-  const body = { client_id: ids.client, status: read.status, save_receipt: true, services };
+  const body = { client_id: ids.client, status: read.status, save_receipt: true, allow_overtime: true, services };
   const frontDesk = as("frontdesk");
   const moved = await frontDesk("PUT", `/api/v1/appointments/${id}`, { ...body, services: services.map((s) => ({ ...s, room_id: other.id })) });
-  assert.equal(moved.status, 409, JSON.stringify(moved.data));
-  assert.equal(moved.data.error, "paid_locked");
-  const notes = await frontDesk("PUT", `/api/v1/appointments/${id}`, { ...body, internal_notes: "ok" });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.deepEqual(roomsOf(id), [other.id]);
+  const repriced = await frontDesk("PUT", `/api/v1/appointments/${id}`, { ...body, services: services.map((s) => ({ ...s, room_id: other.id, price_override: 1 })) });
+  assert.equal(repriced.status, 409, JSON.stringify(repriced.data));
+  assert.equal(repriced.data.error, "paid_locked");
+  const notes = await frontDesk("PUT", `/api/v1/appointments/${id}`, { ...body, services: services.map((s) => ({ ...s, room_id: other.id })), internal_notes: "ok" });
   assert.equal(notes.status, 200, JSON.stringify(notes.data));
-  assert.deepEqual(roomsOf(id), [room.id]);
+  assert.deepEqual(roomsOf(id), [other.id]);
 });
 

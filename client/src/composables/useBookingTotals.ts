@@ -4,6 +4,7 @@
 // dialog's state.
 import { computed, type Ref } from "vue";
 import { computeDiscountAmount, type DiscountState } from "../utils/discount";
+import { productLineTotal, round2 } from "../utils/money";
 
 /**
  * Bookings from this date on count toward a client's stored balance (the
@@ -93,7 +94,8 @@ export function useBookingTotals(state: {
     state.services.value.reduce((sum, s) => sum + (Number(s.price_override) || 0), 0),
   );
   const productsTotal = computed(() =>
-    state.products.value.reduce((sum, p) => sum + (Number(p.price) || 0) * (p.quantity || 1), 0),
+    // Each line after its own discount (the products tab); the booking's discount comes after.
+    round2(state.products.value.reduce((sum, p) => sum + productLineTotal(p), 0)),
   );
   const discountAmount = computed(() =>
     computeDiscountAmount(state.discount.value, servicesTotal.value, productsTotal.value),

@@ -6,6 +6,7 @@ import { toLocalDateStr, getWorkingRangesForDate, outsideWorkingHours, leaveOnDa
 import { displayServiceName } from "../../utils/serviceVariations";
 import { comboLineLabel } from "../../utils/comboSplit";
 import { personsOf, placesOf } from "../../utils/capacity";
+import { isGiftCardStaff } from "../../utils/giftCardStaff";
 import type { useSchedulerCore } from "./useSchedulerCore";
 import type { useSchedulerPhone } from "./useSchedulerPhone";
 
@@ -115,8 +116,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
   };
   const shopRooms = computed<any[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
   const hasRooms = computed(() => shopRooms.value.some((r: any) => r.is_active));
-  // The month view has no columns: it always shows the bookings as they are.
-  const inRoomsView = computed(() => calendarMode.value === "rooms" && hasRooms.value && currentView.value !== "dayGridMonth");
+  // The day view only: the week and month show one person (or a summary), not columns.
+  const inRoomsView = computed(() => calendarMode.value === "rooms" && hasRooms.value && currentView.value === "resourceTimeGridDay");
   // Column ids in the Rooms view: rooms, places (sauna / hammam) and "no room".
   const ROOM_COL = "room_";
   const PLACE_COL = "place_";
@@ -174,7 +175,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
         working = filtered.filter(
           (r: any) => !(isNotWorkingOnDay(r) || isOnLeaveOnDay(r)) || staffWithAppointmentsOnDay.value.has(String(r.id)),
         );
-      } else if (currentView.value === "resourceTimeGridWeek") {
+      } else if (currentView.value === "timeGridWeek") {
+        // The week's summary grid (useCalendarFocus.ts) has a row per staff member.
         working = filtered.filter((r: any) => !isOnLeaveAllWeek(r) || staffWithAppointmentsShown.value.has(String(r.id)));
       }
       if (working.length > 0) filtered = working;
@@ -288,13 +290,11 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
             ? `${displayedServiceName} ×${persons}`
             : displayedServiceName;
 
-        // Paid in full: only admins move or resize it (the server refuses
-        // the rest too, see checkPaidLock).
-        const paidLocked = appt.payment_status === "paid" && !["admin", "super_admin"].includes(authStore.user?.role);
         events.push({
           id: `${appt.id}_${index}`,
           resourceId: inRoomsView.value ? roomColumnFor(svc) : svc.staff_id?.toString(),
-          ...(paidLocked ? { startEditable: false, durationEditable: false } : {}),
+          // A gift card's line always lasts 10 minutes (utils/giftCardStaff.ts): moved, not stretched.
+          ...(isGiftCardStaff(svc.staff_id, calendarStore.resources) ? { durationEditable: false } : {}),
           title: `${appt.first_name} - ${serviceLabel}`,
           start: svc.start_time,
           end: endTime,
@@ -494,13 +494,8 @@ export const useCalendarData = (ctx: ReturnType<typeof useSchedulerCore> & Retur
           backgroundColor: "#9ca3af",
           borderColor: "transparent",
           textColor: "#1f2937",
-          // Edited only via the dialog (click → toggle/duration → Save), never
-          // by dragging/resizing on the grid — eventDrop/eventResize below
-          // assume a real appointment's fullAppointment/serviceIndex shape and
-          // would fail for a time-off block.
-          editable: false,
-          startEditable: false,
-          durationEditable: false,
+          // Dragged and stretched like a booking's card (useCalendarMoves
+          // moveBlock), or changed in the dialog.
           classNames: ["fresha-event", "fc-timeoff-block"],
           extendedProps: {
             isTimeOffBlock: true,

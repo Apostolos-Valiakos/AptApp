@@ -134,6 +134,8 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
           staff_id: p.staff_id ?? null,
           quantity: p.quantity,
           price: Number(p.price || 0),
+          discount_type: p.discount_type || "percent",
+          discount_value: Number(p.discount_value || 0),
         }));
       }
     }
