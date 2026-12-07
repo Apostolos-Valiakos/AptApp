@@ -2,9 +2,11 @@
 // Moved out of server.js; helpers that still live there are handed over when
 // it mounts this router (see "Area routers" near the end of server.js).
 const express = require("express");
+const { genderOf } = require("../domain/common");
 const { asyncHandler, withTransaction } = require("../http");
 const pool = require("../db");
 const bcrypt = require("bcrypt");
+const { passwordProblem } = require("../domain/common");
 const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
 
@@ -163,9 +165,7 @@ module.exports = function accountRouter({
 
   router.put("/profile/password", authenticateToken, notForClients, asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
-    if (!newPassword || newPassword.length < 4) {
-      return res.status(400).json({ error: "New password is too short" });
-    }
+    if (passwordProblem(newPassword)) return res.status(400).json({ error: passwordProblem(newPassword) });
     // 1. Fetch current hashed password
     const { rows } = await pool.query(
       "SELECT password FROM users WHERE id = $1",
@@ -194,37 +194,42 @@ module.exports = function accountRouter({
   }));
 
   // Signup Endpoint
-  router.post("/signup", signupLimiter, async (req, res) => {
+  router.post("/signup", signupLimiter, asyncHandler(async (req, res) => {
     const { token, password } = req.body;
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      // Only an invite link signs up (a login token has a role, not an email).
-      if (isSessionToken(decoded) || !decoded.email || !decoded.clientId) {
-        return res.status(400).json({ error: "Invalid or expired invitation link" });
-      }
-
-      const userCheck = await pool.query(
-        "SELECT id FROM users WHERE username = $1",
-        [decoded.email],
-      );
-      if (userCheck.rows.length > 0)
-        return res
-          .status(400)
-          .json({ error: "An account with this email already exists" });
-
-      const hashedPassword = await bcrypt.hash(password, 12);
-
-      await pool.query(
-        `INSERT INTO users (username, password, role, shop_id, client_id) VALUES ($1, $2, 'client', $3, $4)`,
-        [decoded.email, hashedPassword, decoded.shopId, decoded.clientId],
-      );
-
-      res.json({ success: true });
-    } catch (err) {
-      console.error(err);
-      res.status(400).json({ error: "Invalid or expired invitation link" });
+    if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
+    // Required at sign-up; the client's own answer replaces any guess on file.
+    const gender = genderOf(req.body.gender);
+    if (!gender) return res.status(400).json({ error: "gender_required" });
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // Only an invite link signs up (a login token has a role, not an email).
+    if (isSessionToken(decoded) || !decoded.email || !decoded.clientId) {
+      return res.status(400).json({ error: "Invalid or expired invitation link" });
     }
-  });
+
+    const userCheck = await pool.query(
+      "SELECT id FROM users WHERE username = $1",
+      [decoded.email],
+    );
+    if (userCheck.rows.length > 0)
+      return res
+        .status(400)
+        .json({ error: "An account with this email already exists" });
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    await pool.query(
+      `INSERT INTO users (username, password, role, shop_id, client_id) VALUES ($1, $2, 'client', $3, $4)`,
+      [decoded.email, hashedPassword, decoded.shopId, decoded.clientId],
+    );
+    await pool.query("UPDATE clients SET gender = $1 WHERE id = $2 AND shop_id = $3", [gender, decoded.clientId, decoded.shopId]);
+
+    res.json({ success: true });
+  }, {
+    mapError: (err) => {
+      console.error(err);
+      return { status: 400, body: { error: "Invalid or expired invitation link" } };
+    },
+  }));
 
   return router;
 };

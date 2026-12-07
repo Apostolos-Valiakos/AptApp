@@ -104,6 +104,8 @@
               <InputText v-model="editForm.last_name" class="w-full" :disabled="clientData.is_walk_in" />
             </div>
           </div>
+          <!-- Clients from before it was required may not have one yet. -->
+          <GenderPicker v-if="!clientData.is_walk_in" v-model="editForm.gender" />
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label
@@ -206,13 +208,23 @@
           >
             {{ t('clientProfile.history.empty') }}
           </div>
+          <!-- Each visit opens its booking, on top of this profile. -->
           <div
             v-for="appt in visibleHistory"
             :key="appt.id"
-            class="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 border border-gray-100 rounded-lg bg-gray-50 gap-2"
+            role="button"
+            tabindex="0"
+            :aria-busy="openingId === appt.id"
+            :aria-label="t('clientProfile.history.open')"
+            class="flex flex-col sm:flex-row justify-between items-start sm:items-center p-4 border border-gray-100 rounded-lg bg-gray-50 gap-2 cursor-pointer hover:border-[var(--p-primary-300)] hover:bg-white focus-visible:outline-2 focus-visible:outline-[var(--p-primary-color)] transition-colors"
+            data-testid="history-booking"
+            @click="openBooking(appt)"
+            @keydown.enter.prevent="openBooking(appt)"
+            @keydown.space.prevent="openBooking(appt)"
           >
             <div>
               <div class="font-bold text-gray-900">
+                <i v-if="openingId === appt.id" class="pi pi-spin pi-spinner text-sm text-[var(--p-primary-color)] mr-1"></i>
                 {{ new Date(appt.start_time).toLocaleDateString("en-GB") }}
                 <span class="text-gray-400 font-normal text-sm ml-2">{{
                   new Date(appt.start_time).toLocaleTimeString([], {
@@ -224,8 +236,20 @@
               <div class="text-sm text-gray-600 mt-1">
                 {{ appt.service_names || t('clientProfile.history.noServices') }}
               </div>
+              <div v-if="variationLine(appt.services_paid)" class="text-xs text-[var(--p-primary-700)] mt-0.5" data-testid="history-variation">
+                {{ variationLine(appt.services_paid) }}
+              </div>
               <div v-if="appt.staff_names" class="text-xs text-gray-400 mt-0.5">
                 {{ appt.staff_names }}
+              </div>
+              <!-- Each service's own note. -->
+              <div
+                v-for="(svc, i) in (appt.services_paid || []).filter((x: any) => x.notes)"
+                :key="i"
+                class="text-xs text-gray-600 italic mt-1 whitespace-pre-line"
+                data-testid="history-service-note"
+              >
+                <i class="pi pi-comment text-[10px] mr-1"></i><span class="not-italic font-medium">{{ svc.name }}:</span> {{ svc.notes }}
               </div>
             </div>
             <div
@@ -233,13 +257,12 @@
             >
               <span
                 class="text-xs px-2 py-0.5 rounded uppercase font-bold mr-2"
-                :class="getStatusColor(appt.status)"
+                :class="historyBadge(appt.status)"
               >
                 {{ t(`common.status.${statusKey(appt.status)}`) }}
               </span>
-              <span class="font-bold">
-                {{ formatMoney(Number(appt.total_service_price || 0) + Number(appt.total_product_price || 0)) }}
-              </span>
+              <AppointmentNotesTip :appointment="appt" class="mr-1 align-middle" />
+              <PaidAmount v-if="!authStore.isStaff" :paid="appt.paid" :total="appt.total" onlyPaid />
             </div>
           </div>
         </div>
@@ -418,38 +441,54 @@
       </div>
     </div>
   </Dialog>
-  <ConfirmDialog group="clientProfileFile"></ConfirmDialog>
+  <!-- Its own box for its questions (a file, a membership), named for this
+       profile: one can be open inside a booking while the page has another. -->
+  <ConfirmDialog :group="confirmGroup"></ConfirmDialog>
+  <BookingFromHistory ref="bookingHost" @changed="onBookingChanged" />
 </template>
 
+<script lang="ts">
+// Numbers each profile's question box (see confirmGroup below).
+let profileCount = 0;
+</script>
+
 <script setup lang="ts">
+import GenderPicker from "./GenderPicker.vue";
+import { useNotify } from "../composables/useNotify";
+import { variationLine } from "../utils/serviceVariations";
+import { historyBadge, statusKey } from "../utils/appointmentStatus";
 import { MONEY_METHODS, methodChoiceLabel } from "../utils/paymentMethods";
 import { api, ApiError, ifRefused, saveBlob, withMessage } from "../api/http";
 import { formatMoney } from "../utils/format";
 import { ref, watch, computed } from "vue";
-import Exercises from "./Exercises.vue";
 import ClientPackagesPanel from "./ClientPackagesPanel.vue";
 import { useAuthStore } from "../stores/auth";
 import { useSettingsStore } from "../stores/settings";
-import { fullyHidden, hiddenAmount } from "../utils/paymentFilters";
-import { storeToRefs } from "pinia";
+import { fullyHidden, hiddenAmount, shownMoney } from "../utils/paymentFilters";
+import PaidAmount from "./PaidAmount.vue";
+import BookingFromHistory from "./booking/BookingFromHistory.vue";
+import AppointmentNotesTip from "./AppointmentNotesTip.vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 const authStore = useAuthStore();
 const toast = useToast();
-const confirm = useConfirm();
+const notify = useNotify();
+const pageConfirm = useConfirm();
+const confirmGroup = `client-profile-${++profileCount}`;
+const confirm: typeof pageConfirm = {
+  ...pageConfirm,
+  require: (options) => pageConfirm.require({ ...options, group: confirmGroup }),
+};
 const isShopAdmin = authStore.isShopAdmin;
 const settingsStore = useSettingsStore();
-const { shopSettings } = storeToRefs(settingsStore);
 
-const props = defineProps(["visible", "clientId", "initialTab"]);
-const emit = defineEmits(["update:visible", "refresh"]);
+// currentAppointmentId: the booking this profile was opened from, if any.
+const props = defineProps(["clientId", "initialTab", "currentAppointmentId"]);
+const emit = defineEmits(["refresh"]);
 
-const isVisible = computed({
-  get: () => props.visible,
-  set: (val) => emit("update:visible", val),
-});
+const isVisible = defineModel<boolean>("visible", { default: false });
 
 const activeTab = ref("Info");
 const loading = ref(false);
@@ -462,14 +501,6 @@ const editForm = ref<any>({});
 const fileInput = ref<HTMLInputElement | null>(null);
 const viewingFileId = ref<number | null>(null); // Track which file is loading
 
-// Computed property for the Avatar initials
-const initials = computed(() => {
-  if (!clientData.value) return "";
-  const f = clientData.value.first_name?.[0] || "";
-  const l = clientData.value.last_name?.[0] || "";
-  return `${f}${l}`.toUpperCase();
-});
-
 // The cash and card filters hide the services paid that way, or part of one;
 // a visit left with none is hidden, and its money shown leaves that out.
 const visibleHistory = computed(() =>
@@ -477,11 +508,14 @@ const visibleHistory = computed(() =>
     .map((a) => {
       const services = a.services_paid || [];
       const hiddenCost = services.reduce((n: number, x: any) => n + hiddenAmount(x.hidden, settingsStore), 0);
-      if (!hiddenCost) return a;
+      const money = shownMoney(Number(a.total_service_price || 0) + Number(a.total_product_price || 0), a.paid, services, settingsStore);
+      if (!hiddenCost) return { ...a, ...money };
       const shown = services.filter((x: any) => !fullyHidden(x.charged, x.hidden, settingsStore));
       if (!shown.length) return null;
       return {
         ...a,
+        ...money,
+        services_paid: shown,
         service_names: shown.map((x: any) => x.name).join(", "),
         staff_names: [...new Set(shown.map((x: any) => x.staff).filter(Boolean))].join(", "),
         total_service_price: Number(a.total_service_price || 0) - hiddenCost,
@@ -491,42 +525,28 @@ const visibleHistory = computed(() =>
     .filter(Boolean),
 );
 
-const attendanceRate = computed(() => {
-  if (!history.value || history.value.length === 0) return 0;
-
-  // Calculate the end of the current day (23:59:59)
-  const endOfToday = new Date();
-  endOfToday.setHours(23, 59, 59, 999);
-
-  // Filter appointments up to the end of today
-  const relevantAppointments = history.value.filter((appt) => {
-    return new Date(appt.start_time) <= endOfToday;
-  });
-
-  if (relevantAppointments.length === 0) return 0;
-
-  // Calculate Numerator: (Completed + New)
-  const successCount = relevantAppointments.filter((appt) =>
-    ["completed", "new"].includes(appt.status?.toLowerCase()),
-  ).length;
-
-  // Calculate Denominator: (Completed + No-Show + New + Confirmed + Cancelled)
-  const validStatuses = [
-    "completed",
-    "no-show",
-    "new",
-    "confirmed",
-    "cancelled",
-  ];
-  const totalCount = relevantAppointments.filter((appt) =>
-    validStatuses.includes(appt.status?.toLowerCase()),
-  ).length;
-
-  if (totalCount === 0) return 0;
-
-  // Return as a whole percentage
-  return Math.round((successCount / totalCount) * 100);
-});
+// A visit opens its booking on top; the one this profile was opened from is
+// already open behind it, so that one just closes the profile.
+const bookingHost = ref<InstanceType<typeof BookingFromHistory> | null>(null);
+const openingId = ref<string | null>(null);
+const openBooking = async (appt: any) => {
+  if (openingId.value) return;
+  if (props.currentAppointmentId && appt.id === props.currentAppointmentId) {
+    isVisible.value = false;
+    return;
+  }
+  openingId.value = appt.id;
+  try {
+    await bookingHost.value?.open(appt);
+  } finally {
+    openingId.value = null;
+  }
+};
+// Saved or paid there: this history and the page behind show it.
+const onBookingChanged = () => {
+  fetchClientData();
+  emit("refresh");
+};
 
 const fetchClientData = async () => {
   if (!props.clientId) return;
@@ -591,7 +611,7 @@ const assignMembership = async () => {
     toast.add({ severity: "success", summary: t('clientProfile.membership.toasts.assigned'), life: 3000 });
     await fetchMembership();
   } catch (e: any) {
-    toast.add({ severity: "error", summary: t('common.error'), detail: e.message, life: 4000 });
+    notify.error(e.message);
   } finally {
     membershipActionLoading.value = false;
   }
@@ -606,7 +626,7 @@ const renewMembership = async () => {
     toast.add({ severity: "success", summary: t('clientProfile.membership.toasts.renewed'), life: 3000 });
     await fetchMembership();
   } catch (e: any) {
-    toast.add({ severity: "error", summary: t('common.error'), detail: e.message, life: 4000 });
+    notify.error(e.message);
   } finally {
     membershipActionLoading.value = false;
   }
@@ -626,14 +646,14 @@ const confirmCancelMembership = () => {
         toast.add({ severity: "success", summary: t('clientProfile.membership.toasts.cancelled'), life: 3000 });
         await fetchMembership();
       } catch (e: any) {
-        toast.add({ severity: "error", summary: t('common.error'), detail: e.message, life: 4000 });
+        notify.error(e.message);
       }
     },
   });
 };
 
 watch(
-  () => props.visible,
+  () => isVisible.value,
   (val) => {
     if (val && props.clientId) {
       activeTab.value = props.initialTab || "Info";
@@ -707,7 +727,6 @@ const handleFileUpload = async (event: any) => {
 
 const deleteFile = (fileId: number) => {
   confirm.require({
-    group: "clientProfileFile",
     message: t('clientProfile.files.deleteConfirmMessage'),
     header: t('clientProfile.files.deleteConfirmHeader'),
     icon: "pi pi-exclamation-triangle",
@@ -740,23 +759,7 @@ const getFileIcon = (type: string) => {
   return "pi-file";
 };
 
-const STATUS_KEYS: Record<string, string> = {
-  new: "new", confirmed: "confirmed", started: "started", arrived: "arrived",
-  completed: "completed", cancelled: "cancelled", "no-show": "noShow", "no-response": "noResponse",
-};
-const statusKey = (s: string) => STATUS_KEYS[s] || s;
 
-const getStatusColor = (s: string) => {
-  const map: any = {
-    new: "bg-blue-100 text-blue-800",
-    confirmed: "bg-purple-100 text-purple-800",
-    completed: "bg-green-100 text-green-800",
-    cancelled: "bg-red-100 text-red-800",
-    "no-show": "bg-red-200 text-red-900",
-    "no-response": "bg-amber-100 text-amber-800",
-  };
-  return map[s] || "bg-gray-100";
-};
 // Downloads a file under its own name, with the login in the request header
 // (not ?token= in a link).
 const downloadingFileId = ref<any>(null);

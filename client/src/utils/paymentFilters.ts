@@ -14,10 +14,6 @@ export const hiddenAmount = (hidden: Hidden, filters: Filters) => {
   return key ? Number(hidden[key] || 0) : 0;
 };
 
-/** What a service shows under the filters: its price less the hidden part. */
-export const shownPrice = (price: number | string | null | undefined, hidden: Hidden, filters: Filters) =>
-  Math.max(0, Number(price || 0) - hiddenAmount(hidden, filters));
-
 /** True when the filters hide all of a service. */
 export const fullyHidden = (price: number | string | null | undefined, hidden: Hidden, filters: Filters) => {
   const amount = hiddenAmount(hidden, filters);
@@ -25,3 +21,14 @@ export const fullyHidden = (price: number | string | null | undefined, hidden: H
 };
 
 export const paidInCash = (paidWith: string | null | undefined) => !!paidWith && paidWith.split(",").includes("cash");
+
+/** An appointment's total and paid amount with what the filters hide taken off both. */
+export const shownMoney = (
+  total: number | string | null | undefined,
+  paid: number | string | null | undefined,
+  services: { hidden?: Hidden }[] = [],
+  filters: Filters,
+) => {
+  const hidden = services.reduce((sum, s) => sum + hiddenAmount(s?.hidden, filters), 0);
+  return { total: Math.max(0, Number(total || 0) - hidden), paid: Math.max(0, Number(paid || 0) - hidden) };
+};

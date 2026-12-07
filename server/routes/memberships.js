@@ -4,11 +4,13 @@
 const express = require("express");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
 const pool = require("../db");
+const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 
 module.exports = function membershipsRouter({
   authenticateToken,
   loadClientPackages,
   notForClients,
+  requireShopAdminAccess,
 }) {
   const router = express.Router();
 
@@ -36,10 +38,7 @@ module.exports = function membershipsRouter({
 
   // Create a tier — admin only. Body: { name, monthly_price, yearly_price,
   // color, grace_period_days, services: [{ service_id, quota_per_month }] }
-  router.post("/membership-tiers", authenticateToken, notForClients, asyncHandler(async (req, res) => {
-    if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
-      return res.status(403).json({ error: "Admins only" });
-    }
+  router.post("/membership-tiers", authenticateToken, notForClients, requireShopAdminAccess, asyncHandler(async (req, res) => {
     const { name, monthly_price, yearly_price, color, grace_period_days, services } = req.body;
     if (!name) return res.status(400).json({ error: "name is required" });
 
@@ -72,10 +71,7 @@ module.exports = function membershipsRouter({
 
   // Update a tier — admin only. Replaces the covered-services list wholesale
   // (delete-then-reinsert), same pattern as staff_services.
-  router.put("/membership-tiers/:id", authenticateToken, notForClients, asyncHandler(async (req, res) => {
-    if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
-      return res.status(403).json({ error: "Admins only" });
-    }
+  router.put("/membership-tiers/:id", authenticateToken, notForClients, requireShopAdminAccess, asyncHandler(async (req, res) => {
     const { name, monthly_price, yearly_price, color, grace_period_days, is_active, services } = req.body;
 
     const answer = await withTransaction(async (client) => {
@@ -117,10 +113,7 @@ module.exports = function membershipsRouter({
   // no ON DELETE clause on purpose (deleting would either cascade away
   // historical membership/usage/revenue records or violate the FK outright),
   // so a tier that's ever been used can only be deactivated, never removed.
-  router.delete("/membership-tiers/:id", authenticateToken, notForClients, asyncHandler(async (req, res) => {
-    if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
-      return res.status(403).json({ error: "Admins only" });
-    }
+  router.delete("/membership-tiers/:id", authenticateToken, notForClients, requireShopAdminAccess, asyncHandler(async (req, res) => {
     const everUsedCount = await pool.query(
       `SELECT COUNT(*) FROM client_memberships WHERE tier_id = $1`,
       [req.params.id],
@@ -144,7 +137,7 @@ module.exports = function membershipsRouter({
     const { token } = req.body;
     if (!token) return res.status(400).json({ error: "token is required" });
     const clientRes = await pool.query(
-      `SELECT id, first_name, last_name, phone, email
+      `SELECT id, first_name, last_name, phone, email, notes
        FROM clients WHERE qr_token = $1 AND shop_id = $2 AND is_deleted IS NOT TRUE`,
       [token, req.shopId],
     );
@@ -171,8 +164,13 @@ module.exports = function membershipsRouter({
 
     const packages = await loadClientPackages(pool, req.shopId, foundClient.id);
 
+    // What each visit costs and what was paid towards it; money is left out
+    // for plain "staff", like the balance below.
+    const moneyColumns = req.user.role === "staff" ? "" : `,
+              (${appointmentCostSql("a.id")})::float AS total,
+              ${appointmentPaidSql("a.id")}::float AS paid`;
     const upcomingRes = await pool.query(
-      `SELECT a.id, a.status,
+      `SELECT a.id, a.status, a.internal_notes, a.booking_notes${moneyColumns},
               (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) AS start_time,
               COALESCE((
                 SELECT json_agg(json_build_object('name', s.name, 'staff', st.name) ORDER BY aps.start_time)
@@ -189,7 +187,7 @@ module.exports = function membershipsRouter({
     );
 
     const historyRes = await pool.query(
-      `SELECT a.id, a.status,
+      `SELECT a.id, a.status, a.internal_notes, a.booking_notes${moneyColumns},
               (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) AS start_time,
               COALESCE((
                 SELECT json_agg(json_build_object('name', s.name) ORDER BY aps.start_time)
@@ -237,6 +235,7 @@ module.exports = function membershipsRouter({
         last_name: foundClient.last_name,
         full_name: `${foundClient.first_name} ${foundClient.last_name}`,
         phone: foundClient.phone,
+        notes: foundClient.notes,
       },
       membership: membershipRes.rows[0] || null,
       contest: contestResult,

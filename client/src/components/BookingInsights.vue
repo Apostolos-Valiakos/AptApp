@@ -99,37 +99,68 @@
         </div>
       </section>
 
-      <!-- Top clients -->
+      <!-- Top clients: the top 20% of the period's clients by visits and by
+           value, then everyone in either list together. 10 per page; each
+           exports in full to Excel. -->
       <div v-if="!loading" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section v-for="list in clientLists" :key="list.key" class="bg-white rounded-xl border border-gray-100 p-3 sm:p-5">
-          <h3 class="font-bold text-gray-800">{{ list.title }}</h3>
-          <p class="text-xs text-gray-400 mb-3">{{ period ? t("analytics.insights.inPeriod", { period }) : t("analytics.insights.allDates") }}</p>
-          <div v-if="list.rows.length === 0" class="text-sm text-gray-400">{{ t("analytics.insights.none") }}</div>
-          <div v-else class="overflow-x-auto">
-          <table class="w-full text-xs sm:text-sm">
-            <thead>
-              <tr class="text-xs text-gray-400 text-left">
-                <th class="font-semibold pb-2">#</th>
-                <th class="font-semibold pb-2">{{ t("analytics.insights.client") }}</th>
-                <th class="font-semibold pb-2 text-right">{{ t("analytics.insights.visits") }}</th>
-                <th class="font-semibold pb-2 text-right">{{ t("analytics.insights.value") }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(c, i) in list.rows" :key="c.id" class="border-t border-gray-50">
-                <td class="py-1.5 text-gray-400 tabular-nums">{{ i + 1 }}</td>
-                <td class="py-1.5">
-                  <div class="font-medium text-gray-800 uppercase">{{ c.name }}</div>
-                  <div v-if="c.phone" class="text-xs text-gray-400">{{ c.phone }}</div>
-                </td>
-                <td class="py-1.5 text-right tabular-nums" :class="list.key === 'visits' ? 'font-bold' : 'text-gray-600'">{{ c.visits }}</td>
-                <td class="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap" :class="list.key === 'value' ? 'font-bold' : 'text-gray-600'">{{ formatMoney(c.value) }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <section v-for="list in clientLists" :key="list.key" class="bg-white rounded-xl border border-gray-100 p-3 sm:p-5" :data-testid="`top-clients-${list.key}`">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-gray-800">{{ list.title }}</h3>
+              <p class="text-xs text-gray-400">{{ period ? t("analytics.insights.inPeriod", { period }) : t("analytics.insights.allDates") }}</p>
+              <p class="text-xs text-gray-400 mb-3">{{ topShareNote }}</p>
+            </div>
+            <Button v-if="list.rows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" size="small" text :data-testid="`export-top-${list.key}`" @click="exportList(list)" />
           </div>
+          <div v-if="list.rows.length === 0" class="text-sm text-gray-400">{{ t("analytics.insights.none") }}</div>
+          <DataTable v-else :value="list.rows" paginator :rows="10" class="p-datatable-sm text-xs sm:text-sm" dataKey="id">
+            <Column :field="list.key === 'visits' ? 'rank_visits' : 'rank_value'" header="#" bodyClass="text-gray-400 tabular-nums" />
+            <Column field="name" :header="t('analytics.insights.client')">
+              <template #body="{ data }">
+                <div class="font-medium text-gray-800 uppercase">{{ data.name }}</div>
+                <div v-if="data.phone" class="text-xs text-gray-400">{{ data.phone }}</div>
+              </template>
+            </Column>
+            <Column field="visits" :header="t('analytics.insights.visits')" :bodyClass="['text-right tabular-nums', list.key === 'visits' ? 'font-bold' : 'text-gray-600']" />
+            <Column field="value" :header="t('analytics.insights.value')" :bodyClass="['text-right tabular-nums whitespace-nowrap', list.key === 'value' ? 'font-bold' : 'text-gray-600']">
+              <template #body="{ data }">{{ formatMoney(data.value) }}</template>
+            </Column>
+          </DataTable>
         </section>
       </div>
+
+      <!-- Both lists in one: every client in either top 20%, with both ranks. -->
+      <section v-if="!loading" class="bg-white rounded-xl border border-gray-100 p-3 sm:p-5" data-testid="top-clients-combined">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-gray-800">{{ t("analytics.insights.topCombined") }}</h3>
+            <p class="text-xs text-gray-400 mb-3">{{ t("analytics.insights.topCombinedNote") }}</p>
+          </div>
+          <Button v-if="combinedRows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" size="small" text data-testid="export-top-combined" @click="exportCombined" />
+        </div>
+        <div v-if="combinedRows.length === 0" class="text-sm text-gray-400">{{ t("analytics.insights.none") }}</div>
+        <DataTable v-else :value="combinedRows" paginator :rows="10" class="p-datatable-sm text-xs sm:text-sm" dataKey="id">
+          <Column field="name" :header="t('analytics.insights.client')" sortable>
+            <template #body="{ data }">
+              <div class="font-medium text-gray-800 uppercase">{{ data.name }}</div>
+              <div v-if="data.phone" class="text-xs text-gray-400">{{ data.phone }}</div>
+            </template>
+          </Column>
+          <Column field="visits" :header="t('analytics.insights.visits')" sortable bodyClass="text-right tabular-nums" />
+          <Column field="rank_visits" :header="t('analytics.insights.rankVisits')" sortable bodyClass="text-right tabular-nums">
+            <template #body="{ data }"><span :class="data.inVisits ? 'font-bold' : 'text-gray-400'">#{{ data.rank_visits }}</span></template>
+          </Column>
+          <Column field="value" :header="t('analytics.insights.value')" sortable bodyClass="text-right tabular-nums whitespace-nowrap">
+            <template #body="{ data }">{{ formatMoney(data.value) }}</template>
+          </Column>
+          <Column field="rank_value" :header="t('analytics.insights.rankValue')" sortable bodyClass="text-right tabular-nums">
+            <template #body="{ data }"><span :class="data.inValue ? 'font-bold' : 'text-gray-400'">#{{ data.rank_value }}</span></template>
+          </Column>
+          <Column field="inBoth" :header="t('analytics.insights.inBoth')" sortable bodyClass="text-center">
+            <template #body="{ data }"><i v-if="data.inBoth" class="pi pi-check text-green-600" :aria-label="t('analytics.insights.inBoth')"></i></template>
+          </Column>
+        </DataTable>
+      </section>
     </template>
 
     <!-- Regulars not seen lately (the last 3 or 6 months, whatever the period) -->
@@ -168,9 +199,13 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import Button from "primevue/button";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
 import SelectButton from "primevue/selectbutton";
 import Skeleton from "primevue/skeleton";
 import { formatDay, formatMoney } from "../utils/format";
+import { exportXlsx } from "../utils/exportXlsx";
 
 const props = defineProps<{ insights: any | null; loading: boolean; period?: string }>();
 
@@ -278,10 +313,54 @@ const cellStyle = (n: number) => {
   };
 };
 
-const clientLists = computed<{ key: string; title: string; rows: any[] }[]>(() => [
+type TopList = { key: "visits" | "value"; title: string; rows: any[] };
+const clientLists = computed<TopList[]>(() => [
   { key: "visits", title: t("analytics.insights.topByVisits"), rows: props.insights?.top_clients_by_visits || [] },
   { key: "value", title: t("analytics.insights.topByValue"), rows: props.insights?.top_clients_by_value || [] },
 ]);
+// "The top 20% of the period's 400 clients: 80 clients."
+const topShareNote = computed(() =>
+  t("analytics.insights.topShare", { clients: props.insights?.period_clients || 0, top: props.insights?.top_count || 0 }),
+);
+// Everyone in either list, best place first; marked where they made the top 20%.
+const combinedRows = computed(() => {
+  const top = props.insights?.top_count || 0;
+  return (props.insights?.top_clients || []).map((c: any) => {
+    const inVisits = c.rank_visits <= top;
+    const inValue = c.rank_value <= top;
+    return { ...c, inVisits, inValue, inBoth: inVisits && inValue };
+  });
+});
+
+// The whole list goes in the file, not only the page shown.
+const fileDay = () => new Date().toLocaleDateString("en-CA");
+const clientCells = (c: any) => ({
+  [t("analytics.insights.client")]: c.name,
+  [t("analytics.insights.phone")]: c.phone || "",
+  [t("analytics.insights.visits")]: c.visits,
+  [t("analytics.insights.value")]: Number(c.value || 0),
+});
+const exportList = (list: TopList) =>
+  exportXlsx(`top_clients_${list.key}_${fileDay()}.xlsx`, [
+    {
+      name: list.title,
+      rows: list.rows.map((c) => ({ "#": list.key === "visits" ? c.rank_visits : c.rank_value, ...clientCells(c) })),
+      fitColumns: true,
+    },
+  ]);
+const exportCombined = () =>
+  exportXlsx(`top_clients_${fileDay()}.xlsx`, [
+    {
+      name: t("analytics.insights.topCombined"),
+      rows: combinedRows.value.map((c: any) => ({
+        ...clientCells(c),
+        [t("analytics.insights.rankVisits")]: c.rank_visits,
+        [t("analytics.insights.rankValue")]: c.rank_value,
+        [t("analytics.insights.inBoth")]: c.inBoth ? "✓" : "",
+      })),
+      fitColumns: true,
+    },
+  ]);
 
 const lapsedMonths = ref<3 | 6>(6);
 const lapsedMonthOptions = computed(() =>

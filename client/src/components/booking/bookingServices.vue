@@ -37,7 +37,7 @@
       v-for="service in rowGroup.rows"
       v-show="!isHidden(service)"
       :key="keyFor(service)"
-      class="relative p-6 bg-white border border-transparent rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_30px_rgb(255,147,212,0.12)] hover:border-[var(--p-primary-200)] transition-all duration-300 group"
+      class="relative px-4 pb-4 pt-7 md:p-6 bg-white border border-transparent rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_30px_rgb(255,147,212,0.12)] hover:border-[var(--p-primary-200)] transition-all duration-300 group"
       :data-testid="'service-row'"
     >
       <i
@@ -50,15 +50,17 @@
         class="absolute left-0 top-6 bottom-6 w-1 bg-[var(--p-primary-300)] rounded-r-full opacity-0 group-hover:opacity-100 transition-opacity"
       ></div>
       <button
-        v-if="modelValue.length > 1"
+        v-if="!locked && modelValue.length > 1"
         @click="removeService(modelValue.indexOf(service))"
         class="absolute -right-2 -top-2 bg-white p-1 rounded-full shadow border border-gray-200 text-gray-400 hover:text-red-600 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10"
       >
         <i class="pi pi-trash text-xs"></i>
       </button>
 
+      <!-- A locked (paid) booking keeps each row's service and price; its
+           staff, date, time, duration, room and note still change. -->
       <div class="flex flex-col sm:flex-row gap-4 mb-5">
-        <div class="flex-grow">
+        <div class="flex-grow" :inert="locked || undefined" :class="{ 'opacity-60': locked }" data-testid="service-locked-part">
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.service")
           }}</label>
@@ -80,12 +82,12 @@
             </span>
             <i class="pi pi-chevron-down text-gray-400 text-xs"></i>
           </button>
-          <div v-if="otherVariations(service).length" class="flex flex-wrap gap-1.5 mt-2">
+          <div v-if="otherVariations(service).length" class="flex gap-1.5 mt-2 overflow-x-auto pb-1 -mx-1 px-1 md:flex-wrap md:overflow-visible md:pb-0 md:mx-0 md:px-0">
             <button
               v-for="v in otherVariations(service)"
               :key="v.id"
               type="button"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border border-[var(--p-primary-200)] text-[var(--p-primary-700)] bg-[var(--p-primary-50)] hover:bg-[var(--p-primary-100)] transition-colors"
+              class="inline-flex flex-shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 md:py-1 rounded-full text-xs font-medium border border-[var(--p-primary-200)] text-[var(--p-primary-700)] bg-[var(--p-primary-50)] hover:bg-[var(--p-primary-100)] transition-colors"
               :title="t('bookingServices.addVariationAfter')"
               @click="addVariationAfter(modelValue.indexOf(service), v)"
             >
@@ -102,6 +104,8 @@
           </label>
           <Dropdown
             v-model="service.staff_id"
+            data-testid="service-staff"
+            @update:modelValue="onStaffChanged(service)"
             :options="getFilteredStaff(service)"
             optionLabel="label"
             optionValue="id"
@@ -128,8 +132,8 @@
               <Calendar
                 :modelValue="service.start_time"
                 dateFormat="dd/mm/yy"
-                class="w-full min-w-0 p-inputtext-sm"
-                inputClass="w-full"
+                class="w-full min-w-0"
+                inputClass="w-full h-[54px] text-sm"
                 @update:modelValue="(d: Date) => onDateChange(service, d)"
               />
             </div>
@@ -151,15 +155,19 @@
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.duration")
           }}</label>
+          <!-- On the gift-card staff member a line always lasts 10 minutes. -->
           <InputNumber
             v-model="service.duration_override"
             suffix=" min"
-            class="w-full p-inputtext-sm"
-            inputClass="w-full"
+            class="w-full"
+            inputClass="w-full h-[54px] text-sm"
+            :disabled="onGiftCard(service)"
+            :title="onGiftCard(service) ? t('bookingServices.giftCardMinutes', { n: GIFT_CARD_MINUTES }) : undefined"
+            data-testid="service-duration"
             @update:modelValue="() => recalcTimes()"
           />
         </div>
-        <div class="col-span-1 min-w-0" v-if="isShopAdmin">
+        <div class="col-span-1 min-w-0" v-if="isShopAdmin" :inert="locked || undefined" :class="{ 'opacity-60': locked }" data-testid="service-price">
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.price")
           }}</label>
@@ -171,34 +179,52 @@
             mode="currency"
             currency="EUR"
             disabled
-            class="w-full p-inputtext-sm"
-            inputClass="w-full"
+            class="w-full"
+            inputClass="w-full h-[54px] text-sm"
           />
           <InputNumber
             v-else
             v-model="service.price_override"
             mode="currency"
             currency="EUR"
-            class="w-full p-inputtext-sm"
-            inputClass="w-full"
+            class="w-full"
+            inputClass="w-full h-[54px] text-sm"
           />
         </div>
       </div>
 
-      <!-- A shared place (the sauna, the hammam) takes several persons; one
-           row can be for a few of them together. -->
-      <div v-if="placesFor(service.staff_id) > 1" class="mt-4 flex items-center gap-3">
-        <label class="text-xs text-gray-500">{{ t("bookingServices.persons") }}</label>
-        <InputNumber
-          :modelValue="personsOf(service)"
-          :min="1"
-          :max="99"
-          showButtons
-          buttonLayout="horizontal"
-          class="p-inputtext-sm"
-          inputClass="w-12 text-center"
-          data-testid="service-persons"
-          @update:modelValue="(v: number | null) => (service.persons = v || 1)"
+      <!-- The line's room (docs/rooms/ROOMS_PLAN.md): any active room, the
+           first one filled in for a new line. A room is always available
+           while it's active: nothing counts who's in it. Not for the sauna
+           and hammam, still staff members with their own places. -->
+      <div v-if="roomOptionsFor(service)" class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 mb-1" data-testid="service-room">
+        <label class="text-xs text-gray-500 sm:w-20 flex-shrink-0" :for="`service-room-${modelValue.indexOf(service)}`">{{ t("bookingServices.room") }}</label>
+        <Dropdown
+          :inputId="`service-room-${modelValue.indexOf(service)}`"
+          :modelValue="service.room_id ?? null"
+          :options="roomOptionsFor(service)!"
+          optionLabel="label"
+          optionValue="value"
+          :placeholder="t('bookingServices.noRoom')"
+          class="w-full sm:w-72"
+          data-testid="service-room-select"
+          @update:modelValue="(v: string | null) => (service.room_id = v)"
+        />
+      </div>
+
+      <!-- This service's own note, for its staff member (the shop only; the
+           booking's notes are for the whole visit). -->
+      <div class="mt-4">
+        <label class="text-xs text-gray-500 block mb-1" :for="`service-notes-${modelValue.indexOf(service)}`">{{ t("bookingServices.notes") }}</label>
+        <Textarea
+          :id="`service-notes-${modelValue.indexOf(service)}`"
+          v-model="service.notes"
+          rows="2"
+          autoResize
+          maxlength="2000"
+          class="w-full text-sm"
+          :placeholder="t('bookingServices.notesPlaceholder')"
+          data-testid="service-notes"
         />
       </div>
     </div>
@@ -207,6 +233,7 @@
     </draggable>
 
     <button
+      v-if="!locked"
       @click="addService"
       class="group w-full py-3.5 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center gap-2 text-gray-400 font-semibold hover:border-[var(--p-primary-300)] hover:text-[var(--p-primary-600)] hover:bg-[var(--p-primary-50)] transition-all duration-200"
     >
@@ -229,17 +256,22 @@
 </template>
 
 <script setup lang="ts">
+import { clockTime } from "../../utils/format";
 import { formatMoney } from "../../utils/format";
-import { ref, computed, type PropType } from "vue";
+import { ref, computed, watch, onMounted, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
 import { isStaffAvailable, describeWorkingDay } from "../../utils/staffAvailability";
+import { api } from "../../api/http";
+import { useCalendarStore } from "../../stores/calendar";
 import { displayServiceName } from "../../utils/serviceVariations";
 import ServicePickerDialog, { type PickedService } from "./ServicePickerDialog.vue";
 import draggable from "vuedraggable";
 import TimeDropdown from "./TimeDropdown.vue";
 import { pinStartTimes } from "../../utils/serviceSequence";
-import { personsOf, placesOf } from "../../utils/capacity";
+import { splitCombo } from "../../utils/comboSplit";
+import { placeStaffFor } from "../../utils/placeStaff";
+import { GIFT_CARD_MINUTES, isGiftCardStaff } from "../../utils/giftCardStaff";
 const { t } = useI18n();
 const authStore = useAuthStore();
 const isShopAdmin = authStore.isShopAdmin;
@@ -259,9 +291,67 @@ const props = defineProps({
   requireStaff: { type: Boolean, default: true },
   shopMinTime: { type: String, default: "00:00" },
   shopMaxTime: { type: String, default: "23:45" },
+  // A booking paid in full: its services and their prices stay as paid (no
+  // rows added or removed); who, when, how long and where still change.
+  locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["update:modelValue"]);
+
+// --- Rooms (docs/rooms/ROOMS_PLAN.md) ---
+// The shop's rooms, read afresh when the dialog opens and kept in the calendar
+// store, where the calendar's Rooms view and the change summary read them too.
+// A room is always available while it's active (an admin turns one off in
+// Settings); nothing counts who's in it.
+type Room = { id: string; name: string; capacity: number; sort_order: number; is_active: boolean };
+const calendarStore = useCalendarStore();
+const rooms = computed<Room[]>(() => (Array.isArray(calendarStore.rooms) ? calendarStore.rooms : []));
+onMounted(async () => {
+  try {
+    calendarStore.rooms = await api.get("/api/v1/rooms");
+  } catch {
+    // Offline or refused: the rooms the calendar loaded (or none).
+  }
+});
+const activeRooms = computed(() =>
+  rooms.value.filter((r) => r.is_active).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)),
+);
+// The sauna and hammam are still staff members with places of their own.
+const isPlaceRow = (row: any) => Number(props.staff.find((s: any) => String(s.id) === String(row.staff_id))?.capacity) > 1;
+// No room for those, for a time block's row (no service), or when the shop has none.
+const takesRoom = (row: any) => !!row.service_id && !isPlaceRow(row) && activeRooms.value.length > 0;
+
+// "No room", then the active rooms with how many people each takes (for
+// information); an inactive room a line already has stays in its list.
+const roomOptionsFor = (row: any) => {
+  if (!takesRoom(row)) return null;
+  const current = rooms.value.find((r) => !r.is_active && String(r.id) === String(row.room_id));
+  return [
+    { value: null, label: t("bookingServices.noRoom") },
+    ...[...activeRooms.value, ...(current ? [current] : [])].map((r) => ({
+      value: r.id,
+      label: `${r.name} · ${t("bookingServices.roomPeople", { n: r.capacity }, r.capacity)}`,
+    })),
+  ];
+};
+
+// A new line (no room_id at all yet) gets the first active room; a line
+// loaded from a booking keeps what it has, none included. A sauna / hammam
+// line never has one.
+watch(
+  () => [props.modelValue.map((r: any) => `${r.service_id}|${r.staff_id}|${r.room_id === undefined}`), activeRooms.value.length],
+  () => {
+    if (props.locked) return;
+    for (const row of props.modelValue) {
+      if (isPlaceRow(row)) {
+        if (row.room_id) row.room_id = null;
+        continue;
+      }
+      if (row.room_id === undefined && takesRoom(row)) row.room_id = activeRooms.value[0].id;
+    }
+  },
+  { immediate: true },
+);
 
 // null = available; otherwise why not ("time_off" or "outside_hours").
 const staffUnavailableReason = (staffId: any, serviceStart: any, durationMinutes: number) => {
@@ -292,7 +382,6 @@ const overtimeNote = (service: any) => {
     : t("bookingServices.overtimeNoteDayOff");
 };
 
-const placesFor = (staffId: any) => placesOf(props.staff.find((s: any) => String(s.id) === String(staffId)));
 
 const isStaffMissing = (service: any) =>
   props.requireStaff && !!service.service_id && !service.staff_id;
@@ -301,10 +390,7 @@ const isStaffMissing = (service: any) =>
 // the 5-min TimeDropdown) but both write back into the same underlying
 // start_time Date — everything else (recalcTimes, combo splitting, save)
 // keeps working off that single field unchanged.
-const formatTime = (d: Date) => {
-  const date = new Date(d);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-};
+const formatTime = clockTime;
 
 const onDateChange = (service: any, newDate: Date) => {
   const merged = new Date(service.start_time);
@@ -435,49 +521,14 @@ const applyServiceDetails = (
       ? pickedOverride.duration_minutes
       : found.duration_minutes || 60;
 
-    const components = found.combo_components || [];
-    if (components.length > 0) {
-      // The combo keeps its own listed price/duration; each component is
-      // carved out of it rather than added on top, so the original total
-      // stays what was priced/listed for the combo.
-      const componentMinutes = components.reduce(
-        (sum: number, c: any) => sum + (c.duration_minutes || 0),
-        0,
-      );
-      const componentPrice = components.reduce(
-        (sum: number, c: any) => sum + Number(c.price || 0),
-        0,
-      );
-      const remainingMinutes = svc.duration_override - componentMinutes;
-      const remainingPrice = svc.price_override - componentPrice;
-
-      const newBlocks = components.map((c: any) => {
-        return {
-          service_id: c.id,
-          staff_id: c.default_staff_id || null,
-          start_time: svc.start_time,
-          duration_override: c.duration_minutes || 30,
-          price_override: Number(c.price || 0),
-          _autoGenFor: svc.service_id,
-        };
-      });
-
-      if (remainingMinutes <= 0 && remainingPrice <= 0) {
-        // The configured components already account for the combo's entire
-        // own price/duration (e.g. Sport + Χαμαμ: both halves are explicit
-        // components) — there's no real leftover treatment to keep a block
-        // for, so replace the combo row itself with just its components
-        // instead of leaving a degenerate near-zero third block behind.
-        list.splice(index, 1, ...newBlocks);
-      } else {
-        // A genuine remainder is left (e.g. Sport + Sauna: only the sauna
-        // add-on is an explicit component, the base massage stays as this
-        // row's own carved-down price/duration) — keep the combo row for it.
-        svc.duration_override = Math.max(5, remainingMinutes);
-        svc.price_override = Math.max(0, remainingPrice);
-        list.splice(index + 1, 0, ...newBlocks);
-      }
+    if (!found.combo_components?.length) {
+      // A sauna or hammam booked on its own goes on that room's staff member
+      // (left unassigned when the shop has none).
+      const place = placeStaffFor(found.name, props.staff);
+      if (place.matched) svc.staff_id = found.default_staff_id || place.staffId;
     }
+    // A combination becomes one line per part (utils/comboSplit.ts).
+    list.splice(index, 1, ...splitCombo(found, svc, props.staff));
   }
   return list;
 };
@@ -538,11 +589,25 @@ const onServicePicked = (pickedList: PickedService[]) => {
     // overwritten here, including to null, since switching services/
     // variations must never leave a stale variation_name from a previous pick.
     svc.variation_name = picked.variation_name;
+    svc.combo_service_id = null; // a different service: no longer part of a combination
     svc.service_archived = false;
     svc._manualStart = false;
     applyServiceDetails(list, at, { duration_minutes: picked.duration_minutes, price: picked.price });
   });
+  fitGiftCardRows(list);
   recalcTimes(list);
+};
+
+// The gift-card staff member's lines last 10 minutes (utils/giftCardStaff.ts):
+// set when a service is picked for one or a line is moved onto it.
+const onGiftCard = (row: any) => isGiftCardStaff(row?.staff_id, props.staff);
+const fitGiftCardRows = (list: any[]) => {
+  for (const row of list) if (onGiftCard(row)) row.duration_override = GIFT_CARD_MINUTES;
+};
+const onStaffChanged = (row: any) => {
+  if (!onGiftCard(row) || row.duration_override === GIFT_CARD_MINUTES) return;
+  row.duration_override = GIFT_CARD_MINUTES;
+  recalcTimes();
 };
 
 // --- Reordering (drag and drop) ---

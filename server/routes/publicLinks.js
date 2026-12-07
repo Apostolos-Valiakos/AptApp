@@ -2,10 +2,11 @@
 // Moved out of server.js; helpers that still live there are handed over when
 // it mounts this router (see "Area routers" near the end of server.js).
 const express = require("express");
+const { createMailTransport } = require("../domain/mailer");
 const { asyncHandler } = require("../http");
-const crypto = require("crypto");
 const pool = require("../db");
 const { PUBLIC_BASE_URL } = require("../reminderService");
+const { isValidLinkToken } = require("../domain/linkTokens");
 
 module.exports = function publicLinksRouter({
   io,
@@ -14,21 +15,13 @@ module.exports = function publicLinksRouter({
   const router = express.Router();
 
   router.get("/unsubscribe", publicActionLimiter, async (req, res) => {
-    const crypto = require("crypto");
-
     const { id, token } = req.query;
 
     if (!id || !token) {
       return res.status(400).send("Μη έγκυρο αίτημα.");
     }
 
-    // Verify the token matches the ID using your secret
-    const expectedToken = crypto
-      .createHmac("sha256", process.env.JWT_SECRET)
-      .update(id)
-      .digest("hex");
-
-    if (token !== expectedToken) {
+    if (!isValidLinkToken(id, token)) {
       return res.status(403).send("Ο σύνδεσμος είναι άκυρος ή έχει λήξει.");
     }
 
@@ -71,19 +64,7 @@ module.exports = function publicLinksRouter({
 
     // Best-effort notification — the lead is already saved above regardless of email outcome.
     try {
-      const nodemailer = require("nodemailer");
-      const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST,
-        port: process.env.EMAIL_PORT,
-        secure: process.env.EMAIL_PORT == 465,
-        auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASS,
-        },
-        family: 4,
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-      });
+      const transporter = createMailTransport();
 
       await transporter.sendMail({
         from: `"BookFlow" <${process.env.EMAIL_USER}>`,
@@ -112,20 +93,13 @@ module.exports = function publicLinksRouter({
     "/confirm-appointment",
     publicActionLimiter,
     async (req, res) => {
-      const crypto = require("crypto");
       const { id, token } = req.query;
 
       if (!id || !token) {
         return res.status(400).send("Μη έγκυρο αίτημα.");
       }
 
-      // Verify the token matches the Appointment ID
-      const expectedToken = crypto
-        .createHmac("sha256", process.env.JWT_SECRET)
-        .update(id.toString())
-        .digest("hex");
-
-      if (token !== expectedToken) {
+      if (!isValidLinkToken(id, token)) {
         return res.status(403).send("Ο σύνδεσμος είναι άκυρος ή έχει λήξει.");
       }
 

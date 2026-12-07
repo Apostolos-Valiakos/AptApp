@@ -30,6 +30,7 @@
           v-model="method"
           :options="MONEY_METHODS"
           class="w-full"
+          data-testid="refund-method"
         >
           <template #value="slotProps">
             {{ slotProps.value ? methodChoiceLabel(t, slotProps.value) : "" }}
@@ -38,6 +39,11 @@
             {{ methodChoiceLabel(t, slotProps.option) }}
           </template>
         </Dropdown>
+        <!-- What was paid each way, so the refund goes back the way it came in. -->
+        <p v-if="paidWays.length" class="text-xs text-gray-500 mt-1" data-testid="refund-paid-ways">
+          {{ t("refund.paidWays") }}
+          {{ paidWays.map((w) => `${methodChoiceLabel(t, w.method)} ${formatMoney(w.net)}`).join(" · ") }}
+        </p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">{{
@@ -66,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNotify } from "../../composables/useNotify";
 import { MONEY_METHODS, methodChoiceLabel } from "../../utils/paymentMethods";
 import { api, ApiError } from "../../api/http";
 import { formatMoney } from "../../utils/format";
@@ -75,36 +82,42 @@ import { useToast } from "primevue/usetoast";
 
 const { t } = useI18n();
 const toast = useToast();
+const notify = useNotify();
 
 const props = defineProps<{
-  visible: boolean;
   appointmentId: string | null;
   maxRefundable: number;
   ensureSaved?: () => Promise<string | null>;
 }>();
 
 const emit = defineEmits<{
-  "update:visible": [boolean];
   refunded: [any];
 }>();
 
-const visibleModel = computed({
-  get: () => props.visible,
-  set: (v) => emit("update:visible", v),
-});
+const visibleModel = defineModel<boolean>("visible", { default: false });
 
 const amount = ref<number | null>(0);
 const method = ref("cash");
 const reason = ref("");
 const saving = ref(false);
 
+const paidWays = ref<{ method: string; net: number }[]>([]);
+
+// Starts on the way the latest payment was made (usually the one picked by
+// mistake), else cash.
 watch(
-  () => props.visible,
-  (v) => {
+  () => visibleModel.value,
+  async (v) => {
     if (!v) return;
     amount.value = Number(props.maxRefundable) || 0;
     method.value = "cash";
     reason.value = "";
+    paidWays.value = [];
+    if (!props.appointmentId) return;
+    const info = await api.get(`/api/v1/appointments/${props.appointmentId}/payment-methods`).catch(() => null);
+    if (!info || !visibleModel.value) return;
+    paidWays.value = info.methods || [];
+    if (info.last_method) method.value = info.last_method;
   },
 );
 
@@ -141,17 +154,13 @@ const confirm = async () => {
     visibleModel.value = false;
     emit("refunded", {
       new_balance: data.new_balance,
+      payment_status: data.payment_status,
       amount: amount.value,
       method: method.value,
       reason: reason.value,
     });
   } catch (e: any) {
-    toast.add({
-      severity: "error",
-      summary: t("common.error"),
-      detail: e.message,
-      life: 3500,
-    });
+    notify.error(e.message);
   } finally {
     saving.value = false;
   }

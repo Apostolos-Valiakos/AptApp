@@ -16,6 +16,10 @@
         </div>
         <div class="text-base font-bold text-gray-900 leading-snug">{{ clientName }}</div>
         <div v-if="appointment.client_phone" class="text-sm text-gray-500 mt-0.5">{{ appointment.client_phone }}</div>
+        <div v-if="clientNotes" class="mt-2 text-sm" data-testid="hover-client-notes">
+          <div class="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{{ t("common.clientNotes") }}</div>
+          <p class="text-gray-800 whitespace-pre-line break-words line-clamp-3">{{ clientNotes }}</p>
+        </div>
 
         <div class="border-t border-gray-100 my-3"></div>
 
@@ -39,7 +43,10 @@
               <span class="flex-shrink-0 tabular-nums">{{ timeOf(s.start) }}</span>
               <span class="min-w-0">
                 {{ s.service }}
-                <span v-if="s.staff" class="block text-xs font-normal text-gray-500">{{ s.staff }}</span>
+                <span v-if="s.staff || !s.inPlace" class="block text-xs font-normal text-gray-500" data-testid="hover-day-staff-room">{{ [s.staff, s.inPlace ? "" : s.room || t("scheduler.hoverCard.noRoom")].filter(Boolean).join(" · ") }}</span>
+                <span v-if="s.notes" class="block text-xs font-normal italic text-gray-600 whitespace-pre-line" data-testid="hover-service-note">
+                  <i class="pi pi-comment text-[10px] mr-1"></i>{{ s.notes }}
+                </span>
               </span>
             </div>
           </div>
@@ -47,12 +54,33 @@
             <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.service") }}</span>
             <span class="text-gray-900 font-medium">{{ appointment.service_name }}</span>
           </div>
+          <!-- The hovered service's room (docs/rooms/ROOMS_PLAN.md), always:
+               "no room" when it has none. Not for the sauna / hammam, a place
+               of its own. -->
+          <div v-if="!appointment.in_place" class="flex text-sm" data-testid="hover-room">
+            <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.room") }}</span>
+            <span class="font-medium" :class="appointment.room_name ? 'text-gray-900' : 'text-gray-400'">{{ appointment.room_name || t("scheduler.hoverCard.noRoom") }}</span>
+          </div>
+          <!-- The hovered service's own note. -->
+          <div v-if="!otherServicesThatDay && appointment.service_notes" class="flex text-sm" data-testid="hover-service-note">
+            <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.serviceNote") }}</span>
+            <span class="text-gray-700 italic whitespace-pre-line">{{ appointment.service_notes }}</span>
+          </div>
           <div class="flex text-sm items-center">
             <span class="w-24 flex-shrink-0 text-gray-500">{{ t("scheduler.hoverCard.payment") }}</span>
-            <span :class="paymentBadgeClass" class="px-2 py-0.5 rounded-md text-xs font-semibold">
+            <span :class="paymentBadgeClass" class="px-2 py-0.5 rounded-md text-xs font-semibold" data-testid="hover-payment">
               {{ paymentText }}
             </span>
           </div>
+        </div>
+
+        <!-- Booked outside the staff member's working hours (overtime). -->
+        <div
+          v-if="overtimeText"
+          class="mt-3 border-l-4 border-l-amber-400 bg-amber-50 rounded-r-md px-2 py-1 text-sm text-amber-900"
+          data-testid="hover-overtime"
+        >
+          <i class="pi pi-clock text-xs mr-1"></i>{{ overtimeText }}
         </div>
 
         <template v-if="appointmentNotes || internalNotes">
@@ -85,7 +113,11 @@
 </template>
 
 <script setup lang="ts">
+import type { OutsideHours } from "../utils/staffAvailability";
+import { statusDot, statusKey } from "../utils/appointmentStatus";
 import { formatMoney } from "../utils/format";
+import { paymentStatus } from "../utils/money";
+import { useAuthStore } from "../stores/auth";
 import { ref, computed, onMounted, nextTick, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -101,30 +133,30 @@ const positionStyle = ref<Record<string, string>>({ top: "-9999px", left: "-9999
 // Appointment status (new/confirmed/arrived/started/completed/cancelled/no-show)
 // reuses the exact same i18n labels/colors BookingDialog already uses, so the
 // hover card reads consistently with the dialog it's previewing.
-const STATUS_I18N_KEY: Record<string, string> = {
-  new: "new",
-  confirmed: "confirmed",
-  arrived: "arrived",
-  started: "started",
-  completed: "completed",
-  cancelled: "cancelled",
-  "no-show": "noShow",
-  "no-response": "noResponse",
-};
-const STATUS_BAR_COLOR: Record<string, string> = {
-  new: "bg-blue-500",
-  confirmed: "bg-purple-500",
-  arrived: "bg-orange-500",
-  started: "bg-green-500",
-  completed: "bg-gray-500",
-  cancelled: "bg-red-500",
-  "no-show": "bg-red-700",
-  "no-response": "bg-amber-500",
-};
+const statusBarClass = computed(() => statusDot(props.appointment.status));
 
-const statusBarClass = computed(() => STATUS_BAR_COLOR[props.appointment.status] || "bg-gray-400");
+// "Outside working hours: 30 min before 10:00 · schedule 10:00–18:00" (see
+// outsideWorkingHours in utils/staffAvailability.ts).
+const overtimeText = computed(() => {
+  const o = props.appointment.overtime as OutsideHours | null | undefined;
+  if (!o) return "";
+  const k = (key: string, values?: Record<string, unknown>) => t(`scheduler.hoverCard.overtime.${key}`, values || {});
+  if (o.dayOff) return `${k("title")}: ${k("dayOff")}`;
+  const amount = (ms: number) => {
+    const minutes = Math.round(ms / 60000);
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h && m ? k("hoursMinutes", { h, m }) : h ? k("hours", { h }) : k("minutes", { m });
+  };
+  const parts = o.parts.map((p) =>
+    p.kind === "between"
+      ? k("between", { amount: amount(p.to - p.from), from: p.at, to: p.until })
+      : k(p.kind, { amount: amount(p.to - p.from), time: p.at }),
+  );
+  return `${k("title")}: ${parts.join(", ")} · ${k("schedule", { hours: o.schedule })}`;
+});
 const statusHeaderText = computed(() => {
-  const key = STATUS_I18N_KEY[props.appointment.status];
+  const key = props.appointment.status ? statusKey(props.appointment.status) : undefined;
   const label = key ? t(`common.status.${key}`) : props.appointment.status;
   return `${label} ${t("scheduler.hoverCard.appointmentSuffix")}`;
 });
@@ -171,14 +203,36 @@ const durationText = computed(() => {
   return parts.join(" ");
 });
 
-const isPaid = computed(() => props.appointment.payment_status === "paid");
+const clientNotes = computed(() => (props.appointment.client_notes || "").trim());
+
+// What was paid, and the total when it isn't all paid; plain staff see no
+// money, only whether it is paid.
+const authStore = useAuthStore();
+const moneyState = computed(() => {
+  const total = Number(props.appointment.current_appt_total || 0);
+  // A booking marked paid stays paid (as it always read here), even when its
+  // payments don't add up to the total.
+  if (props.appointment.payment_status === "paid") return "paid";
+  if (total <= 0) return "unpaid";
+  return paymentStatus(total, Number(props.appointment.deposit_amount || 0));
+});
 const paymentBadgeClass = computed(() =>
-  isPaid.value ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700",
+  moneyState.value === "paid"
+    ? "bg-green-50 text-green-700"
+    : moneyState.value === "partial"
+      ? "bg-amber-50 text-amber-800"
+      : "bg-red-50 text-red-700",
 );
 const paymentText = computed(() => {
-  const amount = formatMoney(props.appointment.current_appt_total);
-  const label = t(isPaid.value ? "scheduler.hoverCard.paid" : "scheduler.hoverCard.unpaid");
-  return `${label} ${amount}`;
+  const total = formatMoney(props.appointment.current_appt_total);
+  const paid = formatMoney(props.appointment.deposit_amount);
+  if (moneyState.value === "unpaid") {
+    return authStore.isStaff ? t("scheduler.hoverCard.unpaid") : `${t("scheduler.hoverCard.unpaid")} ${total}`;
+  }
+  if (authStore.isStaff) return t("scheduler.hoverCard.paid");
+  return moneyState.value === "paid"
+    ? `${t("scheduler.hoverCard.paid")} ${formatMoney(Math.max(Number(props.appointment.deposit_amount || 0), Number(props.appointment.current_appt_total || 0)))}`
+    : `${t("scheduler.hoverCard.paid")} ${t("common.paidOf", { paid, total })}`;
 });
 
 // When it was booked: date and time when recorded (booked_at, since late

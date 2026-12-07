@@ -5,11 +5,16 @@ const crypto = require("crypto");
 const express = require("express");
 const { MONEY_METHODS } = require("../domain/common");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
+const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
+const { markBooked } = require("../domain/waitlist");
+// A fully paid booking is locked (see checkPaidLock).
+const { PaidLockedError, checkPaidLock, pinPaidState, updatePaidNotes, mayEditPaid, InvalidRoomError, fixGiftCardDurations } = require("../domain/bookings");
 
 module.exports = function appointmentsRouter({
   notForStaff,
   DiscountError,
   MissingStaffError,
+  RepeatedServiceError,
   OfflineConflictError,
   SelfBookingNotAllowedError,
   StaffUnavailableError,
@@ -34,6 +39,8 @@ module.exports = function appointmentsRouter({
   sanitizeClientBookingPayload,
   saveIdempotency,
   settleAmount,
+  notForClients,
+  notRoles,
 }) {
   const router = express.Router();
 
@@ -45,7 +52,10 @@ module.exports = function appointmentsRouter({
       return { status: 422, body: { error: "staff_unavailable", reason: err.reason, staff_id: err.staffId } };
     }
     if (err instanceof MissingStaffError) return { status: 422, body: { error: "staff_required" } };
+    if (err instanceof RepeatedServiceError) return { status: 422, body: { error: "repeated_service", staff_id: err.staffId } };
     if (err instanceof OfflineConflictError) return { status: 409, body: { error: err.code, ...err.details } };
+    if (err instanceof PaidLockedError) return { status: 409, body: { error: "paid_locked" } };
+    if (err instanceof InvalidRoomError) return { status: 422, body: { error: "invalid_room", room_id: err.roomId } };
     return null;
   };
   // Creating also answers a refused client self-booking.
@@ -144,8 +154,9 @@ module.exports = function appointmentsRouter({
           c.first_name, 
           c.last_name, 
           c.phone as client_phone,
+          c.notes as client_notes,
           COALESCE(c.outstanding_balance, 0) as client_outstanding_balance,
-          COALESCE((SELECT SUM(amount) FROM transactions WHERE appointment_id = a.id), 0) as deposit_amount,
+          ${appointmentPaidSql("a.id")} as deposit_amount,
           -- True only on a client's first visit: their earliest booking by its
           -- first service's start (not cancelled / no-show; ties by id). It
           -- powers the "new client" badge on the hover card. The day a
@@ -171,8 +182,7 @@ module.exports = function appointmentsRouter({
             ORDER BY t.created_at DESC LIMIT 1
           ) as gift_card_source_method,
           (
-            COALESCE((SELECT SUM(COALESCE(aps2.price_override, s2.price)) FROM appointment_services aps2 JOIN services s2 ON aps2.service_id = s2.id WHERE aps2.appointment_id = a.id), 0) +
-            COALESCE((SELECT SUM(total_price) FROM product_sales WHERE appointment_id = a.id), 0)
+            ${appointmentCostSql("a.id")}
           ) as total_cost,
           COALESCE((
             SELECT json_agg(json_build_object(
@@ -182,12 +192,18 @@ module.exports = function appointmentsRouter({
               'service_color', s.color_code,
               'category_color', sc.color_code,
               'variation_name', aps.variation_name,
+              'combo_service_id', aps.combo_service_id,
+              'combo_name', cs.name,
               'price', COALESCE(aps.list_price, aps.price_override, s.price),
               'duration_minutes', COALESCE(aps.duration_override, s.duration_minutes),
               'staff_id', aps.staff_id,
               'staff_name', st.name,
               'start_time', aps.start_time,
               'persons', aps.persons,
+              'notes', aps.notes,
+              'room_id', aps.room_id,
+              'room_name', rm.name,
+              'room_color', rm.color,
               'charged', COALESCE(aps.price_override, s.price, 0),
               'paid_with', (SELECT paid_with FROM appointment_service_payments WHERE appointment_service_id = aps.id),
               'hidden', (SELECT json_build_object('cash', hidden_cash, 'card', hidden_card, 'both', hidden_both)
@@ -195,15 +211,21 @@ module.exports = function appointmentsRouter({
             ) ORDER BY aps.start_time ASC)
             FROM appointment_services aps
             LEFT JOIN services s ON aps.service_id = s.id
+            LEFT JOIN services cs ON aps.combo_service_id = cs.id
             LEFT JOIN service_categories sc ON sc.shop_id = s.shop_id AND sc.name = s.category
             LEFT JOIN staff st ON aps.staff_id = st.id
+            LEFT JOIN rooms rm ON rm.id = aps.room_id
             WHERE aps.appointment_id = a.id
           ), '[]') as services,
           COALESCE((
             SELECT json_agg(json_build_object(
               'product_id', ps.inventory_id,
+              'staff_id', ps.staff_id,
               'quantity', ps.quantity,
-              'price', ROUND(COALESCE(ps.list_total, ps.total_price) / NULLIF(ps.quantity, 0), 2)
+              'price', ROUND(COALESCE(ps.list_total, ps.total_price) / NULLIF(ps.quantity, 0), 2),
+              -- The line's own discount (the products tab), with the price above before it.
+              'discount_type', ps.line_discount_type,
+              'discount_value', ps.line_discount_value
             ))
             FROM product_sales ps
             WHERE ps.appointment_id = a.id
@@ -214,7 +236,7 @@ module.exports = function appointmentsRouter({
           SELECT MIN(start_time) AS first_start FROM appointment_services WHERE appointment_id = a.id
         ) fs ON true
         WHERE a.shop_id = $1 ${visibilityClause} ${dateFilter} ${threeMonthClause} ${staffOwnClause}
-        GROUP BY a.id, c.first_name, c.last_name, c.phone, c.outstanding_balance, fs.first_start
+        GROUP BY a.id, c.first_name, c.last_name, c.phone, c.notes, c.outstanding_balance, fs.first_start
         ORDER BY fs.first_start ASC, a.id
       `,
         params,
@@ -228,7 +250,15 @@ module.exports = function appointmentsRouter({
         deposit_amount: parseFloat(row.deposit_amount),
         // Staff-authored notes about a client should never reach the client's
         // own portal view of their own appointment.
-        ...(req.user.role === "client" ? { internal_notes: null, booking_notes: null, products: [] } : {}),
+        ...(req.user.role === "client"
+          ? {
+              internal_notes: null,
+              booking_notes: null,
+              client_notes: null,
+              products: [],
+              services: (row.services || []).map(({ notes, ...svc }) => svc),
+            }
+          : {}),
       }));
 
       res.json(formatted);
@@ -241,6 +271,8 @@ module.exports = function appointmentsRouter({
       if (cached) return { status: cached.response_status, body: cached.response_body };
 
       let bookingPayload = req.body;
+      // Before the overlap and capacity checks, so they see the real length.
+      await fixGiftCardDurations(client, req.shopId, bookingPayload);
       if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
         delete bookingPayload.allow_unavailable;
         delete bookingPayload.allow_overtime;
@@ -270,6 +302,10 @@ module.exports = function appointmentsRouter({
         req.shopId,
       );
 
+      // Booked from the waitlist: that entry is booked now.
+      const waitlistEntryId = req.user.role !== "client" && safeUUID(req.body.waitlist_entry_id);
+      if (waitlistEntryId) await markBooked(client, req.shopId, waitlistEntryId, firstAppointmentId);
+
       let newBalance = 0;
       if (validClientId) {
         newBalance = await recalculateClientBalance(client, validClientId);
@@ -288,17 +324,14 @@ module.exports = function appointmentsRouter({
     res.status(status).json(body);
   }, { log: "Create Appointment Error:", message: "Failed to create appointment", mapError: createBookingError }));
 
-  router.put("/:id", authenticateToken, notForStaff, asyncHandler(async (req, res) => {
+  // Clients never edit an appointment directly — confirm/cancel go through
+  // the dedicated /api/v1/portal/appointments/:id/{confirm,cancel} routes.
+  // Without this, a client JWT could rewrite any appointment in the shop.
+  router.put("/:id", authenticateToken, notForStaff, notRoles(["client"], "forbidden"), asyncHandler(async (req, res) => {
     const { id } = req.params;
     const { scope } = req.query;
     const idempotencyKey = req.headers["idempotency-key"] || null;
 
-    // Clients never edit an appointment directly — confirm/cancel go through
-    // the dedicated /api/v1/portal/appointments/:id/{confirm,cancel} routes.
-    // Without this, a client JWT could rewrite any appointment in the shop.
-    if (req.user.role === "client") {
-      return res.status(403).json({ error: "forbidden" });
-    }
     // Same overrides as on create: only these roles may book outside working
     // hours (allow_overtime) or skip availability checks (allow_unavailable).
     if (!["admin", "super_admin", "frontdesk"].includes(req.user.role)) {
@@ -312,8 +345,18 @@ module.exports = function appointmentsRouter({
 
       const validClientId = safeUUID(req.body.client_id);
       let replacementId = null;
+      // Before the paid lock and the checks, so they see the real length.
+      await fixGiftCardDurations(client, req.shopId, req.body);
 
-      if (scope !== "series") {
+      // A fully paid booking keeps its services, prices, discount, products
+      // and status, unless an admin changes it (checkPaidLock).
+      const lock = scope === "series" ? "free" : await checkPaidLock(client, req.shopId, id, req.body, req.user.role);
+      // Moved, restaffed, given a room or another client: saved as usual, but
+      // it stays as paid as it was.
+      if (lock === "move") req.body = await pinPaidState(client, req.shopId, id, req.body);
+      const paidLock = lock === "move" ? "free" : lock;
+
+      if (scope !== "series" && paidLock === "free") {
         await assertBaseVersion(client, req.shopId, id, req.body);
         await assertNoNewOverlaps(client, req.shopId, req.body, id);
         await assertCapacity(client, req.shopId, req.body, id);
@@ -385,6 +428,9 @@ module.exports = function appointmentsRouter({
             req.shopId,
           );
         }
+      } else if (paidLock === "notes") {
+        await assertBaseVersion(client, req.shopId, id, req.body);
+        await updatePaidNotes(client, id, req.shopId, req.body);
       } else {
         // === Case 3: Single Update ===
         await performSingleUpdate(client, id, req.shopId, req.body);
@@ -423,8 +469,7 @@ module.exports = function appointmentsRouter({
   // portal's own cancel endpoint, plus releasing any redeemed package visit
   // (the portal one doesn't — a pre-existing gap there, left alone since the
   // client portal is a separate, not-yet-shipped feature).
-  router.post("/:id/cancel", authenticateToken, notForStaff, asyncHandler(async (req, res) => {
-    if (req.user.role === "client") return res.status(403).json({ error: "Forbidden" });
+  router.post("/:id/cancel", authenticateToken, notForStaff, notForClients, asyncHandler(async (req, res) => {
     const { id } = req.params;
     const newBalance = await withTransaction(async (client) => {
       const check = await client.query(
@@ -480,7 +525,7 @@ module.exports = function appointmentsRouter({
               (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id),
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object(
-                         'service', s.name, 'variation', aps.variation_name, 'staff', st.name,
+                         'service', s.name, 'variation', aps.variation_name, 'staff', st.name, 'room', rm.name,
                          'start_time', aps.start_time,
                          'duration_minutes', COALESCE(aps.duration_override, s.duration_minutes),
                          'price', COALESCE(aps.price_override, s.price, 0)
@@ -488,6 +533,7 @@ module.exports = function appointmentsRouter({
                 FROM appointment_services aps
                 LEFT JOIN services s ON s.id = aps.service_id
                 LEFT JOIN staff st ON st.id = aps.staff_id
+                LEFT JOIN rooms rm ON rm.id = aps.room_id
                 WHERE aps.appointment_id = a.id), '[]'::jsonb),
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('product', p.name, 'quantity', ps.quantity, 'price', ps.total_price))
@@ -496,10 +542,7 @@ module.exports = function appointmentsRouter({
                 LEFT JOIN products p ON p.id = pi.product_id
                 WHERE ps.appointment_id = a.id), '[]'::jsonb),
               GREATEST(0,
-                COALESCE((SELECT SUM(COALESCE(aps.price_override, s.price, 0))
-                          FROM appointment_services aps LEFT JOIN services s ON s.id = aps.service_id
-                          WHERE aps.appointment_id = a.id), 0)
-                + COALESCE((SELECT SUM(total_price) FROM product_sales WHERE appointment_id = a.id), 0)),
+                ${appointmentCostSql("a.id")}),
               a.internal_notes, a.booking_notes, a.booked_at,
               $3, $4, $5
        FROM appointments a
@@ -605,13 +648,31 @@ module.exports = function appointmentsRouter({
       const s1 = q1.rows;
       const s2 = q2.rows;
 
+      // A swap moves staff and times, which a paid booking may change, but
+      // also each line's price and variation, which it may not: front desk
+      // swaps a paid booking only when those are the same on both sides.
+      if (!mayEditPaid(req.user.role)) {
+        const paid = await client.query(
+          "SELECT 1 FROM appointments WHERE id = ANY($1::uuid[]) AND shop_id = $2 AND payment_status = 'paid' LIMIT 1",
+          [[appointment1_id, appointment2_id], req.shopId],
+        );
+        const cents = (v) => (v == null ? null : Math.round(Number(v) * 100));
+        const samePaid =
+          s1.length === s2.length &&
+          s1.every((a, i) => {
+            const b = s2[i];
+            return cents(a.price_override) === cents(b.price_override) && cents(a.list_price) === cents(b.list_price) && (a.variation_name || null) === (b.variation_name || null);
+          });
+        if (paid.rows.length && !samePaid) throw new HttpError(409, { error: "paid_locked" });
+      }
+
       for (let i = 0; i < s1.length && i < s2.length; i++) {
         // variation_name travels with the rest of the swapped bundle (same
         // reasoning as list_price/price_override/duration_override above) —
         // service_id doesn't change, only which appointment this row's
         // time/price/duration/variation is now attached to.
         await client.query(
-          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7 WHERE id=$5`,
+          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8, room_id=$9 WHERE id=$5`,
           [
             s2[i].start_time,
             s2[i].staff_id,
@@ -620,10 +681,12 @@ module.exports = function appointmentsRouter({
             s1[i].id,
             s2[i].list_price,
             s2[i].variation_name,
+            s2[i].combo_service_id,
+            s2[i].room_id,
           ],
         );
         await client.query(
-          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7 WHERE id=$5`,
+          `UPDATE appointment_services SET start_time=$1, staff_id=$2, duration_override=$3, price_override=$4, list_price=$6, variation_name=$7, combo_service_id=$8, room_id=$9 WHERE id=$5`,
           [
             s1[i].start_time,
             s1[i].staff_id,
@@ -632,6 +695,8 @@ module.exports = function appointmentsRouter({
             s2[i].id,
             s1[i].list_price,
             s1[i].variation_name,
+            s1[i].combo_service_id,
+            s1[i].room_id,
           ],
         );
       }
@@ -647,10 +712,8 @@ module.exports = function appointmentsRouter({
     const result = await withTransaction(async (db) => {
       const apptRes = await db.query(
         `SELECT a.id, a.client_id,
-                COALESCE((SELECT SUM(COALESCE(aps.price_override, s.price)) FROM appointment_services aps
-                          JOIN services s ON s.id = aps.service_id WHERE aps.appointment_id = a.id), 0)
-                  + COALESCE((SELECT SUM(total_price) FROM product_sales WHERE appointment_id = a.id), 0) AS cost,
-                COALESCE((SELECT SUM(amount) FROM transactions WHERE appointment_id = a.id), 0) AS paid
+                ${appointmentCostSql("a.id")} AS cost,
+                ${appointmentPaidSql("a.id")} AS paid
          FROM appointments a
          WHERE a.id = $1 AND a.shop_id = $2 AND a.status <> 'cancelled'
          FOR UPDATE OF a`,
@@ -681,6 +744,53 @@ module.exports = function appointmentsRouter({
     res.json(result);
   }, { log: "Resolve appointment debt error:" }));
 
+  // After money is taken back or moved, the booking's stored "paid" state
+  // follows what its payments now add up to (the calendar's hover card and the
+  // client portal read it): paid in full, part of it, or nothing. Its status
+  // (completed etc.) is left alone. Answers the new state and the net paid.
+  const refreshPaymentState = async (client, id) => {
+    const { rows } = await client.query(
+      `SELECT ${appointmentCostSql("$1")} AS cost, ${appointmentPaidSql("$1")} AS paid`,
+      [id],
+    );
+    const cost = round2(Number(rows[0].cost));
+    const paid = round2(Number(rows[0].paid));
+    const state = paid <= 0.005 ? "unpaid" : paid >= cost - 0.01 ? "paid" : "partial";
+    await client.query(
+      "UPDATE appointments SET payment_status = $1, deposit_amount = $2, updated_at = NOW() WHERE id = $3",
+      [state, Math.max(0, paid), id],
+    );
+    return { payment_status: state, net_paid: paid };
+  };
+
+  // What was paid on a booking by each way of paying, net of refunds, and the
+  // way of its latest payment still standing: the refund and "change the way
+  // of paying" dialogs start on it, since that's usually the one picked wrong.
+  router.get(
+    "/:id/payment-methods",
+    authenticateToken,
+    asyncHandler(async (req, res) => {
+      if (!canSellExtras(req.user)) return res.status(403).json({ error: "Not authorized" });
+      const id = safeUUID(req.params.id);
+      if (!id) return res.status(404).json({ error: "Appointment not found" });
+      const found = await pool.query("SELECT 1 FROM appointments WHERE id = $1 AND shop_id = $2", [id, req.shopId]);
+      if (!found.rows.length) return res.status(404).json({ error: "Appointment not found" });
+      const { rows } = await pool.query(
+        `SELECT payment_method AS method, ROUND(SUM(amount), 2)::float AS net,
+                MAX(created_at) FILTER (WHERE amount > 0) AS last_paid_at
+         FROM transactions WHERE appointment_id = $1 AND payment_method = ANY($2)
+         GROUP BY payment_method`,
+        [id, MONEY_METHODS],
+      );
+      const standing = rows.filter((r) => r.net > 0.005);
+      const last = [...standing].sort((a, b) => new Date(b.last_paid_at) - new Date(a.last_paid_at))[0];
+      res.json({
+        methods: standing.map((r) => ({ method: r.method, net: r.net })),
+        last_method: last?.method || null,
+      });
+    }),
+  );
+
   // A refund is an ordinary negative-amount transaction — every revenue/debt/
   // balance query already sums `amount`, so this nets out correctly everywhere
   // (Financials, Daily Report, client balance) with no other changes needed.
@@ -704,9 +814,9 @@ module.exports = function appointmentsRouter({
         return res.status(400).json({ error: "A reason is required" });
       }
 
-      const newBalance = await withTransaction(async (client) => {
+      const result = await withTransaction(async (client) => {
         const apptRes = await client.query(
-          `SELECT client_id FROM appointments WHERE id = $1 AND shop_id = $2`,
+          `SELECT client_id FROM appointments WHERE id = $1 AND shop_id = $2 FOR UPDATE`,
           [id, req.shopId],
         );
         if (apptRes.rows.length === 0) throw new HttpError(404, { error: "Appointment not found" });
@@ -730,9 +840,68 @@ module.exports = function appointmentsRouter({
           [id, clientId, -refundAmount, payment_method, reason.trim(), req.user.username, req.shopId],
         );
 
-        return clientId ? await recalculateClientBalance(client, clientId) : 0;
+        const state = await refreshPaymentState(client, id);
+        const newBalance = clientId ? await recalculateClientBalance(client, clientId) : 0;
+        return { ...state, new_balance: newBalance };
       });
-      res.json({ success: true, new_balance: newBalance });
+      res.json({ success: true, ...result });
+    }),
+  );
+
+  // A payment recorded the wrong way (card instead of cash, say) is moved to
+  // the right one in one step: a refund the wrong way and the same amount paid
+  // the right way, together, with the same reason on both. What the booking
+  // was paid in all doesn't change; the daily report and the cash/card
+  // filters then count it the right way.
+  router.post(
+    "/:id/change-payment-method",
+    authenticateToken,
+    asyncHandler(async (req, res) => {
+      if (!canSellExtras(req.user)) {
+        return res.status(403).json({ error: "Not authorized to change payments" });
+      }
+      const id = safeUUID(req.params.id);
+      if (!id) return res.status(404).json({ error: "Appointment not found" });
+      const { from_method, to_method, note } = req.body;
+      const amount = round2(Number(req.body.amount));
+      if (!amount || amount <= 0) return res.status(400).json({ error: "amount must be a positive number" });
+      if (!MONEY_METHODS.includes(from_method) || !MONEY_METHODS.includes(to_method) || from_method === to_method) {
+        return res.status(400).json({ error: "Invalid payment methods" });
+      }
+
+      const result = await withTransaction(async (client) => {
+        const apptRes = await client.query(
+          "SELECT client_id FROM appointments WHERE id = $1 AND shop_id = $2 FOR UPDATE",
+          [id, req.shopId],
+        );
+        if (apptRes.rows.length === 0) throw new HttpError(404, { error: "Appointment not found" });
+        const clientId = apptRes.rows[0].client_id;
+        // Only what was really paid the wrong way can move.
+        const { rows } = await client.query(
+          "SELECT COALESCE(SUM(amount), 0) AS net FROM transactions WHERE appointment_id = $1 AND payment_method = $2",
+          [id, from_method],
+        );
+        const paidThatWay = round2(Number(rows[0].net));
+        if (amount > paidThatWay + 0.001) {
+          throw new HttpError(400, { error: "exceeds_paid_with_method", paid: paidThatWay });
+        }
+        // Stored as text for the reports and logs, in the shop's language.
+        const NAMES = { cash: "Μετρητά", CASH: "CASH", card: "Κάρτα", "bank-transfer": "Τραπεζική μεταφορά" };
+        const reason = `Αλλαγή τρόπου πληρωμής: ${NAMES[from_method]} → ${NAMES[to_method]}${note?.trim() ? ` · ${note.trim()}` : ""}`;
+        const insert = (value, method, type) =>
+          client.query(
+            `INSERT INTO transactions
+              (appointment_id, client_id, amount, payment_method, transaction_type, reason, created_by_user_id, shop_id, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+            [id, clientId, value, method, type, reason, req.user.username, req.shopId],
+          );
+        await insert(-amount, from_method, "refund");
+        await insert(amount, to_method, "payment");
+        const state = await refreshPaymentState(client, id);
+        const newBalance = clientId ? await recalculateClientBalance(client, clientId) : 0;
+        return { ...state, new_balance: newBalance };
+      });
+      res.json({ success: true, ...result });
     }),
   );
 
@@ -817,7 +986,9 @@ module.exports = function appointmentsRouter({
             );
           }
           await client.query(
-            `UPDATE product_sales SET list_total = total_price WHERE appointment_id = ANY($1)`,
+            // The products' prices become what they were charged: their own
+            // discounts are in that already.
+            `UPDATE product_sales SET list_total = total_price, line_discount_type = NULL, line_discount_value = NULL WHERE appointment_id = ANY($1)`,
             [ids],
           );
         }
@@ -871,7 +1042,7 @@ module.exports = function appointmentsRouter({
           [id],
         );
         const updatedProducts = await client.query(
-          `SELECT inventory_id AS product_id, quantity, ROUND(total_price / NULLIF(quantity, 0), 2) AS price
+          `SELECT inventory_id AS product_id, staff_id, quantity, ROUND(total_price / NULLIF(quantity, 0), 2) AS price
            FROM product_sales WHERE appointment_id = $1`,
           [id],
         );
@@ -893,8 +1064,7 @@ module.exports = function appointmentsRouter({
   );
 
   // Use one visit of a package for a service line of this appointment.
-  router.post("/:id/package-redemptions", authenticateToken, notForStaff, asyncHandler(async (req, res) => {
-    if (req.user.role === "client") return res.status(403).json({ error: "Forbidden" });
+  router.post("/:id/package-redemptions", authenticateToken, notForStaff, notForClients, asyncHandler(async (req, res) => {
     const packageId = safeUUID(req.body.client_package_id);
     if (!packageId) return res.status(400).json({ error: "client_package_id is required" });
     const result = await withTransaction(async (client) => {
@@ -947,9 +1117,8 @@ module.exports = function appointmentsRouter({
 
       const totals = await client.query(
         `SELECT
-           COALESCE((SELECT SUM(price_override) FROM appointment_services WHERE appointment_id = $1), 0)
-           + COALESCE((SELECT SUM(total_price) FROM product_sales WHERE appointment_id = $1), 0) AS total_price,
-           COALESCE((SELECT SUM(amount) FROM transactions WHERE appointment_id = $1), 0) AS paid`,
+           ${appointmentCostSql("$1")} AS total_price,
+           ${appointmentPaidSql("$1")} AS paid`,
         [appt.id],
       );
       const fullyPaid = Number(totals.rows[0].paid) >= Number(totals.rows[0].total_price) - 0.01;

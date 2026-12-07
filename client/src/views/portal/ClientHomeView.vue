@@ -141,8 +141,16 @@
             })
           }}
         </div>
-        <div class="text-sm font-medium mt-1">
-          {{ nextAppointment.service_names }}
+        <div class="text-sm font-medium mt-1 flex justify-between gap-2">
+          <span>
+            {{ nextAppointment.service_names }}
+            <span v-if="variationLine(nextAppointment.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(nextAppointment.services_paid) }}</span>
+          </span>
+          <PaidAmount
+            :paid="nextAppointment.paid"
+            :total="Number(nextAppointment.total_service_price || 0) + Number(nextAppointment.total_product_price || 0)"
+            class="text-xs"
+          />
         </div>
         <div
           v-if="nextAppointment.staff_names"
@@ -158,21 +166,21 @@
 
 <script setup lang="ts">
 import { api } from "../../api/http";
+import { variationLine } from "../../utils/serviceVariations";
+import PaidAmount from "../../components/PaidAmount.vue";
 import { ref, computed, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
-import { useToast } from "primevue/usetoast";
 import { usePushNotifications } from "../../composables/usePushNotifications";
 import { useAuthStore } from "../../stores/auth";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
-const toast = useToast();
 const {
   isSupported: pushSupported,
   availableHere: pushAvailableHere,
   permission: pushPermission,
-  subscribe: subscribeToPush,
+  enable: handleEnableNotifications,
 } = usePushNotifications();
 
 const showNotificationsCard = computed(
@@ -182,18 +190,6 @@ const showNotificationsCard = computed(
     pushAvailableHere,
 );
 
-const handleEnableNotifications = async () => {
-  const result = await subscribeToPush();
-  if (result === "subscribed") {
-    toast.add({ severity: "success", detail: t("portal.notifications.enabledToast"), life: 3000 });
-  } else if (typeof result === "object" && result.error) {
-    toast.add({
-      severity: "error",
-      detail: t("portal.notifications.errorToast", { reason: result.error }),
-      life: 6000,
-    });
-  }
-};
 
 const loading = ref(true);
 const activeContest = ref<any>(null);

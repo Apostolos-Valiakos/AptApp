@@ -30,6 +30,9 @@
           <div class="min-w-0">
             <div lang="el" class="font-semibold text-gray-900 truncate uppercase">{{ option.full_name }}</div>
             <div class="text-xs text-gray-500 truncate">{{ option.phone || option.email || "" }}</div>
+            <div v-if="option.notes" class="text-xs text-amber-700 truncate" :title="option.notes" data-testid="client-option-notes">
+              <i class="pi pi-file-edit text-[10px] mr-1"></i>{{ option.notes }}
+            </div>
           </div>
         </div>
       </template>
@@ -40,18 +43,14 @@
 
 <script setup lang="ts">
 import { api } from "../api/http";
-import { ref, computed } from "vue";
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { avatarColor, initials } from "../utils/avatar";
 
 const { t } = useI18n();
-const props = defineProps<{ visible: boolean }>();
-const emit = defineEmits<{ "update:visible": [boolean]; select: [any] }>();
+const emit = defineEmits<{ select: [any] }>();
 
-const visibleModel = computed({
-  get: () => props.visible,
-  set: (v) => emit("update:visible", v),
-});
+const visibleModel = defineModel<boolean>("visible", { default: false });
 
 const selected = ref<any>(null);
 const suggestions = ref<any[]>([]);

@@ -3,6 +3,7 @@
     class="min-h-screen bg-[var(--p-primary-100)] dark:bg-[var(--p-primary-100)] transition-colors duration-300"
   >
     <nav
+      v-if="!isBarePage"
       class="sticky top-0 z-50 bg-gradient-to-r from-[var(--p-primary-color)] to-[var(--p-primary-600)] shadow-md"
     >
       <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -10,7 +11,7 @@
           <div class="flex items-center min-w-0 flex-1">
             <div
               class="flex-shrink-0 flex items-center mr-3 lg:mr-5 group cursor-pointer"
-              @click="router.push('/')"
+              @click="goHome"
             >
               <div
                 class="w-7 h-7 bg-white rounded-lg flex items-center justify-center shadow-sm transition-transform group-hover:rotate-12"
@@ -92,7 +93,7 @@
 
             <button
               @click="mobileMenuOpen = !mobileMenuOpen"
-              class="md:hidden p-1.5 rounded-lg text-white hover:bg-white/10"
+              class="md:hidden w-10 h-10 flex items-center justify-center rounded-lg text-white hover:bg-white/10"
             >
               <i
                 :class="mobileMenuOpen ? 'pi pi-times' : 'pi pi-bars'"
@@ -263,9 +264,9 @@
 
     <main
       :class="[
-        isFullWidthPage
+        isFullWidthPage || isBarePage
           ? 'w-full'
-          : 'max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8',
+          : 'max-w-7xl mx-auto pt-8 pb-24 sm:pb-8 px-4 sm:px-6 lg:px-8',
       ]"
     >
       <router-view />
@@ -276,6 +277,8 @@
 </template>
 
 <script setup lang="ts">
+import { useNotify } from "../composables/useNotify";
+import { useLocaleToggle } from "../composables/useLocaleToggle";
 import { api, ApiError } from "../api/http";
 import { ref, onMounted, onUnmounted, watch, computed, nextTick, defineAsyncComponent } from "vue";
 import { useRouter, useRoute } from "vue-router";
@@ -308,6 +311,7 @@ const authStore = useAuthStore();
 const chatStore = useChatStore();
 const settingsStore = useSettingsStore();
 const toast = useToast();
+const notify = useNotify();
 const mobileMenuOpen = ref(false);
 const { t, locale } = useI18n();
 
@@ -446,16 +450,9 @@ const navItems = computed(() => [
   },
 ]);
 
-const toggleLocale = () => {
-  const next = locale.value === "el" ? "en" : "el";
-  locale.value = next;
-  localStorage.setItem("locale", next);
-};
+const toggleLocale = useLocaleToggle();
 
-const isShopAdmin = computed(() => {
-  const role = authStore.user?.role;
-  return role === "admin" || role === "super_admin" || role === "frontdesk";
-});
+const isShopAdmin = computed(() => authStore.isShopAdmin);
 const isAnalyticsAllowed = computed(() => authStore.isAnalyticsAllowed);
 const isClient = computed(() => authStore.isClient);
 
@@ -470,7 +467,7 @@ const visibleNavItems = computed(() => {
     if (item.frontdeskOnly && authStore.user?.role !== "frontdesk") return false;
     if (item.hideFromAdmin && isAnalyticsAllowed.value) return false;
     if (item.platformOnly && !authStore.isOwner) return false;
-    if (item.hideFromStaff && authStore.user?.role === "staff") return false;
+    if (item.hideFromStaff && authStore.isStaff) return false;
 
     return true;
   });
@@ -514,6 +511,16 @@ let navResizeObserver: ResizeObserver | null = null;
 watch(() => [visibleNavItems.value.length, locale.value], fitNavLinks);
 
 const isFullWidthPage = computed(() => route.path.includes("/app/scheduler"));
+// Pages with their own full-screen design (the login, styled like the public
+// home page) — no app top bar, no padding.
+const isBarePage = computed(() => !!route.meta.bare);
+
+// Logged-in users stay in the app; "/" is the public home page.
+const goHome = () =>
+  router.push(
+    !authStore.isAuthenticated ? "/" : authStore.isClient ? "/portal/home" : "/app/scheduler",
+  );
+
 const logoutAndClear = useLogout();
 const logout = async () => {
   mobileMenuOpen.value = false;
@@ -527,9 +534,7 @@ const handleExitImpersonation = () => {
 
 // --- Ctrl+1: hide cash/gift-card revenue (global — works on any authenticated page) ---
 const isSuperAdmin = computed(() => authStore.user?.role === "super_admin");
-const isAdminOrAbove = computed(
-  () => authStore.user?.role === "admin" || authStore.user?.role === "super_admin",
-);
+const isAdminOrAbove = computed(() => authStore.isAnalyticsAllowed);
 
 // Admin/super_admin: persists + broadcasts shop-wide via the server, which
 // enforces who's allowed to change a currently-locked filter (an admin's
@@ -549,7 +554,7 @@ const toggleCashFilterAsAdmin = async () => {
     settingsStore.setHideCashPaid(newHidden);
     settingsStore.setCashLockedByShop(data.hidden, data.lockedBy);
   } catch {
-    toast.add({ severity: "error", summary: t("common.error"), detail: t("booking.toast.networkError"), life: 3000 });
+    notify.error(t("booking.toast.networkError"));
   }
 };
 
@@ -629,8 +634,7 @@ onMounted(() => {
 
   window.addEventListener("keydown", handleKeydown);
   if (authStore.isAuthenticated && !authStore.isClient) {
-    const token = localStorage.getItem("token");
-    if (token) chatStore.connect(token);
+    if (authStore.token) chatStore.connect(authStore.token);
   }
 
   resyncFilterState();

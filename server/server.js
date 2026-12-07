@@ -22,8 +22,8 @@ const { recalculateClientBalance, recalculateAllClientBalances } = require("./do
 const { checkIdempotency, saveIdempotency } = require("./domain/idempotency");
 const { releasePackageUsage, loadClientPackages } = require("./domain/packages");
 const { parseDebtResolution, settleAmount } = require("./domain/debts");
-const { StaffUnavailableError, MissingStaffError, getGroupDetails, DiscountError, createAppointmentSeries, performSingleUpdate, SelfBookingNotAllowedError, sanitizeClientBookingPayload, OfflineConflictError, assertCapacity, assertNoNewOverlaps, assertBaseVersion } = require("./domain/bookings");
-const { forceLogoutCache, userRevokedCache, revokeUserSessions, isSessionToken, authenticateToken, requireAnalyticsAccess, notForClients, notForStaff, requireShopAdminAccess, isAdminRole, canSellExtras, isReauthed, requireReauth, requireSensitiveAccess, signReauth } = require("./middleware/auth");
+const { StaffUnavailableError, MissingStaffError, RepeatedServiceError, getGroupDetails, DiscountError, createAppointmentSeries, performSingleUpdate, SelfBookingNotAllowedError, sanitizeClientBookingPayload, OfflineConflictError, assertCapacity, assertNoNewOverlaps, assertBaseVersion } = require("./domain/bookings");
+const { forceLogoutCache, userRevokedCache, revokeUserSessions, isSessionToken, authenticateToken, requireAnalyticsAccess, notForClients, notForStaff, requireShopAdminAccess, onlyRoles, notRoles, onlyAdmins, onlySuperAdmins, onlyOwner, onlyClients, ownClientOnly, isAdminRole, canSellExtras, isReauthed, requireSensitiveAccess, signReauth } = require("./middleware/auth");
 const path = require("path");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -132,6 +132,18 @@ app.use(CALENDAR_WRITE_PATHS, (req, res, next) => {
   next();
 });
 
+// The waitlist changed (an entry added, changed, removed, or a freed time
+// dismissed): the front desk's waitlist buttons reload. Cancellations reach
+// them through "appointments:changed".
+app.use("/api/v1/waitlist", (req, res, next) => {
+  if (req.method !== "GET") {
+    res.on("finish", () => {
+      if (res.statusCode < 300 && req.shopId) io.to(`shop:${req.shopId}`).emit("waitlist:changed");
+    });
+  }
+  next();
+});
+
 // ==================== HEALTH CHECK ====================
 // Used by the Docker healthcheck and external uptime monitoring.
 // Deliberately unauthenticated (monitors won't have a JWT) and does a real
@@ -143,6 +155,37 @@ app.get("/health", async (req, res) => {
     res.status(200).json({ status: "ok" });
   } catch (err) {
     res.status(503).json({ status: "error", error: err.message });
+  }
+});
+
+// ==================== PUBLIC PRICES ====================
+// Read-only price list for the public home page (landing/), so its prices
+// follow the app. No auth; only names, prices and durations of active
+// services (and their variations) of the site's shop — PUBLIC_SHOP_ID, by
+// default the Pure Spa shop. Cached briefly since every visitor asks.
+const PUBLIC_SHOP_ID = process.env.PUBLIC_SHOP_ID || "00000000-0000-0000-0000-000000000001";
+let publicPricesCache = { at: 0, body: null };
+app.get("/api/v1/public/prices", async (req, res) => {
+  try {
+    if (!publicPricesCache.body || Date.now() - publicPricesCache.at > 60000) {
+      const { rows } = await pool.query(
+        `SELECT s.name, s.price::float AS price, s.duration_minutes,
+                COALESCE((SELECT json_agg(json_build_object('name', v.name, 'price', v.price::float,
+                                                            'duration_minutes', v.duration_minutes)
+                                          ORDER BY v.sort_order)
+                          FROM service_variations v WHERE v.service_id = s.id), '[]') AS variations
+         FROM services s
+         WHERE s.shop_id = $1 AND s.is_active = true
+         ORDER BY s.name`,
+        [PUBLIC_SHOP_ID],
+      );
+      publicPricesCache = { at: Date.now(), body: rows };
+    }
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json(publicPricesCache.body);
+  } catch (err) {
+    console.error("Public prices error:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -193,16 +236,30 @@ app.get("/manifest.webmanifest", async (req, res) => {
 
 // APP_DIST_PATH: another build folder (the browser tests use client/dist).
 const distPath = process.env.APP_DIST_PATH || path.join(__dirname, "../dist");
+// Public home page: a separately built static site (landing/, a Next.js static
+// export) served at "/", with its files under /_next and /sites. Everything
+// else stays the Vue app. If the page hasn't been built, "/" falls through to
+// the Vue app's own home page.
+const landingPath = path.join(__dirname, "../landing/out");
+const landingIndex = path.join(landingPath, "index.html");
+app.get("/", (req, res, next) => {
+  if (!fs.existsSync(landingIndex)) return next();
+  res.setHeader("Cache-Control", "no-cache");
+  res.sendFile(landingIndex);
+});
 // Caching: build files carry a hash in their name that changes with every
-// build, so browsers can keep them for a year without asking again;
-// index.html never (so a refresh after a rebuild always gets the new names).
+// build, so browsers can keep them for a year without asking again; the home
+// page's photos and videos for a week; index.html never (so a refresh after a
+// rebuild always gets the new file names).
 const noCacheIndex = (res) => res.setHeader("Cache-Control", "no-cache");
 const ONE_YEAR_IMMUTABLE = "public, max-age=31536000, immutable";
 const cacheHeaders = (res, filePath) => {
   const p = filePath.split(path.sep).join("/");
   if (p.endsWith(".html")) noCacheIndex(res);
-  else if (p.includes("/assets/")) res.setHeader("Cache-Control", ONE_YEAR_IMMUTABLE);
+  else if (p.includes("/_next/static/") || p.includes("/assets/")) res.setHeader("Cache-Control", ONE_YEAR_IMMUTABLE);
+  else if (p.includes("/sites/pure/")) res.setHeader("Cache-Control", "public, max-age=604800");
 };
+app.use(express.static(landingPath, { index: false, setHeaders: cacheHeaders }));
 app.use(express.static(distPath, { setHeaders: cacheHeaders }));
 const dbFileStorage = multer.memoryStorage();
 const dbFileUpload = multer({
@@ -293,7 +350,10 @@ const atStartup = async () => {
       userRevokedCache.set(u.id, new Date(u.sessions_revoked_at).getTime());
     }
   } catch (err) {
+    // Not started without them: without the revoked-session cache a restart
+    // would let revoked logins back in.
     console.error("Failed to run the startup steps:", err);
+    throw err;
   }
 };
 
@@ -307,6 +367,7 @@ app.use(
     notForStaff,
     DiscountError,
     MissingStaffError,
+    RepeatedServiceError,
     OfflineConflictError,
     SelfBookingNotAllowedError,
     StaffUnavailableError,
@@ -331,6 +392,8 @@ app.use(
     sanitizeClientBookingPayload,
     saveIdempotency,
     settleAmount,
+    notForClients,
+    notRoles,
   }),
 );
 app.use(
@@ -363,6 +426,9 @@ app.use(
     safeUUID,
     saveIdempotency,
     walkInClientRow,
+    notForClients,
+    onlyAdmins,
+    ownClientOnly,
   }),
 );
 
@@ -408,6 +474,7 @@ app.use(
     authenticateToken,
     io,
     revokeUserSessions,
+    onlyOwner,
   }),
 );
 app.use(
@@ -434,6 +501,8 @@ app.use(
     requireAnalyticsAccess,
     requireShopAdminAccess,
     TIME_HHMM,
+    onlyAdmins,
+    onlySuperAdmins,
   }),
 );
 app.use(
@@ -458,6 +527,7 @@ app.use(
   require("./routes/portal")({
     authenticateToken,
     safeUUID,
+    onlyClients,
   }),
 );
 app.use(
@@ -466,6 +536,7 @@ app.use(
     authenticateToken,
     canSellExtras,
     notForClients,
+    onlyAdmins,
   }),
 );
 app.use(
@@ -474,6 +545,7 @@ app.use(
     authenticateToken,
     loadClientPackages,
     notForClients,
+    requireShopAdminAccess,
   }),
 );
 app.use(
@@ -509,9 +581,28 @@ app.use(
 );
 app.use(
   "/api/v1",
+  require("./routes/bonus")({
+    authenticateToken,
+    requireAnalyticsAccess,
+    requireSensitiveAccess,
+    requireShopAdminAccess,
+    safeUUID,
+  }),
+);
+app.use(
+  "/api/v1",
   require("./routes/exercises")({
     authenticateToken,
     notForClients,
+    onlyRoles,
+  }),
+);
+app.use(
+  "/api/v1",
+  require("./routes/waitlist")({
+    authenticateToken,
+    requireShopAdminAccess,
+    safeUUID,
   }),
 );
 app.use(
@@ -520,6 +611,7 @@ app.use(
     authenticateToken,
     dbFileUpload,
     notForClients,
+    onlyAdmins,
   }),
 );
 app.use(
@@ -529,6 +621,8 @@ app.use(
     publicActionLimiter,
   }),
 );
+// The shop's rooms (docs/rooms/ROOMS_PLAN.md).
+app.use("/api/v1", require("./routes/rooms")({ authenticateToken, pool, safeUUID }));
 app.use(
   "/api/v1",
   require("./routes/debts")({
@@ -547,22 +641,21 @@ app.get(/(.*)/, (req, res) => {
   }
   // A missing build file (e.g. from a tab opened before a rebuild) must fail
   // as a real 404, not come back as index.html, so the app can reload itself.
-  if (req.path.startsWith("/assets/")) {
+  if (req.path.startsWith("/assets/") || req.path.startsWith("/_next/") || req.path.startsWith("/sites/")) {
     return res.status(404).end();
   }
   noCacheIndex(res);
   res.sendFile(path.join(distPath, "index.html"));
 });
 
-// Migrations first (server/migrate.js): if one fails, the server doesn't
-// start. Then the startup tasks above, and the server listens.
-const migrated = runMigrations();
-migrated
-  .then(atStartup)
-  .catch(() => {});
+// Migrations first (server/migrate.js), then the startup steps above, then
+// the server listens. If either fails, the server doesn't start (and a
+// deploy rolls back, see DEPLOY.md).
+const ready = runMigrations().then(atStartup);
+ready.catch(() => {}); // reported below when this file runs as the server
 
 if (require.main === module) {
-  migrated
+  ready
     .then(() => {
       server.listen(PORT, "0.0.0.0", () => {
         console.log(`🚀 Server running on port ${PORT}`);

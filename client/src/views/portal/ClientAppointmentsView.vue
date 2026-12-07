@@ -73,7 +73,13 @@
                 >{{ t("portal.upcoming.cancelled") }}</span
               >
             </div>
-            <div class="text-sm font-medium mt-1">{{ appt.service_names }}</div>
+            <div class="text-sm font-medium mt-1 flex justify-between gap-2">
+              <span>
+                {{ appt.service_names }}
+                <span v-if="variationLine(appt.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
+              </span>
+              <PaidAmount v-if="appt.status !== 'cancelled'" :paid="appt.paid" :total="totalOf(appt)" class="text-xs" />
+            </div>
             <div
               v-if="appt.staff_names"
               class="text-xs text-gray-500 flex items-center gap-1 mt-1"
@@ -120,7 +126,10 @@
             class="mb-3 pb-3 border-b last:border-0 last:pb-0 last:mb-0"
           >
             <div class="flex items-center justify-between">
-              <span class="text-sm font-medium">{{ appt.service_names }}</span>
+              <span class="text-sm font-medium">
+                {{ appt.service_names }}
+                <span v-if="variationLine(appt.services_paid)" class="block text-xs font-normal text-[var(--p-primary-700)]" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
+              </span>
               <span
                 :class="[
                   'px-2 py-0.5 rounded-full text-xs font-semibold uppercase',
@@ -129,9 +138,12 @@
                 >{{ appt.status }}</span
               >
             </div>
-            <div class="text-xs text-gray-400 mt-1">
-              {{ new Date(appt.start_time).toLocaleDateString("en-GB") }}
-              <span v-if="appt.staff_names"> · {{ appt.staff_names }}</span>
+            <div class="text-xs text-gray-400 mt-1 flex justify-between gap-2">
+              <span>
+                {{ new Date(appt.start_time).toLocaleDateString("en-GB") }}
+                <span v-if="appt.staff_names"> · {{ appt.staff_names }}</span>
+              </span>
+              <PaidAmount v-if="appt.status !== 'cancelled' || Number(appt.paid) > 0" :paid="appt.paid" :total="totalOf(appt)" />
             </div>
           </div>
         </div>
@@ -360,6 +372,9 @@
 </template>
 
 <script setup lang="ts">
+import { useNotify } from "../../composables/useNotify";
+import { variationLine } from "../../utils/serviceVariations";
+import { toLocalDateStr } from "../../utils/staffAvailability";
 import { api, ApiError, withMessage } from "../../api/http";
 import { formatMoney } from "../../utils/format";
 import { ref, computed, watch, onMounted } from "vue";
@@ -373,11 +388,15 @@ import DatePicker from "primevue/datepicker";
 import Textarea from "primevue/textarea";
 import ConfirmDialog from "primevue/confirmdialog";
 import { useAuthStore } from "../../stores/auth";
+import PaidAmount from "../../components/PaidAmount.vue";
 
 const { t } = useI18n();
+// A visit's total: its services and products (what was paid is `paid`).
+const totalOf = (appt: any) => Number(appt.total_service_price || 0) + Number(appt.total_product_price || 0);
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const notify = useNotify();
 const confirm = useConfirm();
 const authStore = useAuthStore();
 
@@ -442,7 +461,7 @@ const cancelAppointment = async (appt: any) => {
     );
     toast.add({ severity: "success", summary: t("portal.toast.cancelled"), detail: t("portal.toast.appointmentCancelled"), life: 3000 });
   } catch (e: any) {
-    toast.add({ severity: "error", summary: t("common.error"), detail: e.message, life: 3000 });
+    notify.error(e.message);
   }
 };
 
@@ -454,7 +473,7 @@ const confirmAppointment = async (appt: any) => {
     );
     toast.add({ severity: "success", summary: t("portal.toast.confirmed"), detail: t("portal.toast.appointmentConfirmed"), life: 3000 });
   } catch (e: any) {
-    toast.add({ severity: "error", summary: t("common.error"), detail: e.message, life: 3000 });
+    notify.error(e.message);
   }
 };
 
@@ -566,12 +585,7 @@ const fetchSlots = async () => {
   }
 };
 
-const toDateInputValue = (d: Date) => {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
+const toDateInputValue = toLocalDateStr;
 
 watch(selectedDate, () => {
   if (step.value === 3) fetchSlots();

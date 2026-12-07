@@ -12,6 +12,7 @@
         </div>
 
         <form class="space-y-6" @submit.prevent="handleSignup">
+          <GenderPicker v-model="gender" />
           <div>
             <label class="block text-sm font-medium text-gray-700"
               >{{ t('signup.password') }}</label
@@ -22,6 +23,7 @@
               class="w-full mt-1"
               inputClass="w-full"
             />
+            <small class="block mt-1" :class="password && !passwordOk(password) ? 'text-red-500' : 'text-gray-500'" data-testid="password-rule">{{ t("common.passwordRule") }}</small>
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700"
@@ -62,16 +64,20 @@
 </template>
 
 <script setup lang="ts">
+import { useNotify } from "../composables/useNotify";
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useI18n } from "vue-i18n";
 import Password from "primevue/password";
+import { passwordOk } from "../utils/password";
+import GenderPicker from "../components/GenderPicker.vue";
 import Button from "primevue/button";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const notify = useNotify();
 const { t } = useI18n();
 
 const password = ref("");
@@ -80,8 +86,10 @@ const loading = ref(false);
 const tokenError = ref(false);
 const token = route.query.token as string;
 
+// Required at sign-up: the client's own answer is saved on their record.
+const gender = ref<string | null>(null);
 const isFormValid = computed(
-  () => password.value.length >= 6 && password.value === confirmPassword.value,
+  () => !!gender.value && passwordOk(password.value) && password.value === confirmPassword.value,
 );
 
 onMounted(() => {
@@ -94,7 +102,7 @@ const handleSignup = async () => {
     const res = await fetch("/api/v1/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, password: password.value }),
+      body: JSON.stringify({ token, password: password.value, gender: gender.value }),
     });
 
     const data = await res.json();
@@ -108,12 +116,7 @@ const handleSignup = async () => {
     });
     router.push("/login");
   } catch (err: any) {
-    toast.add({
-      severity: "error",
-      summary: t('common.error'),
-      detail: err.message,
-      life: 3000,
-    });
+    notify.error(err.message);
   } finally {
     loading.value = false;
   }

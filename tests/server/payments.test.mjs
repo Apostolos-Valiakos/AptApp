@@ -561,3 +561,339 @@ test("a booking paid by two ways: the filters hide only the service that way pai
   assert.deepEqual(day1.data.find((x) => x.id === appt).services.map((x) => Number(x.hidden.cash)), [15, 15], "the calendar gets the hidden amounts");
   assert.ok(sauna);
 });
+
+test("a period's payments are the shop's local days: not the evening before, and up to midnight", async () => {
+  // Stored as the shop's local time (no time zone), like every payment.
+  const at = (local, amount) =>
+    sql(DB, `INSERT INTO transactions (client_id, amount, payment_method, transaction_type, created_at, shop_id)
+             VALUES ('${ids.client}', ${amount}, 'cash', 'sale', TIMESTAMP '${local}', '${SHOP}') RETURNING id`).split("\n")[0];
+  const evening = at("2031-05-19 22:30", 1.11);
+  const noon = at("2031-05-20 12:00", 2.22);
+  const late = at("2031-05-20 23:30", 4.44);
+  // 20/05/2031 as the Analytics page sends it: Athens midnight to midnight (UTC+3 in May).
+  const day = "from=2031-05-19T21:00:00.000Z&to=2031-05-20T20:59:59.999Z";
+  for (const kind of ["payments", "net"]) {
+    const r = await call("GET", `/api/v1/reports/finances/details?kind=${kind}&${day}`);
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const ids_ = r.data.rows.filter((row) => [evening, noon, late].map(String).includes(String(row.id))).map((row) => String(row.id));
+    assert.deepEqual(ids_.sort(), [noon, late].map(String).sort(), `${kind}: 12:00 and 23:30 on the 20th, not 22:30 on the 19th`);
+  }
+});
+
+test("a refund keeps the booking's paid state in step: partial, unpaid, then paid again", async () => {
+  const id = await book();
+  const state = () => sql(DB, `SELECT payment_status || ' ' || deposit_amount FROM appointments WHERE id = '${id}'`);
+  await pay(id, 40);
+  assert.equal(state(), "paid 40.00");
+  const part = await call("POST", `/api/v1/appointments/${id}/refund`, { amount: 15, payment_method: "cash", reason: "part" });
+  assert.equal(part.status, 200);
+  assert.equal(part.data.payment_status, "partial");
+  assert.equal(state(), "partial 25.00");
+  await call("POST", `/api/v1/appointments/${id}/refund`, { amount: 25, payment_method: "cash", reason: "rest" });
+  assert.equal(state(), "unpaid 0.00");
+  // Paid again from the start.
+  await pay(id, 40);
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+});
+
+test("the payment's ways, and moving a payment from card to cash in one step", async () => {
+  const id = await book();
+  const card = await call("POST", "/api/v1/transactions", { appointment_id: id, client_id: ids.client, amount: 40, payment_method: "card" });
+  assert.equal(card.status, 200, JSON.stringify(card.data));
+  const before = await balance();
+
+  const ways = await call("GET", `/api/v1/appointments/${id}/payment-methods`);
+  assert.deepEqual(ways.data, { methods: [{ method: "card", net: 40 }], last_method: "card" });
+
+  // Only what was paid that way can move; the two ways must differ.
+  assert.equal((await call("POST", `/api/v1/appointments/${id}/change-payment-method`, { from_method: "card", to_method: "cash", amount: 41 })).status, 400);
+  assert.equal((await call("POST", `/api/v1/appointments/${id}/change-payment-method`, { from_method: "cash", to_method: "card", amount: 10 })).status, 400);
+  assert.equal((await call("POST", `/api/v1/appointments/${id}/change-payment-method`, { from_method: "card", to_method: "card", amount: 10 })).status, 400);
+
+  const moved = await call("POST", `/api/v1/appointments/${id}/change-payment-method`, { from_method: "card", to_method: "cash", amount: 40, note: "λάθος" });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.equal(moved.data.payment_status, "paid");
+  assert.equal(
+    sql(DB, `SELECT string_agg(payment_method || ' ' || amount || ' ' || transaction_type, ', ' ORDER BY id) FROM transactions WHERE appointment_id = '${id}'`),
+    "card 40.00 payment, card -40.00 refund, cash 40.00 payment",
+  );
+  assert.match(sql(DB, `SELECT reason FROM transactions WHERE appointment_id = '${id}' AND transaction_type = 'refund'`), /Κάρτα → Μετρητά · λάθος/);
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+  assert.equal(await balance(), before, "what the client owes doesn't change");
+  // The cash filter now hides the service; the card one doesn't.
+  assert.equal(sql(DB, `SELECT paid_with || ' ' || hidden_cash || ' ' || hidden_card FROM appointment_service_payments WHERE appointment_id = '${id}'`), "cash 40.00 0.00");
+  const after = await call("GET", `/api/v1/appointments/${id}/payment-methods`);
+  assert.deepEqual(after.data, { methods: [{ method: "cash", net: 40 }], last_method: "cash" });
+});
+
+test("total sales: gift cards, packages and memberships count when sold, products sold on their own too; debt doesn't change", async () => {
+  const client = clientFor("SalesParts");
+  const day = "2027-08-20";
+  const range = `from=${encodeURIComponent(`${day}T00:00:00+03:00`)}&to=${encodeURIComponent(`${day}T23:59:59+03:00`)}`;
+  const appt = bookAt(client, `'${day} 10:00:00+03'::timestamptz`, 50);
+  sql(DB, `UPDATE appointments SET status = 'completed', save_receipt = true WHERE id = '${appt}'`);
+  // €20 of it paid with a gift card bought earlier with cash (its sale was another day).
+  const card = sql(DB, `INSERT INTO gift_cards (card_number, customer_name, initial_amount, remaining_balance, purchase_payment_method, shop_id, expires_at)
+                        VALUES ('SP-${Date.now()}', 'x', 20, 0, 'cash', '${SHOP}', '2030-01-01') RETURNING id`).split("\n")[0];
+  const txn = (amount, method, type, extra = "") =>
+    sql(DB, `INSERT INTO transactions (appointment_id, client_id, amount, payment_method, transaction_type, shop_id, created_at${extra ? ", gift_card_id" : ""})
+             VALUES (${type === "payment" ? `'${appt}'` : "NULL"}, '${client}', ${amount}, '${method}', '${type}', '${SHOP}', TIMESTAMP '${day} 12:00'${extra ? `, '${extra}'` : ""})`);
+  txn(20, "gift-card", "payment", card);
+  txn(100, "card", "gift_card_sale");
+  txn(60, "cash", "package_sale");
+  txn(30, "card", "membership_sale");
+  sql(DB, `INSERT INTO product_sales (quantity, total_price, sale_date, shop_id) VALUES (1, 15, TIMESTAMPTZ '${day} 11:00:00+03', '${SHOP}')`);
+
+  const all = (await call("GET", `/api/v1/reports/finances?${range}`)).data;
+  // 50 of services, less the 20 a gift card paid (counted when it was sold), + 15 + 100 + 60 + 30.
+  assert.equal(all.total_sales, 235);
+  assert.deepEqual(
+    [all.total_sales_parts.gift_card_used, all.total_sales_parts.own_products, all.total_sales_parts.packages_sold],
+    [20, 15, 60],
+  );
+  // Debt is what the bookings still owe: 50 − 20, whatever else was sold.
+  assert.equal(all.total_debt, 30);
+
+  // Ctrl+8 (card hidden): the gift card and membership sold by card leave the total.
+  const noCard = (await call("GET", `/api/v1/reports/finances?${range}&excludeCard=true`)).data;
+  assert.equal(noCard.total_sales, 105);
+});
+
+// A payment's leftover (after the booking paid and its ticked same-day ones)
+// goes to the client's older debt: bookings that have happened and manual
+// debts, oldest first. Never to a booking still to come, such as next week's
+// repeat: that one stays unpaid until it's paid for itself.
+const dayAt = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(3, 0, 0, 0); // 03:00, when the shop has no bookings
+  return d.toISOString();
+};
+const freshClient = (name) =>
+  sql(DB, `INSERT INTO clients (first_name, last_name, shop_id) VALUES ('${name}', 'Leftover', '${SHOP}') RETURNING id`).split("\n")[0];
+const bookFor = async (client_id, start_time) => {
+  const r = await call("POST", "/api/v1/appointments", {
+    client_id,
+    status: "confirmed",
+    save_receipt: true,
+    allow_unavailable: true,
+    services: [{ service_id: ids.service, staff_id: ids.staff, start_time, duration_override: 60, price_override: 40 }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return r.data.id;
+};
+// A date (YYYY-MM-DD) `days` from today, for manual debts.
+const toDay = (days) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const paidOn = (id) => Number(sql(DB, `SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE appointment_id = '${id}'`));
+const debtLeft = (id) =>
+  Number(sql(DB, `SELECT d.amount - COALESCE((SELECT SUM(amount) FROM transactions WHERE client_debt_id = d.id), 0) FROM client_debts d WHERE d.id = '${id}'`));
+
+test("a payment's leftover pays older bookings and manual debts, oldest first, never a booking still to come", async () => {
+  const client = freshClient("Repeat");
+  const older = await bookFor(client, dayAt(-30));
+  const open = await bookFor(client, dayAt(-1));
+  const repeat = await bookFor(client, dayAt(6)); // the open one, repeated a week later
+  const debt = await call("POST", `/api/v1/clients/${client}/debts`, { amount: 20, debt_date: toDay(-10), note: "leftover test" });
+  assert.equal(debt.status, 201, JSON.stringify(debt.data));
+  const debtId = sql(DB, `SELECT id FROM client_debts WHERE client_id = '${client}'`);
+
+  // What the payment tab offers: this booking (40) + the client's balance (older 40 + debt 20).
+  const r = await call("POST", "/api/v1/transactions", { appointment_id: open, client_id: client, amount: 100, payment_method: "cash" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+
+  assert.equal(paidOn(open), 40);
+  assert.equal(paidOn(older), 40);
+  assert.equal(debtLeft(debtId), 0, "the manual debt is settled by the payment too");
+  assert.equal(paidOn(repeat), 0, "next week's repeat got nothing");
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${repeat}'`), "unpaid");
+  assert.equal(Number(sql(DB, `SELECT outstanding_balance FROM clients WHERE id = '${client}'`)), 0);
+});
+
+test("more than the booking and the older debt is refused, rather than paid on a booking still to come", async () => {
+  const client = freshClient("Overpay");
+  const open = await bookFor(client, dayAt(-1));
+  const repeat = await bookFor(client, dayAt(6));
+  const r = await call("POST", "/api/v1/transactions", { appointment_id: open, client_id: client, amount: 80, payment_method: "cash" });
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+  assert.equal(paidOn(open), 0, "nothing is recorded");
+  assert.equal(paidOn(repeat), 0);
+});
+
+test("a booking still to come is paid when it's the one paid for, or ticked with it", async () => {
+  const client = freshClient("Ahead");
+  const later = await bookFor(client, dayAt(6));
+  const r = await call("POST", "/api/v1/transactions", { appointment_id: later, client_id: client, amount: 40, payment_method: "cash" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(paidOn(later), 40);
+});
+
+// A fully paid booking is locked: front desk can't change what was paid for
+// (services, prices, discount, products, status) but can move it (time,
+// staff, length, room), change its client and its notes; an admin can still
+// change everything (unlocking it in the dialog).
+const asFrontDesk = () => api(PORT, token(ids.admin, "frontdesk"));
+// What the booking dialog sends when it saves this booking unchanged.
+const loadForEdit = async (id) => {
+  const [client_id, status, internal_notes, booking_notes, deposit_amount, payment_status] = sql(
+    DB, `SELECT client_id, status, COALESCE(internal_notes, ''), COALESCE(booking_notes, ''), deposit_amount, payment_status FROM appointments WHERE id = '${id}'`,
+  ).split("|");
+  const services = sql(DB, `SELECT service_id, staff_id, to_char(start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), duration_override, price_override
+                            FROM appointment_services WHERE appointment_id = '${id}' ORDER BY start_time`)
+    .split("\n").filter(Boolean)
+    .map((line) => {
+      const [service_id, staff_id, start_time, duration_override, price_override] = line.split("|");
+      return { service_id, staff_id, start_time, duration_override: Number(duration_override), price_override: Number(price_override) };
+    });
+  return { client_id, status, internal_notes, booking_notes, deposit_amount: Number(deposit_amount), payment_status, save_receipt: true, allow_unavailable: true, allow_overtime: true, services, products: [] };
+};
+const startOf = (id) => sql(DB, `SELECT to_char(min(start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') FROM appointment_services WHERE appointment_id = '${id}'`);
+
+test("a fully paid booking: front desk can move it and change its notes, not its services, price or status", async () => {
+  const id = await book();
+  await pay(id, 40);
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+  const body = await loadForEdit(id);
+  const before = startOf(id);
+
+  // Moved: two weeks later (a slot no other test books), the same service at the same price.
+  const moved = { ...body, services: body.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 14 * 864e5).toISOString() })) };
+  const r = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, moved);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const after = startOf(id);
+  assert.notEqual(after, before, "moved");
+
+  for (const [what, change] of [
+    ["the price", { services: moved.services.map((s) => ({ ...s, price_override: 25 })) }],
+    ["a service added", { services: [...moved.services, { ...moved.services[0], start_time: new Date(new Date(moved.services[0].start_time).getTime() + 3600e3).toISOString() }] }],
+    ["the status", { status: "no_show" }],
+  ]) {
+    const refused = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...moved, ...change });
+    assert.equal(refused.status, 409, `${what}: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.error, "paid_locked", what);
+  }
+  assert.equal(startOf(id), after, "the refused changes left it where it was moved");
+  assert.equal(sql(DB, `SELECT round(price_override) FROM appointment_services WHERE appointment_id = '${id}'`), "40");
+
+  const notes = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...(await loadForEdit(id)), internal_notes: "πλήρωσε μετρητά" });
+  assert.equal(notes.status, 200, JSON.stringify(notes.data));
+  assert.equal(sql(DB, `SELECT internal_notes FROM appointments WHERE id = '${id}'`), "πλήρωσε μετρητά");
+  assert.equal(sql(DB, `SELECT payment_status FROM appointments WHERE id = '${id}'`), "paid");
+  assert.equal(paidOn(id), 40, "the payment is untouched");
+});
+
+test("an admin can still change a paid booking, and front desk can change one that's only part paid", async () => {
+  const id = await book();
+  await pay(id, 40);
+  const body = await loadForEdit(id);
+  // Three weeks later: a slot no other test books.
+  const later = { ...body, services: body.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 21 * 864e5).toISOString() })) };
+  assert.equal((await call("PUT", `/api/v1/appointments/${id}`, later)).status, 200, "admin");
+
+  const part = await book();
+  await pay(part, 10);
+  const partBody = await loadForEdit(part);
+  const partLater = { ...partBody, services: partBody.services.map((s) => ({ ...s, start_time: new Date(new Date(s.start_time).getTime() + 22 * 864e5).toISOString() })) };
+  const r = await asFrontDesk()("PUT", `/api/v1/appointments/${part}`, partLater);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+});
+
+test("front desk swaps a paid booking only with one at the same prices (a swap moves the prices too)", async () => {
+  const paid = await book();
+  await pay(paid, 40);
+  const dearer = await book({ services: [{ service_id: ids.service, staff_id: ids.staff, start_time: nextStart(), duration_override: 60, price_override: 55 }] });
+  const before = startOf(paid);
+  const r = await asFrontDesk()("POST", "/api/v1/appointments/swap", { appointment1_id: paid, appointment2_id: dearer });
+  assert.equal(r.status, 409, JSON.stringify(r.data));
+  assert.equal(startOf(paid), before);
+
+  const same = await book();
+  const otherStart = startOf(same);
+  const ok = await asFrontDesk()("POST", "/api/v1/appointments/swap", { appointment1_id: paid, appointment2_id: same });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(startOf(paid), otherStart, "swapped");
+  assert.equal(paidOn(paid), 40);
+});
+
+// A gift card sold at the till is booked on the staff member named
+// Δωροκάρτες: every line on it lasts 10 minutes, whatever is sent; other
+// staff keep what was sent.
+test("a line on the Δωροκάρτες staff member is saved at 10 minutes, on booking and on every edit", async () => {
+  const giftCards = sql(DB, `INSERT INTO staff (name, shop_id, is_active) VALUES ('Δωροκάρτες', '${SHOP}', true) RETURNING id`).split("\n")[0];
+  const minutes = (id) => sql(DB, `SELECT string_agg(duration_override::text, ',' ORDER BY start_time) FROM appointment_services WHERE appointment_id = '${id}'`);
+  const start = nextStart();
+  const later = new Date(new Date(start).getTime() + 3600e3).toISOString();
+  const id = await book({
+    allow_overtime: true,
+    services: [
+      { service_id: ids.service, staff_id: giftCards, start_time: start, duration_override: 60, price_override: 40 },
+      { service_id: ids.service, staff_id: ids.staff, start_time: later, duration_override: 45, price_override: 40 },
+    ],
+  });
+  assert.equal(minutes(id), "10,45");
+
+  const body = { ...(await loadForEdit(id)) };
+  body.services = body.services.map((s) => ({ ...s, duration_override: 90 }));
+  const r = await call("PUT", `/api/v1/appointments/${id}`, body);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(minutes(id), "10,90");
+
+  // Moved onto it from another staff member: 10 minutes too.
+  body.services = body.services.map((s) => ({ ...s, staff_id: giftCards, duration_override: 30 }));
+  assert.equal((await call("PUT", `/api/v1/appointments/${id}`, body)).status, 200);
+  assert.equal(minutes(id), "10,10");
+});
+
+// Dec 2026: a product line's own discount (the booking dialog's products tab),
+// percent or euros off the line, with the booking's discount on top when it
+// includes products. The sale is stored at what was charged; the line before
+// any discount and its own discount come back for editing; once paid in full,
+// front desk can't change it.
+test("a product line's own discount is saved, the booking's discount comes on top, and it's locked once paid", async () => {
+  const inventory = sql(DB, `SELECT pi.id FROM product_inventory pi JOIN products p ON p.id = pi.product_id
+                             WHERE p.shop_id = '${SHOP}' ORDER BY pi.id LIMIT 1`);
+  sql(DB, `UPDATE product_inventory SET stock_quantity = 50 WHERE id = '${inventory}'`);
+  const start = nextStart();
+  const services = [{ service_id: ids.service, staff_id: ids.staff, start_time: start, duration_override: 60, price_override: 40 }];
+  const products = [{ product_id: inventory, quantity: 2, price: 20, discount_type: "percent", discount_value: 10 }];
+  const made = await call("POST", "/api/v1/appointments", {
+    client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, allow_overtime: true,
+    services, products, discount_type: "percent", discount_value: 10, discount_scope: "products",
+  });
+  assert.equal(made.status, 200, JSON.stringify(made.data));
+  const id = made.data.id;
+  // 2 × €20 = €40, less 10% = €36, less the booking's 10% = €32.40.
+  assert.equal(sql(DB, `SELECT total_price || '|' || list_total || '|' || line_discount_type || '|' || line_discount_value FROM product_sales WHERE appointment_id = '${id}'`), "32.40|40.00|percent|10.00");
+
+  const day = start.slice(0, 10);
+  const loaded = (await call("GET", `/api/v1/appointments?date=${day}`)).data.find((x) => x.id === id);
+  assert.deepEqual(
+    loaded.products.map((p) => [Number(p.price), p.quantity, p.discount_type, Number(p.discount_value)]),
+    [[20, 2, "percent", 10]],
+    "the dialog gets the price before any discount and the line's own discount",
+  );
+
+  // Euros off, no booking discount: €40 − €5 = €35.
+  const edited = await call("PUT", `/api/v1/appointments/${id}`, {
+    client_id: ids.client, status: "confirmed", save_receipt: true, allow_unavailable: true, allow_overtime: true,
+    services, products: [{ ...products[0], discount_type: "fixed", discount_value: 5 }],
+  });
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  assert.equal(sql(DB, `SELECT total_price || '|' || line_discount_type FROM product_sales WHERE appointment_id = '${id}'`), "35.00|fixed");
+
+  // Paid in full (€40 + €35): front desk can't change the product's discount.
+  await pay(id, 75);
+  // Paid in full, the booking is completed: the dialog sends it as it is.
+  const body = {
+    client_id: ids.client, status: sql(DB, `SELECT status FROM appointments WHERE id = '${id}'`), save_receipt: true, allow_unavailable: true, allow_overtime: true, payment_status: "paid", deposit_amount: 75,
+    services, products: [{ ...products[0], discount_type: "fixed", discount_value: 5 }],
+  };
+  const same = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...body, internal_notes: "ok" });
+  assert.equal(same.status, 200, JSON.stringify(same.data));
+  const changed = await asFrontDesk()("PUT", `/api/v1/appointments/${id}`, { ...body, products: [{ ...products[0], discount_type: "fixed", discount_value: 10 }] });
+  assert.equal(changed.status, 409, JSON.stringify(changed.data));
+  assert.equal(changed.data.error, "paid_locked");
+});

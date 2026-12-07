@@ -14,6 +14,31 @@
         {{ client.phone }}
       </p>
 
+      <!-- The client's own notes (the shop's, never shown to the client).
+           Edited here, they are saved with the booking's Save; staff only
+           read them. -->
+      <div class="text-left mt-3 mb-3" data-testid="client-notes">
+        <div class="text-xs font-bold text-gray-400 uppercase mb-1 border-l-2 border-amber-400 pl-2">
+          {{ t("common.clientNotes") }}
+        </div>
+        <p
+          v-if="authStore.isStaff"
+          class="text-sm text-gray-800 whitespace-pre-line break-words"
+          :class="{ 'text-gray-400': !clientNotes }"
+          data-testid="client-notes-text"
+        >{{ clientNotes || t("common.noClientNotes") }}</p>
+        <Textarea
+          v-else
+          :modelValue="clientNotes"
+          @update:modelValue="emit('update:clientNotes', $event)"
+          autoResize
+          rows="2"
+          class="w-full text-sm bg-amber-50"
+          :placeholder="t('common.clientNotesPlaceholder')"
+          data-testid="client-notes-input"
+        />
+      </div>
+
       <!-- Balance badge -->
       <div
         v-if="calculatedBalance > 0 && authStore.isShopAdmin"
@@ -126,27 +151,46 @@
         <div
           v-for="appt in shownPast"
           :key="appt.id"
-          class="flex justify-between items-start gap-2 text-sm mb-2 border-b border-gray-50 pb-1.5 last:border-0 last:mb-0 -mx-1.5 px-1.5 pt-1 rounded cursor-pointer hover:bg-gray-50 transition-colors"
+          class="flex justify-between items-start gap-2 text-sm mb-2 border-b border-gray-50 pb-1.5 last:border-0 last:mb-0 -mx-1.5 px-1.5 pt-1 rounded transition-colors"
+          :class="
+            loadingId === appt.id
+              ? 'bg-[var(--p-primary-50)] cursor-wait'
+              : loadingId
+                ? 'opacity-50 cursor-wait'
+                : 'cursor-pointer hover:bg-gray-50'
+          "
           role="button"
           tabindex="0"
+          :aria-busy="loadingId === appt.id"
           data-testid="past-appointment"
-          @click="emit('open-appointment', appt)"
-          @keydown.enter.self="emit('open-appointment', appt)"
+          @click="openPast(appt)"
+          @keydown.enter.self="openPast(appt)"
         >
           <span class="flex flex-col items-start gap-0.5 whitespace-nowrap">
-            <span class="text-gray-500" :class="{ 'line-through opacity-60': isVoided(appt.status) }">
+            <span class="text-gray-500 inline-flex items-center gap-1.5" :class="{ 'line-through opacity-60': isVoided(appt.status) }">
+              <!-- This visit is being opened. -->
+              <i
+                v-if="loadingId === appt.id"
+                class="pi pi-spin pi-spinner text-[var(--p-primary-600)] text-xs"
+                data-testid="past-appointment-loading"
+              ></i>
               {{ formatApptDate(appt.start_time) }}
             </span>
-            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="statusLabel(appt).cls">
-              {{ statusLabel(appt).text }}
+            <span class="inline-flex items-center gap-1">
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="statusLabel(appt).cls">
+                {{ statusLabel(appt).text }}
+              </span>
+              <AppointmentNotesTip :appointment="appt" />
             </span>
+            <PaidAmount v-if="!authStore.isStaff" :paid="appt.paid" :total="appt.total" onlyPaid class="text-xs" />
           </span>
           <span
             class="text-right truncate"
             :class="isVoided(appt.status) ? 'line-through text-red-400' : 'text-gray-900'"
-            :title="appt.service_names || ''"
+            :title="[appt.service_names, variationLine(appt.services_paid)].filter(Boolean).join(' · ')"
           >
             <span class="font-medium">{{ appt.service_names || "—" }}</span>
+            <span v-if="variationLine(appt.services_paid)" class="block text-xs text-[var(--p-primary-700)] truncate" data-testid="history-variation">{{ variationLine(appt.services_paid) }}</span>
             <span v-if="appt.staff_names" class="block text-xs text-gray-400 truncate">{{ appt.staff_names }}</span>
             <button
               v-if="canManageDebt && appt.status !== 'cancelled' && Number(appt.owed) > 0"
@@ -320,15 +364,19 @@
 </template>
 
 <script setup lang="ts">
-import { fullyHidden } from "../../utils/paymentFilters";
+import { useNotify } from "../../composables/useNotify";
+import { variationLine } from "../../utils/serviceVariations";
+import { fullyHidden, shownMoney } from "../../utils/paymentFilters";
 import { useSettingsStore } from "../../stores/settings";
 import { MONEY_METHODS, methodChoiceLabel } from "../../utils/paymentMethods";
 import { api, ApiError } from "../../api/http";
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, type PropType } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
 import { useToast } from "primevue/usetoast";
 import { formatMoney } from "../../utils/format";
+import PaidAmount from "../PaidAmount.vue";
+import AppointmentNotesTip from "../AppointmentNotesTip.vue";
 const { t } = useI18n();
 const authStore = useAuthStore();
 
@@ -345,9 +393,25 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  // The draft of the client's notes, held by the booking dialog.
+  clientNotes: {
+    type: String,
+    default: "",
+  },
+  // The past visit being opened (its row shows a spinner).
+  loadingId: {
+    type: String as PropType<string | null>,
+    default: null,
+  },
 });
-const emit = defineEmits(["update:bookingNotes", "debt-changed", "open-appointment"]);
+const emit = defineEmits(["update:bookingNotes", "update:clientNotes", "debt-changed", "open-appointment"]);
+// While one past visit is being opened, the others wait.
+const openPast = (appt: any) => {
+  if (props.loadingId) return;
+  emit("open-appointment", appt);
+};
 const toast = useToast();
+const notify = useNotify();
 
 // --- Debt: resolve (payment / write-off) and manual debts ---
 const canManageDebt = computed(() => authStore.isShopAdmin);
@@ -410,7 +474,7 @@ const afterDebtChange = async (data: any, appointmentId?: string) => {
 };
 
 const failDebt = (e: any) =>
-  toast.add({ severity: "error", summary: t("common.error"), detail: e?.message || t("bookingSidebar.debt.failed"), life: 3500 });
+  notify.error(e?.message || t("bookingSidebar.debt.failed"));
 
 const confirmResolve = async () => {
   const target = resolveTarget.value;
@@ -531,10 +595,13 @@ const shownPast = computed(() =>
     .map((a: any) => {
       const services = a.services_paid || [];
       const shown = services.filter((x: any) => !fullyHidden(x.charged, x.hidden, filterSettings));
-      if (shown.length === services.length) return a;
-      if (!shown.length) return null;
+      if (!shown.length && services.length) return null;
+      const money = shownMoney(a.total, a.paid, services, filterSettings);
+      if (shown.length === services.length) return { ...a, ...money };
       return {
         ...a,
+        ...money,
+        services_paid: shown,
         service_names: shown.map((x: any) => x.name).join(", "),
         staff_names: [...new Set(shown.map((x: any) => x.staff).filter(Boolean))].join(", "),
       };

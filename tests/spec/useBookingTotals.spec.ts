@@ -11,7 +11,8 @@ import { computeDiscountAmount } from "../../client/src/utils/discount";
 import BookingProducts from "../../client/src/components/booking/bookingProducts.vue";
 import { mountScreen, settle } from "./helpers";
 
-const { discountTotal } = createRequire(import.meta.url)("../../server/discounts.js");
+const { discountTotal, productLineTotal: serverLineTotal, applyDiscount } = createRequire(import.meta.url)("../../server/discounts.js");
+import { productLineTotal } from "../../client/src/utils/money";
 
 const noDiscount = { type: null, value: 0, scope: "services", code_id: null, code_name: null };
 const FUTURE = "2099-01-01T10:00:00"; // not yet in the client's stored balance
@@ -259,6 +260,45 @@ describe("B11 a product quantity of 0 can't be entered", () => {
     await quantity.trigger("input");
     await quantity.trigger("blur");
     await settle();
-    expect(line.quantity).toBe(1);
+    // Read from what the list hands back (it no longer changes the row it was
+    // given in place); the requirement is the same.
+    const lists = wrapper.findComponent(BookingProducts).emitted("update:modelValue") as any[][];
+    expect(lists[lists.length - 1][0][0].quantity).toBe(1);
+    expect(line.quantity).toBe(3);
+  });
+});
+
+// Dec 2026: each product line can have its own discount in the products tab
+// (percent by default, or euros off the line); the booking's discount (the
+// payment tab) comes on top when it includes products.
+describe("B12 a product line's own discount", () => {
+  const oil = (discount_type: string | null, discount_value: number) => ({ price: 20, quantity: 2, discount_type, discount_value });
+
+  test.each([
+    ["10% off 2 × €20", oil("percent", 10), 36],
+    ["€5 off the line", oil("fixed", 5), 35],
+    ["more than the line stops at it", oil("fixed", 100), 0],
+    ["over 100% stops at the full line", oil("percent", 150), 0],
+    ["none", oil(null, 10), 40],
+    ["zero", oil("percent", 0), 40],
+  ])("%s → €%s", (_name, line, expected) => {
+    expect(productLineTotal(line)).toBe(expected);
+    expect(serverLineTotal(line)).toBe(expected);
+  });
+
+  test("the payment tab gets the products after their own discount", () => {
+    const t = totals({ services: [{ price_override: 60 }], products: [oil("percent", 10)] });
+    expect(t.productsTotal.value).toBe(36);
+    expect(t.currentApptTotal.value).toBe(96);
+  });
+
+  test("the booking's discount on products comes on top: 10% of the €36 left", () => {
+    const discount = { type: "percent", value: 10, scope: "products", code_id: null, code_name: null };
+    const t = totals({ services: [{ price_override: 60 }], products: [oil("percent", 10)], discount });
+    expect(t.discountAmount.value).toBe(3.6);
+    expect(t.currentApptTotal.value).toBe(92.4);
+    // The server saves the same: the line at €32.40.
+    const saved = applyDiscount({ type: "percent", value: 10, scope: "products" }, [{ price_override: 60 }], [oil("percent", 10)]);
+    expect(saved.productLineTotals).toEqual([32.4]);
   });
 });

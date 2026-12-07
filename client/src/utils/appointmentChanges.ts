@@ -6,6 +6,7 @@ export interface ServiceSnapshot {
   duration: number;
   price: number;
   persons: number;
+  room_id: any;
 }
 
 export const snapshotServices = (list: any[]): ServiceSnapshot[] =>
@@ -16,6 +17,7 @@ export const snapshotServices = (list: any[]): ServiceSnapshot[] =>
     duration: Number(s.duration_override ?? s.duration_minutes ?? 0),
     price: Number(s.price_override ?? s.price ?? 0),
     persons: Math.max(1, Number(s.persons) || 1),
+    room_id: s.room_id ?? null,
   }));
 
 interface Lookups {
@@ -23,6 +25,8 @@ interface Lookups {
   staff: any[];
   t: (key: string, params?: any) => string;
   locale: string;
+  // The shop's rooms, to name a line's room (docs/rooms/ROOMS_PLAN.md).
+  rooms?: any[];
 }
 
 const fmtTime = (ms: number, locale: string) =>
@@ -38,7 +42,7 @@ const fmtTime = (ms: number, locale: string) =>
 export const describeServiceChanges = (
   before: ServiceSnapshot[],
   after: ServiceSnapshot[],
-  { services, staff, t, locale }: Lookups,
+  { services, staff, t, locale, rooms }: Lookups,
 ): string[] => {
   const svcName = (id: any) =>
     services?.find((s: any) => s.id == id)?.name || "—";
@@ -85,6 +89,12 @@ export const describeServiceChanges = (
       lines.push(
         `${prefix}${t("booking.changeConfirm.price")}: ${formatMoney(b.price)} → ${formatMoney(a.price)}`,
       );
+    // A line's room; "none" when it has none. (Lines saved before rooms
+    // compare as none either way.)
+    if ((b.room_id ?? null) != (a.room_id ?? null)) {
+      const roomName = (id: any) => (id ? rooms?.find((r: any) => r.id == id)?.name || "—" : t("booking.changeConfirm.noRoom"));
+      lines.push(`${prefix}${t("booking.changeConfirm.room")}: ${roomName(b.room_id)} → ${roomName(a.room_id)}`);
+    }
     if (b.persons !== a.persons)
       lines.push(`${prefix}${t("booking.changeConfirm.persons")}: ${b.persons} → ${a.persons}`);
   }

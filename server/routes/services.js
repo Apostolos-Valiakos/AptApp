@@ -65,19 +65,47 @@ module.exports = function servicesRouter({
 
   // Replace-all upsert of a combo's component list — keeps combo config a
   // single ordered list of real service ids rather than a diffing dance.
-  const setComboComponents = async (dbClient, serviceId, componentIds) => {
+  // A combination's parts from the request: `combo_parts` ([{ id, price }],
+  // price per part inside the combination, or null for none) or the older
+  // `combo_component_ids`. Prices are all set or all left out; when set, the
+  // combination costs their sum. Returns undefined when neither was sent.
+  const comboPartsFrom = (body) => {
+    if (Array.isArray(body.combo_parts)) {
+      const parts = body.combo_parts.map((p) => ({
+        id: p?.id,
+        price: p?.price == null || p.price === "" ? null : Number(p.price),
+      }));
+      const priced = parts.filter((p) => p.price != null);
+      if (priced.length > 0 && priced.length < parts.length) {
+        throw new HttpError(400, { error: "combo_prices_incomplete" });
+      }
+      if (priced.some((p) => !Number.isFinite(p.price) || p.price < 0)) {
+        throw new HttpError(400, { error: "combo_price_invalid" });
+      }
+      const total = priced.length
+        ? Math.round(priced.reduce((sum, p) => sum + p.price, 0) * 100) / 100
+        : null;
+      return { parts, total };
+    }
+    if (Array.isArray(body.combo_component_ids)) {
+      return { parts: body.combo_component_ids.map((id) => ({ id, price: null })), total: null };
+    }
+    return undefined;
+  };
+
+  const setComboComponents = async (dbClient, serviceId, parts) => {
     await dbClient.query(
       "DELETE FROM service_combo_components WHERE service_id = $1",
       [serviceId],
     );
-    const ids = (componentIds || [])
-      .map((cid) => safeUUID(cid))
-      .filter((cid) => cid && cid !== serviceId);
-    for (let i = 0; i < ids.length; i++) {
+    const list = (parts || [])
+      .map((p) => ({ id: safeUUID(p.id), price: p.price }))
+      .filter((p) => p.id && p.id !== serviceId);
+    for (let i = 0; i < list.length; i++) {
       await dbClient.query(
-        `INSERT INTO service_combo_components (service_id, component_service_id, sort_order)
-         VALUES ($1, $2, $3) ON CONFLICT (service_id, component_service_id) DO NOTHING`,
-        [serviceId, ids[i], i],
+        `INSERT INTO service_combo_components (service_id, component_service_id, sort_order, price)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (service_id, component_service_id) DO NOTHING`,
+        [serviceId, list[i].id, i, list[i].price],
       );
     }
   };
@@ -126,7 +154,7 @@ module.exports = function servicesRouter({
       eligibleStaffByService[row.service_id].push(row.staff_id);
     }
     const { rows: comboRows } = await pool.query(
-      `SELECT scc.service_id, scc.sort_order, s.id, s.name, s.duration_minutes, s.price, s.default_staff_id
+      `SELECT scc.service_id, scc.sort_order, scc.price AS combo_price, s.id, s.name, s.duration_minutes, s.price, s.default_staff_id
        FROM service_combo_components scc
        JOIN services s ON s.id = scc.component_service_id
        WHERE scc.service_id = ANY($1::uuid[])
@@ -141,6 +169,7 @@ module.exports = function servicesRouter({
         name: row.name,
         duration_minutes: row.duration_minutes,
         price: row.price,
+        combo_price: row.combo_price,
         default_staff_id: row.default_staff_id,
       });
     }
@@ -280,19 +309,72 @@ module.exports = function servicesRouter({
     res.json(answer);
   }, { message: "Reorder failed" }));
 
+  // A redemption (category Εξαργύρωση) or a package's sessions count for the
+  // staff bonus at the price of the service they stand for. Answers that
+  // service's id, null to clear it, or undefined when the body doesn't say (an
+  // older screen: keep what's set). Only another of the shop's services that
+  // isn't itself a redemption.
+  const REDEMPTION_CATEGORY = "Εξαργύρωση";
+  const bonusServiceFrom = async (body, shopId, ownId = null) => {
+    if (!Object.prototype.hasOwnProperty.call(body, "bonus_service_id")) return undefined;
+    const target = safeUUID(body.bonus_service_id);
+    if (!target || target === ownId) return null;
+    const { rows } = await pool.query(
+      "SELECT 1 FROM services WHERE id = $1 AND shop_id = $2 AND trim(COALESCE(category, '')) <> $3",
+      [target, shopId, REDEMPTION_CATEGORY],
+    );
+    return rows.length ? target : null;
+  };
+  // A fixed staff bonus for the service instead of the percent (e.g. €2.20 for
+  // a diagnostic appointment): a number of euros, null for none, or undefined
+  // when the body doesn't say. Anything else is refused.
+  const bonusFixedFrom = (body) => {
+    if (!Object.prototype.hasOwnProperty.call(body, "bonus_fixed")) return undefined;
+    const v = body.bonus_fixed;
+    if (v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) / 100 : NaN;
+  };
+  // The minutes the service counts for the bonus at most: a whole number of
+  // minutes, null for all of its booked time, or undefined when the body
+  // doesn't say. Anything else is refused.
+  const bonusMinutesFrom = (body) => {
+    if (!Object.prototype.hasOwnProperty.call(body, "bonus_minutes")) return undefined;
+    const v = body.bonus_minutes;
+    if (v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 1440 ? n : NaN;
+  };
+  const saveBonusSettings = async (req, id) => {
+    const minutes = bonusMinutesFrom(req.body);
+    if (minutes !== undefined) {
+      await pool.query("UPDATE services SET bonus_minutes = $1 WHERE id = $2 AND shop_id = $3", [minutes, id, req.shopId]);
+    }
+    const bonusService = await bonusServiceFrom(req.body, req.shopId, id);
+    if (bonusService !== undefined) {
+      await pool.query("UPDATE services SET bonus_service_id = $1 WHERE id = $2 AND shop_id = $3", [bonusService, id, req.shopId]);
+    }
+    const fixed = bonusFixedFrom(req.body);
+    if (fixed !== undefined) {
+      await pool.query("UPDATE services SET bonus_fixed = $1 WHERE id = $2 AND shop_id = $3", [fixed, id, req.shopId]);
+    }
+  };
+
   router.post("/services", authenticateToken, requireShopAdminAccess, asyncHandler(async (req, res) => {
+    if (Number.isNaN(bonusFixedFrom(req.body))) return res.status(400).json({ error: "bonus_fixed must be between 0 and 1000" });
+    if (Number.isNaN(bonusMinutesFrom(req.body))) return res.status(400).json({ error: "bonus_minutes must be a whole number from 1 to 1440" });
     const {
       name,
       duration_minutes,
-      price,
       category,
       color_code,
       bookable_online,
       default_staff_id,
-      combo_component_ids,
       variations,
       staff_ids,
     } = req.body;
+    const combo = comboPartsFrom(req.body);
+    const price = combo?.total ?? req.body.price;
 
     if (!name?.trim()) {
       return res.status(400).json({ error: "Service name is required" });
@@ -327,9 +409,8 @@ module.exports = function servicesRouter({
         sortRows[0].next,
       ],
     );
-    if (Array.isArray(combo_component_ids)) {
-      await setComboComponents(pool, rows[0].id, combo_component_ids);
-    }
+    if (combo) await setComboComponents(pool, rows[0].id, combo.parts);
+    await saveBonusSettings(req, rows[0].id);
     if (Array.isArray(variations)) {
       await setServiceVariations(pool, rows[0].id, variations);
     }
@@ -340,19 +421,21 @@ module.exports = function servicesRouter({
   }));
 
   router.put("/services/:id", authenticateToken, requireShopAdminAccess, asyncHandler(async (req, res) => {
+    if (Number.isNaN(bonusFixedFrom(req.body))) return res.status(400).json({ error: "bonus_fixed must be between 0 and 1000" });
+    if (Number.isNaN(bonusMinutesFrom(req.body))) return res.status(400).json({ error: "bonus_minutes must be a whole number from 1 to 1440" });
     const { id } = req.params;
     const {
       name,
       duration_minutes,
-      price,
       category,
       color_code,
       bookable_online,
       default_staff_id,
-      combo_component_ids,
       variations,
       staff_ids,
     } = req.body;
+    const combo = comboPartsFrom(req.body);
+    const price = combo?.total ?? req.body.price;
     await ensureCategoryExists(pool, req.shopId, category);
     await pool.query(
       `UPDATE services SET name=$1, duration_minutes=$2, price=$3, category=$4, color_code=$5, bookable_online=$6, default_staff_id=$7 WHERE id=$8 AND shop_id=$9`,
@@ -368,9 +451,8 @@ module.exports = function servicesRouter({
         req.shopId,
       ],
     );
-    if (Array.isArray(combo_component_ids)) {
-      await setComboComponents(pool, id, combo_component_ids);
-    }
+    if (combo) await setComboComponents(pool, id, combo.parts);
+    await saveBonusSettings(req, safeUUID(id));
     if (Array.isArray(variations)) {
       await setServiceVariations(pool, id, variations);
     }

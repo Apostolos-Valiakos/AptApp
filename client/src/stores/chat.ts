@@ -38,12 +38,6 @@ interface Channel {
   updated_at: string;
 }
 
-interface TypingUser {
-  channelId: string;
-  userId: string;
-  username: string;
-}
-
 export const useChatStore = defineStore("chat", () => {
   const authStore = useAuthStore(); // Initialize Auth Store
 
@@ -59,7 +53,6 @@ export const useChatStore = defineStore("chat", () => {
   const cashLocked = ref(false);
   const remoteHideCard = ref(false);
   const cardLocked = ref(false);
-  // const notificationSound = ref<HTMLAudioElement | null>(null);
 
   const totalUnreadCount = computed(() => {
     if (!channels.value || !Array.isArray(channels.value)) {
@@ -159,13 +152,7 @@ export const useChatStore = defineStore("chat", () => {
         // AND I don't have that specific chat window open
         if (!isFromMe && !isChatOpen) {
           channel.unread_count = (channel.unread_count || 0) + 1;
-          // playNotificationSound();
         }
-      }
-
-      // Auto-scroll to bottom if the user is looking at this channel
-      if (message.channel_id === activeChannelId.value) {
-        setTimeout(() => scrollToBottom(), 100);
       }
     });
 
@@ -184,7 +171,7 @@ export const useChatStore = defineStore("chat", () => {
 
     socket.value.on("message:read:update", ({ messageId, userId }: any) => {
       // Update read receipts for the message
-      for (const [channelId, msgs] of messages.value.entries()) {
+      for (const msgs of messages.value.values()) {
         const msg = msgs.find((m) => m.id === messageId);
         if (msg) {
           if (!msg.read_by) msg.read_by = [];
@@ -258,14 +245,16 @@ export const useChatStore = defineStore("chat", () => {
       window.dispatchEvent(new CustomEvent("appointments-changed"));
     });
 
+    // The waitlist changed on another screen: the calendar's waitlist reloads.
+    socket.value.on("waitlist:changed", () => {
+      window.dispatchEvent(new CustomEvent("waitlist-changed"));
+    });
+
     socket.value.on("card:filter:set", ({ hidden }: { hidden: boolean }) => {
       remoteHideCard.value = hidden;
       cardLocked.value = hidden;
       localStorage.setItem("hideCardPaid", String(hidden));
     });
-
-    // Initialize notification sound
-    // notificationSound.value = new Audio("/notification.mp3");
   };
 
   const disconnect = () => {
@@ -274,15 +263,21 @@ export const useChatStore = defineStore("chat", () => {
     isConnected.value = false;
   };
 
-  const fetchChannels = async () => {
+  // The shop's users who can chat (names for "… is typing" and new channels).
+  const shopUsers = ref<any[]>([]);
+
+  // A list from the server; empty when it can't be loaded.
+  const loadList = async (url: string, target: { value: any[] }) => {
     try {
-      const data = await api.get("/api/v1/chat/channels");
-      channels.value = Array.isArray(data) ? data : [];
+      const data = await api.get(url);
+      target.value = Array.isArray(data) ? data : [];
     } catch (err) {
-      console.error("Error fetching channels:", err);
-      channels.value = [];
+      console.error(`Error fetching ${url}:`, err);
+      target.value = [];
     }
   };
+  const fetchChannels = () => loadList("/api/v1/chat/channels", channels);
+  const fetchShopUsers = () => loadList("/api/v1/chat/shop-users", shopUsers);
 
   // Fetch messages for a channel
   const fetchMessages = async (channelId: string) => {
@@ -362,9 +357,6 @@ export const useChatStore = defineStore("chat", () => {
 
       // Join channel room
       socket.value?.emit("channel:join", { channelId });
-
-      // Scroll to bottom
-      setTimeout(() => scrollToBottom(), 100);
     }
   };
 
@@ -407,6 +399,14 @@ export const useChatStore = defineStore("chat", () => {
     }
   };
 
+  // Called on every keystroke: "typing" now, "stopped" after a second without one.
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  const noteTyping = () => {
+    sendTyping(true);
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => sendTyping(false), 1000);
+  };
+
   const addMessageLocally = (channelId: string, message: Message) => {
     const existing = messages.value.get(channelId) || [];
     messages.value.set(channelId, [...existing, message]);
@@ -445,28 +445,6 @@ export const useChatStore = defineStore("chat", () => {
     }
   };
 
-  // Helper functions
-  const scrollToBottom = () => {
-    const messagesContainer = document.querySelector(
-      ".chat-messages-container"
-    );
-    if (messagesContainer) {
-      messagesContainer.scrollTop = messagesContainer.scrollHeight;
-    }
-  };
-
-  // const playNotificationSound = () => {
-  //   if (!isMinimized.value) return;
-
-  //   try {
-  //     notificationSound.value?.play().catch((err) => {
-  //       console.log("Could not play notification sound:", err);
-  //     });
-  //   } catch (err) {
-  //     console.log("Notification sound error:", err);
-  //   }
-  // };
-
   const toggleMinimized = () => {
     isMinimized.value = !isMinimized.value;
   };
@@ -490,6 +468,9 @@ export const useChatStore = defineStore("chat", () => {
     connect,
     disconnect,
     fetchChannels,
+    shopUsers,
+    fetchShopUsers,
+    noteTyping,
     fetchMessages,
     setActiveChannel,
     sendMessage,
