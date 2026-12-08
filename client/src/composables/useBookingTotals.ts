@@ -15,10 +15,11 @@ export const BALANCE_START = new Date("2026-03-01T00:00:00");
 /**
  * Whether a booking starting at `start` is already part of the client's stored
  * balance: it has happened, or it's completed and its day has come (a part
- * payment completes a booking that starts later today).
+ * payment completes a booking that starts later today). A no-show never is:
+ * it isn't owed.
  */
 export const countsInStoredBalance = (start: Date | string | null | undefined, now = new Date(), status?: string) => {
-  if (!start) return false;
+  if (!start || status === "no-show") return false;
   const at = new Date(start);
   if (at < BALANCE_START) return false;
   if (at <= now) return true;

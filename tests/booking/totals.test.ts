@@ -22,6 +22,8 @@ describe("which bookings are in the client's stored balance", () => {
     expect(countsInStoredBalance(null, now)).toBe(false);
     expect(countsInStoredBalance("2026-10-27T18:00:00", now, "completed")).toBe(true);
     expect(countsInStoredBalance("2026-10-28T18:00:00", now, "completed")).toBe(false);
+    // A no-show isn't owed, so it's never in the balance.
+    expect(countsInStoredBalance("2026-10-27T09:00:00", now, "no-show")).toBe(false);
   });
 });
 

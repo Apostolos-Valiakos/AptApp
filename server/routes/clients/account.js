@@ -103,10 +103,11 @@ module.exports = function accountRouter({
                FROM appointment_services aps
                JOIN staff st ON aps.staff_id = st.id
                WHERE aps.appointment_id = a.id) as staff_names,
-              GREATEST(0,
+              -- A no-show owes nothing (not in the balance either).
+              CASE WHEN a.status = 'no-show' THEN 0 ELSE GREATEST(0,
                 ${appointmentCostSql("a.id")}
                 - ${appointmentPaidSql("a.id")}
-              )::float AS owed
+              ) END::float AS owed
            FROM appointments a
            WHERE a.client_id = $1 AND a.shop_id = $2
          ) x

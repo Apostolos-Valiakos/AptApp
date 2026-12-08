@@ -167,6 +167,43 @@ test("εξόφληση records the day the client paid: an earlier day, never a 
   assert.equal(day(debtId, "client_debt_id"), "2026-10-15");
 });
 
+test("a no-show isn't owed: not in the balance, the sidebar, the εξόφληση or the next payment; what was paid on it the shop keeps", async () => {
+  const client = sql(DB, `INSERT INTO clients (first_name, last_name, shop_id) VALUES ('NoShow', 'Debt', '${SHOP}') RETURNING id`).split("\n")[0];
+  const balanceOf = async () => Number((await call("GET", `/api/v1/clients/${client}/balance`)).data.balance);
+  const pastBooking = async (status, minutes) => {
+    const r = await call("POST", "/api/v1/appointments", {
+      client_id: client,
+      status,
+      save_receipt: true,
+      allow_unavailable: true,
+      services: [{ service_id: ids.service, staff_id: ids.staff, start_time: `2026-11-1${minutes}T10:00:00+02:00`, duration_override: 60, price_override: 40 }],
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    return r.data.id;
+  };
+  const missed = await pastBooking("no-show", 0);
+  assert.equal(await balanceOf(), 0);
+  const past = (await call("GET", `/api/v1/clients/${client}/past-appointments`)).data;
+  assert.equal(past.find((a) => a.id === missed).owed, 0);
+  assert.equal((await call("GET", `/api/v1/clients/${client}/past-appointments?status=unpaid`)).data.length, 0);
+  assert.equal((await call("POST", `/api/v1/appointments/${missed}/resolve-debt`, { mode: "payment", payment_method: "cash" })).status, 404);
+
+  // A deposit on a no-show isn't credit.
+  sql(DB, `INSERT INTO transactions (appointment_id, client_id, amount, payment_method, transaction_type, shop_id) VALUES ('${missed}', '${client}', 10, 'cash', 'payment', '${SHOP}')`);
+  sql(DB, `UPDATE clients SET outstanding_balance = 0 WHERE id = '${client}'`);
+  assert.equal(await balanceOf(), 0);
+
+  // A visit that did happen still counts, and paying more than today's visit
+  // settles it, never the no-show.
+  const visit = await pastBooking("confirmed", 1);
+  assert.equal(await balanceOf(), 40);
+  const today = await book({ client_id: client });
+  const r = await call("POST", "/api/v1/transactions", { appointment_id: today, client_id: client, amount: 80, payment_method: "cash" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(sql(DB, `SELECT COALESCE(sum(amount), 0)::numeric(10,2) FROM transactions WHERE appointment_id = '${visit}'`), "40.00");
+  assert.equal(sql(DB, `SELECT sum(amount)::numeric(10,2) FROM transactions WHERE appointment_id = '${missed}'`), "10.00");
+});
+
 test("a package sold with a split payment: the second way can cover part of it, and nothing is refused or invented", async () => {
   const client = sql(DB, `INSERT INTO clients (first_name, last_name, shop_id) VALUES ('Split', 'Sale', '${SHOP}') RETURNING id`).split("\n")[0];
   const appt = await book({ client_id: client }); // 40 owed

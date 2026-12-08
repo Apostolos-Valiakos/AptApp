@@ -268,7 +268,7 @@ module.exports = function transactionsRouter({
         `a.client_id = $1
          AND a.id != ALL($2::uuid[])
          AND a.shop_id = $3
-         AND a.status != 'cancelled'
+         AND a.status NOT IN ('cancelled', 'no-show')
          AND (SELECT MIN(start_time) FROM appointment_services WHERE appointment_id = a.id) >= '${BALANCE_START}'
          AND ${happenedSql("a")}`,
       ),

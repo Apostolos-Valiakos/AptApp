@@ -3,7 +3,8 @@ const pool = require("../db");
 const { appointmentPaidSql, productsCostSql } = require("./moneySql");
 
 // --- HELPER: Recalculate Outstanding Balance for a Client ---
-// A client's balance: what past, non-cancelled appointments (since March 2026)
+// A client's balance: what past appointments (since March 2026), neither
+// cancelled nor no-shows,
 // and completed ones whose day has come (a part payment completes a booking
 // that starts later today) cost minus what was recorded against them, plus manual debts minus what was
 // recorded against those, minus what was paid on cancelled appointments
@@ -25,7 +26,8 @@ const clientBalanceSql = (clientRef) => `(
       FROM appointments a
       LEFT JOIN appointment_services aps ON a.id = aps.appointment_id
       LEFT JOIN services s ON aps.service_id = s.id
-      WHERE a.client_id = ${clientRef} AND a.status != 'cancelled'
+      -- A no-show isn't owed; whatever was paid on it the shop keeps.
+      WHERE a.client_id = ${clientRef} AND a.status NOT IN ('cancelled', 'no-show')
       GROUP BY a.id
     ) x
     WHERE x.appt_time >= '${BALANCE_START}'

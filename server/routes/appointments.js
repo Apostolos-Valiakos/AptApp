@@ -718,7 +718,7 @@ module.exports = function appointmentsRouter({
                 ${appointmentCostSql("a.id")} AS cost,
                 ${appointmentPaidSql("a.id")} AS paid
          FROM appointments a
-         WHERE a.id = $1 AND a.shop_id = $2 AND a.status <> 'cancelled'
+         WHERE a.id = $1 AND a.shop_id = $2 AND a.status NOT IN ('cancelled', 'no-show')
          FOR UPDATE OF a`,
         [id, req.shopId],
       );
