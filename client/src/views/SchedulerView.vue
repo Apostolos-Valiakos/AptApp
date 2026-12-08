@@ -40,7 +40,7 @@
 
         <!-- Empty state -->
         <div
-          v-else
+          v-if="calendarResources.length === 0"
           class="h-full flex flex-col items-center justify-center bg-gray-50/50"
         >
           <div

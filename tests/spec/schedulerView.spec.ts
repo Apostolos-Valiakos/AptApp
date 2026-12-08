@@ -394,6 +394,24 @@ describe("C13–C16 moving an appointment", () => {
   });
 });
 
+describe("the 'no staff' notice", () => {
+  test("isn't drawn under a calendar that has staff", async () => {
+    const { wrapper } = await open("admin");
+    expect(wrapper.findComponent({ name: "FullCalendar" }).exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("Δεν υπάρχει προσωπικό");
+  });
+
+  test("shows, alone, when there is no staff", async () => {
+    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
+    setActivePinia(createPinia());
+    fakeServer({ ...baseRoutes, "GET /api/v1/staff": { body: [] } });
+    const wrapper = mountScreen(SchedulerView, { stubs });
+    await settle();
+    expect(wrapper.findComponent({ name: "FullCalendar" }).exists()).toBe(false);
+    expect(wrapper.text()).toContain("Δεν υπάρχει προσωπικό");
+  });
+});
+
 describe("C17 a day that can't be loaded", () => {
   test.each([403, 500])("%s: no appointments from the previous day, and an error", async (status) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
