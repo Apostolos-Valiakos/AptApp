@@ -2216,6 +2216,8 @@ export default {
       ofOwed: "of {amount}",
       remainingAfter: "{amount} will remain",
       exceedsOwed: "The amount is above what's owed ({amount}).",
+      paidOn: "Payment date",
+      invalidPaidOn: "The payment date can't be in the future.",
       modePayment: 'Payment',
       modeWriteOff: 'Write off',
       writeOffNote: 'The debt is cancelled with no money received. It is kept on record but never counted as revenue.',

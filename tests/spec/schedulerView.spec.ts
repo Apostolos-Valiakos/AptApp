@@ -462,9 +462,10 @@ describe("the hover card", () => {
 describe("a past visit in the booking dialog's sidebar", () => {
   const past = { id: "old1", status: "completed", start_time: "2026-10-05T10:00:00", service_names: "Massage", staff_names: "Anna", owed: 20 };
   const oldBooking = { ...appointment(), id: "old1", client_id: "c1" };
+  let server: ReturnType<typeof fakeServer>;
   const show = async (routes: Record<string, Handler> = {}) => {
     saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
-    fakeServer({
+    server = fakeServer({
       ...baseRoutes,
       "GET /api/v1/clients/c1/past-appointments": { body: [past] },
       "GET /api/v1/clients/c1": { body: { id: "c1", first_name: "Eleni", last_name: "P" } },
@@ -512,6 +513,45 @@ describe("a past visit in the booking dialog's sidebar", () => {
     (document.querySelector('[data-testid="past-appointment-resolve"]') as HTMLElement).click();
     await settle();
     expect(opened).not.toHaveBeenCalled();
+  });
+
+  test("its εξόφληση is dated today, or the earlier day the client paid; a write-off has no date", async () => {
+    await show({ "POST /api/v1/appointments/old1/resolve-debt": { body: { success: true, amount: 20, remaining: 0, new_balance: 0 } } });
+    const resolve = async () => {
+      (document.querySelector('[data-testid="past-appointment-resolve"]') as HTMLElement).click();
+      await settle();
+    };
+    const confirm = async () => {
+      const buttons = [...document.querySelectorAll(".p-dialog-footer button")] as HTMLElement[];
+      buttons[buttons.length - 1].click();
+      await settle();
+    };
+    const sent = () => server.called("POST", "/api/v1/appointments/old1/resolve-debt").map((c) => c.body);
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+    await resolve();
+    await confirm();
+    expect(sent()[0]).toMatchObject({ mode: "payment", paid_on: todayStr });
+
+    await resolve();
+    const input = document.querySelector('[data-testid="resolve-paid-on"] input') as HTMLInputElement;
+    const earlier = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 10);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    input.value = `${pad(earlier.getDate())}/${pad(earlier.getMonth() + 1)}/${earlier.getFullYear()}`;
+    input.dispatchEvent(new Event("input"));
+    await settle();
+    await confirm();
+    expect(sent()[1].paid_on).toBe(`${earlier.getFullYear()}-${pad(earlier.getMonth() + 1)}-${pad(earlier.getDate())}`);
+
+    await resolve();
+    const writeOff = [...document.querySelectorAll(".p-dialog button")].find((b) => b.textContent?.includes("Διαγραφή οφειλής")) as HTMLElement;
+    writeOff.click();
+    await settle();
+    expect(document.querySelector('[data-testid="resolve-paid-on"]')).toBeNull();
+    await confirm();
+    expect(sent()[2].mode).toBe("write_off");
+    expect(sent()[2].paid_on).toBeUndefined();
   });
 
   test("asks first when there are unsaved changes", async () => {

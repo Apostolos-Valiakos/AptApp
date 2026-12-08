@@ -3,6 +3,7 @@
 // it mounts this router (see "Area routers" near the end of server.js).
 const express = require("express");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
+const { paidOn } = require("../domain/debts");
 
 module.exports = function debtsRouter({
   authenticateToken,
@@ -18,6 +19,8 @@ module.exports = function debtsRouter({
     const id = safeUUID(req.params.id);
     const how = parseDebtResolution(req.body);
     if (!id || !how) return res.status(400).json({ error: "mode must be payment (with payment_method) or write_off" });
+    const day = paidOn(req.body, how.type);
+    if (day === undefined) return res.status(400).json({ error: "invalid_paid_on" });
     const answer = await withTransaction(async (db) => {
       const debtRes = await db.query(
         `SELECT d.id, d.client_id,
@@ -39,8 +42,8 @@ module.exports = function debtsRouter({
       }
       await db.query(
         `INSERT INTO transactions (appointment_id, client_id, client_debt_id, amount, payment_method, transaction_type, shop_id, created_by_user_id, created_at)
-         VALUES (NULL, $1, $2, $3, $4, $5, $6, $7, NOW())`,
-        [debt.client_id, id, amount, how.method, how.type, req.shopId, String(req.user.userId || "")],
+         VALUES (NULL, $1, $2, $3, $4, $5, $6, $7, COALESCE($8::date + LOCALTIME, NOW()))`,
+        [debt.client_id, id, amount, how.method, how.type, req.shopId, String(req.user.userId || ""), day],
       );
       const balance = await recalculateClientBalance(db, debt.client_id);
       return { success: true, amount, remaining: Math.round((remaining - amount) * 100) / 100, new_balance: balance };

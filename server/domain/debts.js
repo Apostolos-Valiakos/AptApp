@@ -24,8 +24,24 @@ const settleAmount = (body, owed) => {
   return n > 0 ? n : null;
 };
 
+// The day a payment was received: `paid_on` (YYYY-MM-DD) lets the desk record
+// money taken on an earlier day. Null means today (stored as now). Undefined
+// when it isn't a real date or lies after today in Athens time, which the
+// caller refuses. A write-off is always dated now.
+const athensToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
+const paidOn = (body, type) => {
+  if (type !== "payment" || body.paid_on === undefined || body.paid_on === null || body.paid_on === "") return null;
+  const v = String(body.paid_on);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return undefined;
+  if (v > athensToday()) return undefined;
+  return v === athensToday() ? null : v;
+};
+
 module.exports = {
   DEBT_PAYMENT_METHODS,
+  paidOn,
   parseDebtResolution,
   settleAmount,
 };

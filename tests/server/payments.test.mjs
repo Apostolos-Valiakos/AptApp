@@ -139,6 +139,34 @@ test("and part of a manual debt", async () => {
   assert.equal(Number(remaining), 50);
 });
 
+test("εξόφληση records the day the client paid: an earlier day, never a later one", async () => {
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
+  const day = (id, where) => sql(DB, `SELECT to_char(created_at, 'YYYY-MM-DD') FROM transactions WHERE ${where} = '${id}' ORDER BY created_at DESC LIMIT 1`);
+
+  // A booking's debt paid on an earlier day.
+  const appt = await book();
+  const settle = (body) => call("POST", `/api/v1/appointments/${appt}/resolve-debt`, body);
+  assert.equal((await settle({ mode: "payment", payment_method: "cash", amount: 10, paid_on: "2099-01-01" })).data.error, "invalid_paid_on");
+  assert.equal((await settle({ mode: "payment", payment_method: "cash", amount: 10, paid_on: "2026-02-30" })).data.error, "invalid_paid_on");
+  assert.equal(sql(DB, `SELECT count(*) FROM transactions WHERE appointment_id = '${appt}'`), "0", "nothing recorded when refused");
+  const r = await settle({ mode: "payment", payment_method: "cash", amount: 10, paid_on: "2026-11-20" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(day(appt, "appointment_id"), "2026-11-20");
+  // Without a date it's today; a write-off is always today, whatever is sent.
+  await settle({ mode: "payment", payment_method: "cash", amount: 10 });
+  assert.equal(day(appt, "appointment_id"), today);
+  await settle({ mode: "write_off", amount: 5, paid_on: "2026-11-01" });
+  assert.equal(sql(DB, `SELECT to_char(created_at, 'YYYY-MM-DD') FROM transactions WHERE appointment_id = '${appt}' AND transaction_type = 'write_off'`), today);
+
+  // A manual debt the same way.
+  await call("POST", `/api/v1/clients/${ids.client}/debts`, { amount: 30, debt_date: "2026-10-01", note: "dated payment" });
+  const debtId = sql(DB, `SELECT id FROM client_debts WHERE client_id = '${ids.client}' AND note = 'dated payment'`);
+  const resolve = (body) => call("POST", `/api/v1/client-debts/${debtId}/resolve`, body);
+  assert.equal((await resolve({ mode: "payment", payment_method: "card", paid_on: "2099-01-01" })).data.error, "invalid_paid_on");
+  assert.equal((await resolve({ mode: "payment", payment_method: "card", paid_on: "2026-10-15" })).status, 200);
+  assert.equal(day(debtId, "client_debt_id"), "2026-10-15");
+});
+
 test("a package sold with a split payment: the second way can cover part of it, and nothing is refused or invented", async () => {
   const client = sql(DB, `INSERT INTO clients (first_name, last_name, shop_id) VALUES ('Split', 'Sale', '${SHOP}') RETURNING id`).split("\n")[0];
   const appt = await book({ client_id: client }); // 40 owed

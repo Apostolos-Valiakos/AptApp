@@ -7,6 +7,7 @@ const { MONEY_METHODS } = require("../domain/common");
 const { HttpError, asyncHandler, withTransaction } = require("../http");
 const { appointmentCostSql, appointmentPaidSql } = require("../domain/moneySql");
 const { markBooked } = require("../domain/waitlist");
+const { paidOn } = require("../domain/debts");
 // A fully paid booking is locked (see checkPaidLock).
 const { PaidLockedError, checkPaidLock, pinPaidState, updatePaidNotes, mayEditPaid, InvalidRoomError, fixGiftCardDurations } = require("../domain/bookings");
 
@@ -708,6 +709,8 @@ module.exports = function appointmentsRouter({
     const id = safeUUID(req.params.id);
     const how = parseDebtResolution(req.body);
     if (!id || !how) return res.status(400).json({ error: "mode must be payment (with payment_method) or write_off" });
+    const day = paidOn(req.body, how.type);
+    if (day === undefined) return res.status(400).json({ error: "invalid_paid_on" });
     const note = String(req.body.note || "").trim().slice(0, 500) || null;
     const result = await withTransaction(async (db) => {
       const apptRes = await db.query(
@@ -731,8 +734,8 @@ module.exports = function appointmentsRouter({
       const fullyPaid = paidNow >= Number(appt.cost) - 0.01;
       await db.query(
         `INSERT INTO transactions (appointment_id, client_id, amount, payment_method, transaction_type, shop_id, reason, created_by_user_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
-        [id, appt.client_id, amount, how.method, how.type, req.shopId, note, String(req.user.userId || "")],
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9::date + LOCALTIME, NOW()))`,
+        [id, appt.client_id, amount, how.method, how.type, req.shopId, note, String(req.user.userId || ""), day],
       );
       await db.query(
         `UPDATE appointments SET payment_status = $1, deposit_amount = $2, updated_at = NOW() WHERE id = $3`,

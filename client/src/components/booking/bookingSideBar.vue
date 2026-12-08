@@ -316,6 +316,15 @@
         <div v-if="resolveMode === 'payment'">
           <label class="block text-xs font-medium text-gray-500 mb-1">{{ t("payment.paymentMethod") }}</label>
           <Dropdown v-model="resolveMethod" :options="methodOptions" optionLabel="label" optionValue="value" class="w-full" />
+          <label class="block text-xs font-medium text-gray-500 mt-3 mb-1">{{ t("bookingSidebar.debt.paidOn") }}</label>
+          <Calendar
+            v-model="resolveDate"
+            dateFormat="dd/mm/yy"
+            :maxDate="new Date()"
+            class="w-full"
+            inputClass="w-full"
+            data-testid="resolve-paid-on"
+          />
         </div>
         <p v-else class="text-xs text-gray-500">{{ t("bookingSidebar.debt.writeOffNote") }}</p>
       </div>
@@ -375,6 +384,7 @@ import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
 import { useToast } from "primevue/usetoast";
 import { formatMoney } from "../../utils/format";
+import { toLocalDateStr } from "../../utils/staffAvailability";
 import PaidAmount from "../PaidAmount.vue";
 import AppointmentNotesTip from "../AppointmentNotesTip.vue";
 const { t } = useI18n();
@@ -428,6 +438,8 @@ const resolveTarget = ref<ResolveTarget | null>(null);
 const RESOLVE_MODES = ["payment", "write_off"] as const;
 const resolveMode = ref<"payment" | "write_off">("payment");
 const resolveMethod = ref("cash");
+// The day the money was received: today unless the client paid on an earlier day.
+const resolveDate = ref<Date | null>(new Date());
 // What's settled now: all that's owed unless changed (never more).
 const resolveAmount = ref<number | null>(null);
 const editingAmount = ref(false);
@@ -453,6 +465,7 @@ const openResolve = (target: ResolveTarget) => {
   resolveTarget.value = target;
   resolveMode.value = "payment";
   resolveMethod.value = "cash";
+  resolveDate.value = new Date();
   resolveAmount.value = target.amount;
   editingAmount.value = false;
   resolveVisible.value = true;
@@ -490,8 +503,10 @@ const confirmResolve = async () => {
         mode: resolveMode.value,
         payment_method: resolveMethod.value,
         amount: Math.min(Number(resolveAmount.value) || 0, target.amount),
+        ...(resolveMode.value === "payment" && resolveDate.value ? { paid_on: toLocalDateStr(resolveDate.value) } : {}),
       })
       .catch((e: ApiError) => {
+        if (e.data?.error === "invalid_paid_on") throw new Error(t("bookingSidebar.debt.invalidPaidOn"));
         if (e.data?.error === "nothing_owed") throw new Error(t("bookingSidebar.debt.nothingOwed"));
         if (e.data?.error === "exceeds_owed") throw new Error(t("bookingSidebar.debt.exceedsOwed", { amount: formatMoney(e.data.owed) }));
         throw new Error(t("bookingSidebar.debt.failed"));
