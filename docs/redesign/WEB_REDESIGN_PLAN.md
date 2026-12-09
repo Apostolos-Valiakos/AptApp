@@ -1,0 +1,148 @@
+# Computer redesign: plan
+
+Status: **step 0 done** (Dec 2026). Branch: **`ai-assistant`**.
+Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
+
+The staff app on computers and tablets (768px and wider) takes the phone's
+design B (`docs/mobile/MOBILE_PLAN.md`), in **each shop's own colour**. Phones,
+the client portal and the Android app stay exactly as they are.
+
+## 1. The owner's decisions (Dec 2026)
+
+| Topic | Decision |
+|---|---|
+| Colour | **Option B.** The header and side menu are a very dark shade of the shop's colour. The page background is B's neutral cream. Buttons, the selected menu item, links and focus use the shop's colour itself. |
+| Light colours | Darkened automatically wherever text sits on them, until the text reads at 4.5:1. Settings says which darker shade is used. |
+| Navigation | **Top bar by default, for both designs** (changed Dec 2026, was side). The admin can switch the whole shop to a side menu in Settings → Εμφάνιση; one setting applies to the new design and to «Κλασικό» alike. |
+| Classic side menu | In «Κλασικό» the side menu is today's top bar look (the gradient in the shop's colour, the same links and icons) as a column on the left; the rest of the page stays classic. It collapses exactly like the new one. |
+| Side menu (both designs) | Collapsible to icons only, with the page name on hover. Each user's choice is remembered on that computer. It starts collapsed on medium widths (768–1280px). |
+| Bottom of the side menu | The user's avatar and name, the notifications bell, the language and «Αποσύνδεση». |
+| Banners | Offline and impersonation: a slim coloured strip across the top of the page area, right of the menu, with the same texts and panel. |
+| Fonts | Manrope (the app's font, as on phones). Page titles and big numbers in Noto Serif Display Light. |
+| Calendar | **Every detail stays, colours included:** the three line weights (quarter, bold half hour, hour), hour labels on their lines, zoom row height, square cards, the completed / unpaid / cancelled edges, overtime stripes and the hours line, off-hours texture, offline dashed / refused cards, the drag-time pill, same-client highlight, the minimum card height and narrow sauna cards. Only the frame around the calendar changes. |
+| Calendar toolbar | The status filter (Όλα / Ενεργά / Ακυρωμένα) becomes one dropdown «Όλα ▾». The mock-up's «Νέο ραντεβού» button is **not** added: it doesn't exist today. |
+| Settings → Εμφάνιση | Colour, the top/side choice, the darker-shade note and a live preview. |
+| Scope | Every staff page and dialog, the login and sign-up on a computer, and the owner's platform pages. |
+| Rollout | **All at once:** every step is built on the branch, and the app is deployed only when everything is done. |
+| Classic or new | Each user chooses on their profile with a switch: the new design or «Κλασικό» (today's look). **Classic by default.** Saved on the user's account, so it follows them to every computer. Computers only: phones stay as they are whatever the choice. |
+| Unchanged | Phones (Pure's fixed colours), the client portal, the Android app. `shops.secondary_color` stays unused, as today. |
+
+## 2. What's there today
+
+- **Shell:** `components/Layout.vue` draws a top bar from the shop colour (`--p-primary-*` gradient), with links that shrink to fit (`fitNavLinks`), a hamburger under 768px, and the banners under the bar. The menu's items come from `composables/useNavItems.ts` (21 items, filtered by role), shared with the phones' «Περισσότερα».
+- **Colour:** `stores/themes.ts` writes the shop's `primary_color` into `--p-primary-*` with PrimeVue's `palette()`. Phones and the portal ignore it (`keepsPureLook`, `utils/phoneTokens.ts`). The Branding card (`views/settings/BrandingCard.vue`) saves it through `PUT /api/v1/shop/theme` (admins).
+- **Pages:** 22 views and the cards in `views/settings/`. About 60 components use `--p-primary-*` directly, mostly through Tailwind classes such as `bg-[var(--p-primary-100)]`.
+- **Calendar look:** `views/scheduler/scheduler.css`. Phone-only rules are under `.ph-cal` and must not change.
+
+## 3. Design system (computers)
+
+### 3.1 Colours from the shop's colour
+`utils/webTokens.ts` turns one shop colour into the B tokens. Unit-tested, like `phoneTokens.ts`:
+
+| Token | Use | From |
+|---|---|---|
+| `--w-hdr` | side menu / top bar | the shop's hue, very dark (≈11% lightness) |
+| `--w-hdr-glow` | the header's corner glow | the same hue, ≈26% |
+| `--w-hdr-ink` | text on the header | the hue, ≈96% (at least 7:1 on `--w-hdr`) |
+| `--w-bg` / `--w-card` / `--w-line` | page, cards, borders | B's cream #f6f1ea / #fffdf9 / #eadfd2 |
+| `--w-ink` / `--w-muted` | text | #2a211b / #8f7462 |
+| `--w-acc` | buttons, selection, links | the shop's colour, darkened until 4.5:1 on white, `--w-bg` and `--w-card` |
+| ok / warn / bad | paid, waiting, owed | as on phones |
+
+PrimeVue's `--p-primary-*` palette is built from `--w-acc` (not the raw colour), so every PrimeVue button and focus ring follows the same rule.
+
+### 3.2 Shapes
+B's rounded cards (18px) and pill buttons, as on the mock-up. Calendar cards stay square.
+
+## 4. Steps
+
+Each step:
+- is one commit, without the co-authored line, and is shown to the owner before it's made;
+- is made after `npm run typecheck`, the unit and spec suites and the affected server tests pass;
+- is checked in Chrome at 1440×900 and 1024×768 against a throwaway database (puppeteer-core, as `scripts/test_image_browser.cjs`), with the dev blue and a light colour;
+- is checked at 390×844 to confirm the phones haven't changed;
+- adds every new string in both `el.ts` and `en.ts`;
+- adds its requirement tests (WD*).
+
+### Step 0. Foundations (S)
+- `utils/webTokens.ts` (§3.1), written as CSS variables at start for computers only. `stores/themes.ts` feeds the darkened colour into PrimeVue.
+  - Done as a `<style id="w-tokens">` under `@media (min-width: 768px)` and `:root.w-design` (the class is on only for users who chose the new design; `setWebDesign` in `stores/themes.ts`): phones keep the raw colour on the root's own style, as before. A client's portal removes it; the Android app never writes it. Before login and for the owner it holds Pure's brown.
+  - Pure's brown `#8B6F4E` reads at 4.17:1 on the cream, so in the new design on computers its accent is a shade darker. Classic users see no change.
+- Noto Serif Display is already loaded for phones; computers use it from here.
+- Tests: WD0 (contrast for dark, mid and light colours; phones and portal untouched).
+
+### Step 1. The shop's layout setting and each user's design switch (M)
+- Migration `0033`: `users.ui_design` (`classic` | `new`, default `classic`); the login and `/me` answers carry it, and the user changes it on their profile (a switch, computers only). The page's root gets `w-design` while it's `new` and the screen is a computer.
+- Every later step draws its new look only under `w-design`; classic keeps today's layouts and must not change. Each step's checks run with both.
+- Migration `0033_shop_nav_layout.sql`: `shops.nav_layout` (`side` | `top`, default `top`), for both designs.
+- `GET /api/v1/shop` returns it, and `PUT /api/v1/shop/theme` accepts it (admins only, as the colour).
+- Settings: the Branding card becomes «Εμφάνιση», with the colour, the top/side choice, the darker-shade note and the live preview.
+- Tests: WD1 (admin saves, others refused; default top for both designs; the design switch saved on the account, classic by default; the note shows only for light colours) and a server test.
+
+### Step 2. Shell (L)
+- **Side layout:**
+  - the dark menu with icons and names, collapsible to icons (name on hover), remembered per user on that computer, collapsed by default at 768–1280px;
+  - the bottom of the menu holds the avatar, name, bell, language and «Αποσύνδεση»;
+  - the page is a cream sheet with a rounded top-left corner.
+- **Top layout:** B's dark bar with the same items, keeping today's shrink-to-fit links.
+- **Classic side layout:** today's bar's colours and links as a left column, with the same collapse, hover names and bottom area; classic pages otherwise unchanged. The classic top bar stays exactly as today.
+- **Banners:** a strip across the page area; the offline panel opens from it as today.
+- **Chat button:** unchanged, kept clear of the menu.
+- Tests: WD2 (side and top per the shop's setting, in both designs; collapse remembered; collapsed by default at medium widths; every role sees the same items as today; banners present; logout and the bell still work; phones unchanged).
+
+### Step 3. Calendar (L)
+- **Frame and toolbar** in B: the serif date and the «Όλα ▾» status dropdown. Every other toolbar control stays (zoom, waitlist, search, focus, swap, wide view).
+- **Grid and cards:** no change (see §1). A test pins the line weights and card markings so later steps can't change them by accident.
+- **Week and month views** get the same frame.
+- Tests: WD3 (the status dropdown filters as the three buttons did; the existing C*, SA* and LV* calendar tests keep passing untouched).
+
+### Step 4. Booking dialog and all other dialogs (L)
+- The booking dialog: B header (client name in serif, status badges), pill tabs, cards for the service lines, the client sidebar as in the mock-up.
+- The other dialogs, and the waitlist panel the calendar opens, get B's look through a shared style, as the phones did. Their behaviour is unchanged.
+- Tests: the existing booking dialog tests keep passing; WD4 (dialog look at 1440px; phones still show sheets).
+
+### Step 5. List pages (L)
+Πελάτες, Προσωπικό, Υπηρεσίες, Προϊόντα, Δωροκάρτες, Πακέτα, Συνδρομές, Έξοδα:
+- serif page title with a count;
+- a search field and filter chips where they already exist;
+- B tables and paginators.
+
+No new filters (the mock-up's client chips only where the server already supports them).
+- Tests: WD5.
+
+### Step 6. Money and reports (L)
+Αναλυτικά / Financials, the daily report, bonus, product usage and the membership report:
+- B tiles with serif numbers;
+- charts in the shop colour.
+
+The Ctrl+1 / Ctrl+8 rules are unchanged.
+- Tests: WD6; the existing exports and money tests keep passing.
+
+### Step 7. Settings, profile and the rest (M)
+Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'s computer redirect.
+- Tests: WD7.
+
+### Step 8. Login and sign-up on a computer (M)
+- The computer gets B's login: the brand header (the PURE wordmark for Pure, the shop's name in serif for others), and the form in a card.
+- Behaviour as today (remembered username, error codes, language).
+- Tests: WD8; the existing login tests keep passing.
+
+### Step 9. Owner platform pages (M)
+Καταστήματα, Αιτήματα demo and the shop pages, in B. The owner has no shop, so they use Pure's default brown and beige (§5, 5).
+- Tests: WD9.
+
+### Step 10. Whole-app check and deploy (S)
+- Every page at 1440×900, 1280×800 and 1024×768 with three shop colours (blue, Pure's brown, a light yellow), and the phones once more.
+- Full test runs.
+- The new complete `test-report.html` (§5, 4).
+- Then the owner decides on the deploy.
+
+## 5. Questions
+
+Answered (Dec 2026):
+1. **Bottom of the side menu (step 2):** the bell, language and «Αποσύνδεση» are icons next to the avatar. Collapsed, only the avatar and the bell show; the language and logout show when the menu is expanded.
+2. **Calendar column heads (step 3):** keep today's.
+3. **Top layout's menu (step 2):** keep today's shrink-to-fit links.
+4. **Requirement IDs:** a new, complete `test-report.html` listing every requirement ID in the repo's tests (requirement and test file), made in step 10 once all WD tests exist.
+5. **The owner's pages (step 9), and before login:** Pure's default brown and beige (`#8B6F4E`, the app's default colour).
+6. **Hover names on the collapsed menu (step 2):** a dark label in the menu's own colour, with light text.
