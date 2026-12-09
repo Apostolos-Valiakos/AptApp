@@ -1,18 +1,19 @@
 <template>
   <!-- Phones: the login's look (design B), the PURE header with the form in a
-       sheet under it. -->
+       sheet under it. Computers: the login's card (assets/pureLogin.css). -->
   <div
-    :class="isPhone ? 'ph-signup' : 'min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8'"
-    :data-testid="isPhone ? 'phone-signup' : undefined"
+    :class="isPhone ? 'ph-signup' : 'pure-login'"
+    :data-testid="isPhone ? 'phone-signup' : 'computer-signup'"
   >
     <header v-if="isPhone" class="ph-signup-head ph-header-bg">
       <span class="ph-signup-word" aria-label="Pure Massage & Spa Experience"></span>
     </header>
-    <div :class="isPhone ? 'ph-signup-sheet' : 'max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg'">
+    <div :class="isPhone ? 'ph-signup-sheet' : 'pure-login-card'">
+      <span v-if="!isPhone" class="pure-login-logo" aria-label="Pure Massage & Spa Experience" data-testid="signup-logo"></span>
       <div v-if="!tokenError">
-        <div :class="isPhone ? 'mb-6' : 'text-center mb-8'">
-          <h2 :class="isPhone ? 'ph-serif text-[30px] leading-tight' : 'text-3xl font-extrabold text-gray-900'">{{ t('signup.title') }}</h2>
-          <p class="mt-2 text-sm text-gray-600">
+        <div :class="isPhone ? 'mb-6' : ''">
+          <h2 :class="isPhone ? 'ph-serif text-[30px] leading-tight' : 'pure-login-title'">{{ t('signup.title') }}</h2>
+          <p :class="isPhone ? 'mt-2 text-sm text-gray-600' : 'pure-login-subtitle'">
             {{ t('signup.subtitle') }}
           </p>
         </div>
@@ -20,19 +21,19 @@
         <form class="space-y-6" @submit.prevent="handleSignup">
           <GenderPicker v-model="gender" />
           <div>
-            <label class="block text-sm font-medium text-gray-700"
+            <label :class="labelClass"
               >{{ t('signup.password') }}</label
             >
             <Password
               v-model="password"
               toggleMask
               class="w-full mt-1"
-              inputClass="w-full"
+              :inputClass="inputClass"
             />
-            <small class="block mt-1" :class="password && !passwordOk(password) ? 'text-red-500' : 'text-gray-500'" data-testid="password-rule">{{ t("common.passwordRule") }}</small>
+            <small class="block mt-1" :class="password && !passwordOk(password) ? 'text-red-500' : isPhone ? 'text-gray-500' : 'pure-login-help'" data-testid="password-rule">{{ t("common.passwordRule") }}</small>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700"
+            <label :class="labelClass"
               >{{ t('signup.confirmPassword') }}</label
             >
             <Password
@@ -40,7 +41,7 @@
               :feedback="false"
               toggleMask
               class="w-full mt-1"
-              inputClass="w-full"
+              :inputClass="inputClass"
             />
             <small
               v-if="password !== confirmPassword && confirmPassword"
@@ -52,6 +53,7 @@
             type="submit"
             :label="t('signup.createAccount')"
             class="w-full"
+            :class="isPhone ? '' : 'pure-login-submit'"
             :loading="loading"
             :disabled="!isFormValid"
           />
@@ -60,7 +62,7 @@
 
       <div v-else class="text-center">
         <i class="pi pi-times-circle text-red-500 text-5xl mb-4"></i>
-        <h3 class="text-xl font-bold text-gray-900">{{ t('signup.invalidLink') }}</h3>
+        <h3 :class="isPhone ? 'text-xl font-bold text-gray-900' : 'pure-login-title'">{{ t('signup.invalidLink') }}</h3>
         <p class="text-gray-600 mt-2">
           {{ t('signup.invalidLinkDetail') }}
         </p>
@@ -80,8 +82,13 @@ import { passwordOk } from "../utils/password";
 import GenderPicker from "../components/GenderPicker.vue";
 import Button from "primevue/button";
 import { useIsPhone } from "../composables/useIsPhone";
+import "@fontsource/noto-serif-display/300.css";
+import "../assets/pureLogin.css";
 
 const isPhone = useIsPhone();
+// Computers: the login card's labels and fields.
+const labelClass = computed(() => (isPhone.value ? "block text-sm font-medium text-gray-700" : "pure-login-label"));
+const inputClass = computed(() => (isPhone.value ? "w-full" : "w-full pure-login-input"));
 
 const route = useRoute();
 const router = useRouter();

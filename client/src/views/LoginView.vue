@@ -78,6 +78,16 @@
       <i class="pi pi-arrow-left text-xs"></i>
       {{ t("login.backHome") }}
     </a>
+    <div class="pure-login-lang" role="group" :aria-label="t('nav.language')">
+      <button
+        v-for="l in ['el', 'en']"
+        :key="l"
+        type="button"
+        :aria-pressed="locale === l"
+        :data-testid="'login-lang-' + l"
+        @click="chooseLanguage(l)"
+      >{{ l.toUpperCase() }}</button>
+    </div>
 
     <div class="pure-login-card">
       <a :href="isAppBuild ? undefined : homeUrl" class="pure-login-logo" aria-label="Pure Massage & Spa Experience"></a>
@@ -126,6 +136,7 @@
 import { setLocale } from "../i18n";
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import "@fontsource/noto-serif-display/300.css";
+import "../assets/pureLogin.css";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../stores/auth";
 import { useRoute, useRouter } from "vue-router";
@@ -262,117 +273,6 @@ const login = async () => {
 </script>
 
 <style scoped>
-.pure-login {
-  --pure-bg: #f6f1ea;
-  --pure-card: #fffdf9;
-  --pure-line: #eadfd2;
-  --pure-ink: #2a211b;
-  --pure-muted: #8f7462;
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4.5rem 16px 2rem;
-  background: var(--pure-bg);
-  color: var(--pure-ink);
-  position: relative;
-}
-.pure-login-back {
-  position: absolute;
-  top: 1.25rem;
-  left: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  background: var(--pure-line);
-  color: var(--pure-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transition: background-color 0.3s;
-}
-.pure-login-back:hover {
-  background: #e0d2c2;
-}
-.pure-login-card {
-  width: 100%;
-  max-width: 26rem;
-  background: var(--pure-card);
-  border: 1px solid var(--pure-line);
-  border-radius: 1.5rem;
-  padding: 2.5rem 2rem;
-  box-shadow: 0 20px 50px -30px rgba(42, 33, 27, 0.35);
-}
-.pure-login-logo {
-  display: block;
-  width: 7.5rem;
-  aspect-ratio: 600 / 209;
-  margin: 0 auto 1.75rem;
-  background-color: var(--pure-ink);
-  -webkit-mask: url("../assets/brand/pure-word.png") center / contain no-repeat;
-  mask: url("../assets/brand/pure-word.png") center / contain no-repeat;
-}
-.pure-login-title {
-  font-family: "Noto Serif Display", Georgia, serif;
-  font-weight: 300;
-  font-size: 2rem;
-  line-height: 1.15;
-  text-align: center;
-}
-.pure-login-subtitle {
-  margin: 0.5rem 0 2rem;
-  text-align: center;
-  font-size: 0.9rem;
-  color: var(--pure-muted);
-}
-.pure-login-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--pure-muted);
-}
-.pure-login :deep(.pure-login-input) {
-  background: var(--pure-bg);
-  border-color: var(--pure-line);
-  color: var(--pure-ink);
-  border-radius: 0.75rem;
-  padding-top: 0.7rem;
-  padding-bottom: 0.7rem;
-}
-.pure-login :deep(.pure-login-input:enabled:focus) {
-  border-color: var(--pure-muted);
-  box-shadow: 0 0 0 3px rgba(143, 116, 98, 0.18);
-}
-.pure-login-submit {
-  width: 100%;
-  margin-top: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 3.1rem;
-  border-radius: 999px;
-  background: var(--pure-ink);
-  color: var(--pure-card);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition: background-color 0.3s, opacity 0.3s;
-}
-.pure-login-submit:hover:not(:disabled) {
-  background: #3d3028;
-}
-.pure-login-submit:disabled {
-  opacity: 0.7;
-}
-
 /* ---------- Phones (design B) ---------- */
 .ph-login {
   position: relative;

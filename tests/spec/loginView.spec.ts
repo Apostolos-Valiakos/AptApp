@@ -131,7 +131,7 @@ describe("C6 showing the password", () => {
     const server = fakeServer();
     const { wrapper } = await open();
     const password = () => wrapper.findAll("form input")[1];
-    const eye = wrapper.find('button[type="button"]');
+    const eye = wrapper.find('form button[type="button"]');
     expect(password().attributes("type")).toBe("password");
     await eye.trigger("click");
     expect(password().attributes("type")).toBe("text");

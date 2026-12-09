@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–7 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–8 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -153,10 +153,10 @@ Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'
 - Tests: WD7 in `tests/spec/webSettings.spec.ts`; SP2 in `settingsPage.spec.ts` now runs at a phone's width and WD1's menu-position test saves through the top save (requirements changed).
 - Seen while checking, not changed (it predates the redesign): in the calendar settings card the «Εμφάνιση Σαββατοκύριακου» row is squeezed and its switch overlaps the reminder field at 1440px (both designs); the AI assistant card throws a script error when the AI service is off.
 
-### Step 8. Login and sign-up on a computer (M)
-- The computer gets B's login: the brand header (the PURE wordmark for Pure, the shop's name in serif for others), and the form in a card.
-- Behaviour as today (remembered username, error codes, language).
-- Tests: WD8; the existing login tests keep passing.
+### Step 8. Login and sign-up on a computer (M) — done
+- Decided (Dec 2026): everyone gets the same computer login (no design or shop is known before signing in), always PURE in Pure's brown and beige, as a centred card (today's, which was already in that look). No greeting or remembered username on a computer; refusals stay toasts. New: EL · EN at the top right. Sign-up from an invitation gets the same card (wordmark, serif title, Pure's fields, segmented gender choice, pill button), its fields and checks unchanged.
+- How: the card's styles moved from `LoginView.vue` to `assets/pureLogin.css`, shared by `SignupView.vue`.
+- Tests: WD8 in `tests/spec/webLogin.spec.ts`; the login tests (C1–C7, PH1) keep passing (C6 now finds the eye inside the form, as the language buttons come first).
 
 ### Step 9. Owner platform pages (M)
 Καταστήματα, Αιτήματα demo and the shop pages, in B. The owner has no shop, so they use Pure's default brown and beige (§5, 5).
