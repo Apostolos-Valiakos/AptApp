@@ -1,13 +1,13 @@
 <template>
   <div class="space-y-6">
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
           <i class="pi pi-chart-pie text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-2xl font-bold text-gray-900">{{ t('membershipReport.title') }}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ t('membershipReport.subtitle') }}</p>
+        <div data-w="list-titles">
+          <h1 data-w="list-title" class="text-2xl font-bold text-gray-900">{{ t('membershipReport.title') }}</h1>
+          <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t('membershipReport.subtitle') }}</p>
         </div>
       </div>
     </div>
@@ -18,22 +18,22 @@
 
     <template v-else-if="report">
       <div class="ph-tiles grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.totalActive') }}</div>
-          <div class="text-3xl font-bold text-gray-900 mt-1">{{ report.total_active }}</div>
+        <div data-w="kpi-tile" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <div data-w="kpi-label" class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.totalActive') }}</div>
+          <div data-w="kpi-value" class="text-3xl font-bold text-gray-900 mt-1">{{ report.total_active }}</div>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.mrr') }}</div>
-          <div class="text-3xl font-bold text-gray-900 mt-1">{{ formatMoney(report.mrr_estimate) }}</div>
+        <div data-w="kpi-tile" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <div data-w="kpi-label" class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.mrr') }}</div>
+          <div data-w="kpi-value" class="text-3xl font-bold text-gray-900 mt-1">{{ formatMoney(report.mrr_estimate) }}</div>
         </div>
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <div class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.revenue') }}</div>
-          <div class="text-3xl font-bold text-gray-900 mt-1">{{ formatMoney(report.membership_revenue) }}</div>
+        <div data-w="kpi-tile" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <div data-w="kpi-label" class="text-xs font-bold text-gray-400 uppercase">{{ t('membershipReport.revenue') }}</div>
+          <div data-w="kpi-value" class="text-3xl font-bold text-gray-900 mt-1">{{ formatMoney(report.membership_revenue) }}</div>
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-        <h3 class="font-bold text-gray-700 mb-4">{{ t('membershipReport.byTier') }}</h3>
+      <div data-w="report-card" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <h3 data-w="report-title" class="font-bold text-gray-700 mb-4">{{ t('membershipReport.byTier') }}</h3>
         <DataTable :value="report.by_tier" class="p-datatable-sm">
           <Column field="name" :header="t('membershipReport.tier')"></Column>
           <Column field="active_count" :header="t('membershipReport.activeMembers')"></Column>
@@ -45,8 +45,8 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h3 class="font-bold text-gray-700 mb-4">{{ t('membershipReport.mostUsed') }}</h3>
+        <div data-w="report-card" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <h3 data-w="report-title" class="font-bold text-gray-700 mb-4">{{ t('membershipReport.mostUsed') }}</h3>
           <div v-if="!report.most_used_services.length" class="text-sm text-gray-400">{{ t('membershipReport.noUsage') }}</div>
           <div
             v-for="s in report.most_used_services"
@@ -58,8 +58,8 @@
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          <h3 class="font-bold text-gray-700 mb-4">{{ t('membershipReport.nearExpiry') }}</h3>
+        <div data-w="report-card" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          <h3 data-w="report-title" class="font-bold text-gray-700 mb-4">{{ t('membershipReport.nearExpiry') }}</h3>
           <div v-if="!report.near_expiry.length" class="text-sm text-gray-400">{{ t('membershipReport.noneNearExpiry') }}</div>
           <div
             v-for="m in report.near_expiry"

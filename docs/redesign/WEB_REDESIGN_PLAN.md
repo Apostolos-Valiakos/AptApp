@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–5 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–6 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -127,7 +127,7 @@ Decisions (Dec 2026):
 - Tests: WD5 in `tests/spec/webLists.spec.ts`; `tests/booking/calendarLook.test.ts` checks every `web.css` rule is under `.w-design`.
 - Seen while checking, not changed (it predates the redesign): Δωροκάρτες shows the «Πελάτης» column twice.
 
-### Step 6. Money and reports (L)
+### Step 6. Money and reports (L) — done
 Αναλυτικά / Financials, the daily report, bonus, product usage and the membership report:
 - B tiles with serif numbers;
 - charts in the shop colour.
@@ -139,6 +139,10 @@ Decisions (Dec 2026):
 - The figures at the top as the mock-up's tiles: white cards, a small uppercase label, the amount large in serif, a small line under it where the page has one; debts in red.
 - Αναλυτικά gets period chips (new, new design only): Σήμερα · Εβδομάδα · Μήνας · Έτος, each the whole calendar period (week Monday–Sunday), loading at once; «Επιλογή» opens the Από / Έως fields. «Κλασική» keeps today's bar.
 - Report tables as the list pages (one white card, quiet heads, hairline rows); totals rows bold with a line above.
+- Αναλυτικά keeps every tile it has (payments, expenses, net, collected today, debts, retention, cancellations), each still opening its details; the chosen dates sit above the title. The daily report and the membership report draw their figures as the same tiles.
+- How: `data-w` hooks (`kpi-tile`, `kpi-label`, `kpi-value`, `kpi-note`, `kpi-icon`, `report-card`, `report-title`, `report-tabs`, `filter-bar`, `period-chips`) styled in `assets/web.css`; chart colours from `utils/chartColours.ts` (a canvas can't read CSS variables); the chips' periods in `utils/periods.ts`.
+- Tests: WD6 in `tests/spec/webAnalytics.spec.ts` and `tests/booking/periods.test.ts`.
+- Seen while checking, not changed (it predates the redesign): in «Κλασική» the staff chart's «Ραντεβού» bars and the payments line are drawn black, because they're given `var(--p-primary-color)`, which a canvas can't read.
 
 ### Step 7. Settings, profile and the rest (M)
 Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'s computer redirect.

@@ -139,10 +139,14 @@ import { computed, ref } from "vue";
 import { api } from "../../api/http";
 import { useNotify } from "../../composables/useNotify";
 import { useFinancialsPage } from "./context";
+import { useChartColours } from "../../utils/chartColours";
 
 const {
   numericSort, analytics, chartOptions, t, locale, lastQuery,
 } = useFinancialsPage();
+
+// The new design colours the charts from the shop's colour (utils/chartColours.ts).
+const colours = useChartColours();
 const notify = useNotify();
 
 const breakdownVisible = ref(false);
@@ -188,7 +192,7 @@ const staffChartData = computed(() => ({
         analytics.value.staff_utilization?.map((s: any) =>
           Number(s.appt_count),
         ) || [],
-      backgroundColor: "var(--p-primary-color)",
+      backgroundColor: colours.value?.acc ?? "var(--p-primary-color)",
       borderRadius: 6,
     },
     {
@@ -197,7 +201,7 @@ const staffChartData = computed(() => ({
         analytics.value.staff_utilization?.map((s: any) =>
           Number(s.total_revenue || 0),
         ) || [],
-      backgroundColor: "#10b981",
+      backgroundColor: colours.value?.series[1] ?? "#10b981",
       borderRadius: 6,
     },
   ],

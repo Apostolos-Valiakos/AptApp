@@ -1,6 +1,7 @@
 // The financials page's data: the period and filters, every report it
 // fetches for them, and the lists and client profile the tiles open. Its
 // tiles and tabs (in this folder) take it with useFinancialsPage().
+import { periodOf, periodRange, type Period } from "../../utils/periods";
 import { formatDate as dateText } from "../../utils/format";
 import { api, ApiError, ifRefused } from "../../api/http";
 import { ref, computed, onMounted, watch } from "vue";
@@ -111,6 +112,15 @@ export const useFinancials = () => {
     filters.value.to = now;
     fetchAllReports();
   };
+
+  // The new design's period chips: the whole period, loaded at once.
+  const setPeriod = (kind: Period) => {
+    const { from, to } = periodRange(kind);
+    filters.value.from = from;
+    filters.value.to = to;
+    fetchAllReports();
+  };
+  const activePeriod = computed(() => periodOf(filters.value.from, filters.value.to));
 
   const fetchAllReports = async () => {
     loading.value = true;
@@ -238,7 +248,7 @@ export const useFinancials = () => {
   watch(() => settingsStore.hideCashPaid, fetchAllReports);
   watch(() => settingsStore.hideCardPaid, fetchAllReports);
 
-  return { numericSort, router, toast, settingsStore, loading, serviceSummaryReport, today, firstDay, lastDay, filters, finances, analytics, salesReport, productsReport, productsSummary, productUsageReport, giftCardsReport, giftCardsSummary, staffReport, paymentsReport, priceAdjustmentsReport, appointmentsReport, insights, lastQuery, detailsVisible, detailsKind, detailsRef, openDetails, clientProfileVisible, clientProfileId, openClient, onClientChanged, deletedReport, insightsRange, insightsPeriod, formatDate, clearFilters, setToday, fetchAllReports, chartOptions, t, te, locale };
+  return { numericSort, router, toast, settingsStore, loading, serviceSummaryReport, today, firstDay, lastDay, filters, finances, analytics, salesReport, productsReport, productsSummary, productUsageReport, giftCardsReport, giftCardsSummary, staffReport, paymentsReport, priceAdjustmentsReport, appointmentsReport, insights, lastQuery, detailsVisible, detailsKind, detailsRef, openDetails, clientProfileVisible, clientProfileId, openClient, onClientChanged, deletedReport, insightsRange, insightsPeriod, formatDate, clearFilters, setToday, setPeriod, activePeriod, fetchAllReports, chartOptions, t, te, locale };
 };
 
 export type FinancialsContext = ReturnType<typeof useFinancials>;

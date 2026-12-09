@@ -1,12 +1,13 @@
 <template>
   <div class="analytics-page p-1 sm:p-6 max-w-7xl mx-auto">
     <!-- Page Header -->
-    <div class="mb-6 sm:mb-8 flex items-start justify-between gap-4 flex-wrap">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">
+    <div data-w="list-head" class="mb-6 sm:mb-8 flex items-start justify-between gap-4 flex-wrap">
+      <div data-w="list-titles">
+        <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">
           {{ t("analytics.title") }}
         </h1>
-        <p class="text-gray-500 mt-1 text-sm">{{ t("analytics.subtitle") }}</p>
+        <p v-if="newDesign" data-w="list-count" data-testid="analytics-period-label">{{ periodLabel }}</p>
+        <p data-w="list-desc" class="text-gray-500 mt-1 text-sm">{{ t("analytics.subtitle") }}</p>
       </div>
       <div class="analytics-links flex gap-2 flex-wrap w-full sm:w-auto">
         <Button
@@ -38,8 +39,35 @@
       </div>
     </div>
 
-    <!-- Filter Bar -->
-    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm mb-6">
+    <!-- The new design's period chips (step 6): each loads its whole period at
+         once; «Επιλογή» shows the date fields below. -->
+    <div v-if="newDesign" class="flex flex-wrap gap-2 mb-5" data-w="period-chips" data-testid="period-chips">
+      <button
+        v-for="p in PERIODS"
+        :key="p"
+        type="button"
+        class="w-chip"
+        :class="{ 'w-chip-on': activePeriod === p && !customOpen }"
+        :aria-pressed="activePeriod === p && !customOpen"
+        :data-testid="`period-${p}`"
+        @click="customOpen = false; setPeriod(p)"
+      >
+        {{ t(`analytics.period.${p}`) }}
+      </button>
+      <button
+        type="button"
+        class="w-chip"
+        :class="{ 'w-chip-on': showDateBar }"
+        :aria-pressed="showDateBar"
+        data-testid="period-custom"
+        @click="customOpen = !customOpen"
+      >
+        <i class="pi pi-calendar text-xs"></i> {{ t("analytics.period.custom") }}
+      </button>
+    </div>
+
+    <!-- Filter Bar (in the new design only for «Επιλογή» or dates no chip covers) -->
+    <div v-if="!newDesign || showDateBar" data-w="filter-bar" class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm mb-6">
       <h2 class="text-sm font-bold text-gray-700 mb-3">
         {{ t("analytics.filter.title") }}
       </h2>
@@ -97,7 +125,7 @@
 
     <!-- Tab Section -->
     <!-- scrollable: on a narrow screen the tabs scroll instead of being cut. -->
-    <TabView scrollable class="bg-white rounded-2xl shadow-sm border border-gray-100 p-1 sm:p-2">
+    <TabView scrollable data-w="report-tabs" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-1 sm:p-2">
       <!-- Tab: Booking insights -->
       <!-- Tab: Booking insights -->
       <TabPanel :value="0" :header="t('analytics.tabs.insights')">
@@ -165,7 +193,10 @@
 // Financials and analytics: the period's money tiles and one tab per report.
 // The data is in financials/useFinancials.ts; the tiles and tabs are in
 // financials/.
-import { provide } from "vue";
+import { computed, provide, ref } from "vue";
+import { useWebDesign } from "../composables/useWebDesign";
+import { PERIODS } from "../utils/periods";
+import { formatDate } from "../utils/format";
 import TabView from "primevue/tabview";
 import TabPanel from "primevue/tabpanel";
 import BookingInsights from "./BookingInsights.vue";
@@ -188,8 +219,21 @@ provide(FinancialsKey, financials);
 const {
   router, loading, filters, insights, lastQuery, detailsVisible, detailsKind,
   detailsRef, clientProfileVisible, clientProfileId, openClient, onClientChanged, insightsPeriod, clearFilters, setToday,
-  fetchAllReports, t,
+  fetchAllReports, t, locale, setPeriod, activePeriod,
 } = financials;
+
+// The new design (docs/redesign/WEB_REDESIGN_PLAN.md step 6): the period above
+// the title, the chips, and the date fields only when asked for or when the
+// dates aren't one of the chips.
+const newDesign = useWebDesign();
+const customOpen = ref(false);
+const showDateBar = computed(() => customOpen.value || activePeriod.value === null);
+const periodLabel = computed(() => {
+  const { from, to } = filters.value;
+  if (!from && !to) return t("analytics.period.all");
+  const day = (d: Date | null) => (d ? formatDate(d, locale.value, "short") : "…");
+  return from && to && formatDate(from, locale.value, "short") === formatDate(to, locale.value, "short") ? day(from) : `${day(from)} – ${day(to)}`;
+});
 </script>
 
 <style>

@@ -1,6 +1,6 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
-    <div class="flex items-start sm:items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
+  <div data-w="report-page" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="flex items-start sm:items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
       <Button
         icon="pi pi-arrow-left"
         text
@@ -9,17 +9,17 @@
         :aria-label="t('common.back')"
       />
       <!-- The icon steps aside on phones; the back arrow stays. -->
-      <div class="hidden sm:flex w-10 h-10 rounded-xl bg-[var(--p-primary-50)] items-center justify-center flex-shrink-0">
+      <div data-w="list-icon" class="hidden sm:flex w-10 h-10 rounded-xl bg-[var(--p-primary-50)] items-center justify-center flex-shrink-0">
         <i class="pi pi-chart-line text-[var(--p-primary-600)]"></i>
       </div>
-      <div class="min-w-0">
-        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('productUsage.title') }}</h1>
-        <p class="text-sm text-gray-500 mt-0.5">{{ t('productUsage.subtitle') }}</p>
+      <div class="min-w-0" data-w="list-titles">
+        <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('productUsage.title') }}</h1>
+        <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t('productUsage.subtitle') }}</p>
       </div>
     </div>
 
     <!-- scrollable: on a narrow screen the tabs scroll instead of being cut. -->
-    <TabView scrollable>
+    <TabView scrollable data-w="report-tabs">
       <!-- ===== Recipes tab ===== -->
       <TabPanel :value="0" :header="t('productUsage.tabs.recipes')">
         <div class="max-w-xl mb-6">

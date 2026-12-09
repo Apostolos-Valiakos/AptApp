@@ -1,13 +1,13 @@
 <template>
   <div class="space-y-6" data-testid="bonus-report">
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center flex-shrink-0">
+        <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center flex-shrink-0">
           <i class="pi pi-star text-[var(--p-primary-600)]"></i>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("bonus.title") }}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ t("bonus.subtitle") }}</p>
+        <div class="min-w-0" data-w="list-titles">
+          <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("bonus.title") }}</h1>
+          <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t("bonus.subtitle") }}</p>
         </div>
       </div>
 
@@ -35,9 +35,9 @@
     </div>
 
     <!-- The shop's review counts per month, for the review bonus. -->
-    <div v-if="reviewMonths.length" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6" data-testid="bonus-reviews">
+    <div v-if="reviewMonths.length" data-w="report-card" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6" data-testid="bonus-reviews">
       <div class="flex items-baseline justify-between gap-3 flex-wrap">
-        <h2 class="text-sm font-bold text-gray-800">{{ t("bonus.reviews.countsTitle") }}</h2>
+        <h2 data-w="report-title" class="text-sm font-bold text-gray-800">{{ t("bonus.reviews.countsTitle") }}</h2>
         <span class="text-xs text-gray-400">{{ t("bonus.reviews.countsNote") }}</span>
       </div>
       <div v-for="m in reviewMonths" :key="m.month" class="grid grid-cols-2 sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)_8rem] gap-3 items-end mt-3" :data-testid="`bonus-reviews-${m.month}`">
@@ -69,7 +69,7 @@
       </div>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
+    <div data-w="list-plain" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
       <div class="flex justify-between items-baseline mb-4 flex-wrap gap-2 px-1 sm:px-0">
         <span class="text-sm text-gray-500">{{ t("bonus.count", { n: rows.length }) }}</span>
         <span class="text-lg font-bold text-gray-900 tabular-nums" data-testid="bonus-total">

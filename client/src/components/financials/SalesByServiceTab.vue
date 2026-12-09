@@ -44,10 +44,14 @@
 import { formatMoney } from "../../utils/format";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useFinancialsPage } from "./context";
+import { useChartColours } from "../../utils/chartColours";
 
 const {
   salesReport, t,
 } = useFinancialsPage();
+
+// The new design colours the charts from the shop's colour (utils/chartColours.ts).
+const colours = useChartColours();
 
 // Service breakdown pie: from salesReport
 const serviceChartData = computed(() => ({
@@ -55,7 +59,7 @@ const serviceChartData = computed(() => ({
   datasets: [
     {
       data: salesReport.value.map((s: any) => Number(s.total_revenue)),
-      backgroundColor: [
+      backgroundColor: colours.value?.series ?? [
         "#8B6F4E",
         "#3b82f6",
         "#10b981",

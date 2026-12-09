@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between flex-wrap gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">{{ t("dailyReport.title") }}</h1>
+    <div data-w="list-head" class="flex items-center justify-between flex-wrap gap-3">
+      <div data-w="list-titles">
+        <h1 data-w="list-title" class="text-2xl font-bold text-gray-900">{{ t("dailyReport.title") }}</h1>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <!-- The day shown: previous/next, back to today, or the full calendar -->
@@ -66,21 +66,21 @@
     </div>
 
     <div v-if="data" class="ph-tiles grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="daily-tiles">
-      <div class="bg-gradient-to-br from-gray-900 to-gray-800 text-white rounded-2xl p-6 sm:col-span-1">
-        <div class="text-xs uppercase tracking-wider opacity-70 font-bold">{{ t("dailyReport.collected") }}</div>
-        <div class="text-4xl font-extrabold mt-1">{{ formatMoney(data.total_collected) }}</div>
+      <div data-w="kpi-tile" class="bg-gradient-to-br from-gray-900 to-gray-800 text-white rounded-2xl p-6 sm:col-span-1">
+        <div data-w="kpi-label" class="text-xs uppercase tracking-wider opacity-70 font-bold">{{ t("dailyReport.collected") }}</div>
+        <div data-w="kpi-value" class="text-4xl font-extrabold mt-1">{{ formatMoney(data.total_collected) }}</div>
       </div>
-      <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-        <div class="text-xs uppercase tracking-wider text-gray-400 font-bold mb-2">{{ t("dailyReport.byMethod") }}</div>
+      <div data-w="kpi-tile" class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+        <div data-w="kpi-label" class="text-xs uppercase tracking-wider text-gray-400 font-bold mb-2">{{ t("dailyReport.byMethod") }}</div>
         <div v-if="!data.by_method.length" class="text-sm text-gray-400">—</div>
         <div v-for="m in data.by_method" :key="m.method" class="flex justify-between text-sm py-0.5">
           <span class="text-gray-600 capitalize">{{ methodLabel(m.method) }}</span>
           <span class="font-semibold">{{ formatMoney(m.amount) }}</span>
         </div>
       </div>
-      <div class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-        <div class="text-xs uppercase tracking-wider text-gray-400 font-bold mb-2">{{ t("dailyReport.appointments") }}</div>
-        <div class="text-3xl font-extrabold text-gray-900">{{ data.appointment_count }}</div>
+      <div data-w="kpi-tile" class="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+        <div data-w="kpi-label" class="text-xs uppercase tracking-wider text-gray-400 font-bold mb-2">{{ t("dailyReport.appointments") }}</div>
+        <div data-w="kpi-value" class="text-3xl font-extrabold text-gray-900">{{ data.appointment_count }}</div>
         <div class="flex flex-wrap gap-1 mt-2">
           <span
             v-for="(n, status) in data.by_status"
@@ -102,9 +102,9 @@
       :reloadKey="reloadKey"
     />
 
-    <div v-if="data" class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
+    <div v-if="data" data-w="report-card" class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6">
       <div class="flex items-center justify-between flex-wrap gap-3 mb-3">
-        <h2 class="font-bold text-gray-800">{{ t("dailyReport.paymentsToday") }}</h2>
+        <h2 data-w="report-title" class="font-bold text-gray-800">{{ t("dailyReport.paymentsToday") }}</h2>
         <div class="flex items-center gap-2 flex-wrap">
           <InputText
             v-model="search"

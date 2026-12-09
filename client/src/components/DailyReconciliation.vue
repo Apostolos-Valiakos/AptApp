@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6" data-testid="daily-reconciliation">
+  <div data-w="report-card" class="bg-white border border-gray-100 rounded-2xl shadow-sm p-6" data-testid="daily-reconciliation">
     <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-      <h2 class="font-bold text-gray-800">{{ t("dailyReport.reconciliation.title") }}</h2>
+      <h2 data-w="report-title" class="font-bold text-gray-800">{{ t("dailyReport.reconciliation.title") }}</h2>
       <Tag
         v-if="result"
         :value="balanced ? t('dailyReport.reconciliation.balanced') : t('dailyReport.reconciliation.unbalanced')"

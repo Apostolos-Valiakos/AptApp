@@ -497,3 +497,141 @@
     filter: brightness(0.92);
   }
 }
+
+/* Money and reports (step 6): Αναλυτικά, the daily report, bonus, product
+   usage and the membership report. The figures as the mock-up's tiles (a
+   small label, the amount large in serif); every tile and its details stay.
+   Report cards and their tables as the list pages; totals bold with a line. */
+@media (min-width: 768px) {
+  .w-design .w-chip {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--w-line);
+    background: var(--w-card);
+    color: var(--w-ink);
+    font-weight: 500;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .w-design .w-chip:hover {
+    background: var(--w-hover);
+  }
+  .w-design .w-chip.w-chip-on {
+    background: var(--w-acc-soft);
+    border-color: var(--w-acc-soft-line);
+    color: var(--w-acc);
+    font-weight: 600;
+  }
+
+  .w-design [data-w="kpi-tile"] {
+    background: var(--w-card) !important;
+    background-image: none !important;
+    color: var(--w-ink) !important;
+    border: 1px solid var(--w-line) !important;
+    border-radius: 18px;
+    box-shadow: none;
+    padding: 16px 18px;
+  }
+  .w-design button[data-w="kpi-tile"]:hover {
+    background: var(--w-hover) !important;
+  }
+  .w-design [data-w="kpi-icon"] {
+    display: none;
+  }
+  .w-design [data-w="kpi-label"] {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+    opacity: 1;
+  }
+  .w-design [data-w="kpi-value"] {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 34px;
+    line-height: 1.15;
+    margin: 6px 0 2px;
+  }
+  .w-design [data-w="kpi-value"]:not(.text-red-600) {
+    color: var(--w-ink);
+  }
+  .w-design [data-w="kpi-value"].text-red-600,
+  .w-design [data-w-tone="bad"] [data-w="kpi-value"] {
+    color: var(--w-bad);
+  }
+  .w-design [data-w="kpi-note"] {
+    color: var(--w-muted);
+  }
+
+  .w-design [data-w="filter-bar"],
+  .w-design [data-w="report-card"],
+  .w-design [data-w="report-tabs"] {
+    background: var(--w-card);
+    border: 1px solid var(--w-line);
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  .w-design [data-w="report-page"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+  .w-design [data-w="report-title"] {
+    font-family: var(--w-serif);
+    font-weight: 400;
+    font-size: 19px;
+    color: var(--w-ink);
+  }
+  .w-design [data-w="report-tabs"] .p-tablist-tab-list,
+  .w-design [data-w="report-tabs"] .p-tabpanels,
+  .w-design [data-w="report-tabs"] .p-tab {
+    background: transparent;
+  }
+  .w-design [data-w="report-tabs"] .p-tab {
+    color: var(--w-muted);
+    font-weight: 600;
+  }
+  .w-design [data-w="report-tabs"] .p-tab-active {
+    color: var(--w-ink);
+  }
+  .w-design [data-w="report-tabs"] .p-tablist-active-bar {
+    background: var(--w-acc);
+  }
+
+  .w-design [data-w="report-card"] .p-datatable-thead > tr > th,
+  .w-design [data-w="report-tabs"] .p-datatable-thead > tr > th {
+    background: var(--w-card);
+    border-color: var(--w-line);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+  .w-design [data-w="report-card"] .p-datatable-tbody > tr,
+  .w-design [data-w="report-tabs"] .p-datatable-tbody > tr {
+    background: var(--w-card);
+  }
+  .w-design [data-w="report-card"] .p-datatable-tbody > tr > td,
+  .w-design [data-w="report-tabs"] .p-datatable-tbody > tr > td {
+    border-color: var(--w-line-soft);
+  }
+  .w-design [data-w="report-card"] .p-datatable-tbody > tr:hover,
+  .w-design [data-w="report-tabs"] .p-datatable-tbody > tr:hover {
+    background: var(--w-hover);
+  }
+  .w-design [data-w="report-card"] .p-datatable-tfoot > tr > td,
+  .w-design [data-w="report-tabs"] .p-datatable-tfoot > tr > td,
+  .w-design [data-w="list-plain"] .p-datatable-tfoot > tr > td {
+    background: var(--w-card);
+    border-top: 1px solid var(--w-line);
+    font-weight: 700;
+    color: var(--w-ink);
+  }
+}

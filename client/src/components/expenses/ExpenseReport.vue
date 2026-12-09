@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import { useChartColours } from "../../utils/chartColours";
 import { useNotify } from "../../composables/useNotify";
 import { exportXlsx } from "../../utils/exportXlsx";
 import { round2 } from "../../utils/money";
@@ -86,6 +87,8 @@ import { useSettingsStore } from "../../stores/settings";
 const { t, locale } = useI18n();
 const notify = useNotify();
 const settingsStore = useSettingsStore();
+// The new design colours the chart from the shop's colour (utils/chartColours.ts).
+const colours = useChartColours();
 
 const month = ref<Date>(new Date());
 const report = ref<any>(null);
@@ -142,7 +145,7 @@ const chartData = computed(() => {
   });
   return {
     labels: months.map((m: any) => monthName(m.month, "short")),
-    datasets: [dataset("monthly", "#2a78d6"), dataset("daily", "#eb6834")],
+    datasets: [dataset("monthly", colours.value?.acc ?? "#2a78d6"), dataset("daily", colours.value?.series[2] ?? "#eb6834")],
   };
 });
 const chartOptions = computed(() => ({

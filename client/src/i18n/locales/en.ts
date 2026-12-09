@@ -1676,6 +1676,7 @@ export default {
     failed: 'Something went wrong. Please try again.',
   },
   analytics: {
+    period: { today: "Today", week: "Week", month: "Month", year: "Year", custom: "Custom", all: "All dates" },
     staffBreakdown: {
       hint: "Click a staff member to see which bookings their numbers come from.",
       title: "{name}: where the numbers come from",

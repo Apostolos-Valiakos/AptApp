@@ -169,10 +169,14 @@ import { saveBlob } from "../../api/http";
 import { formatMoney } from "../../utils/format";
 import { computed } from "vue";
 import { useFinancialsPage } from "./context";
+import { useChartColours } from "../../utils/chartColours";
 
 const {
   paymentsReport, priceAdjustmentsReport, chartOptions, t,
 } = useFinancialsPage();
+
+// The new design colours the charts from the shop's colour (utils/chartColours.ts).
+const colours = useChartColours();
 
 // ── Chart computed data ──────────────────────────────────────────────────────
 
@@ -195,9 +199,9 @@ const revenueChartData = computed(() => {
         data: sorted.map(([, v]) => v),
         fill: true,
         tension: 0.4,
-        backgroundColor: "rgba(99, 102, 241, 0.1)",
-        borderColor: "var(--p-primary-color)",
-        pointBackgroundColor: "var(--p-primary-color)",
+        backgroundColor: colours.value?.accFill ?? "rgba(99, 102, 241, 0.1)",
+        borderColor: colours.value?.acc ?? "var(--p-primary-color)",
+        pointBackgroundColor: colours.value?.acc ?? "var(--p-primary-color)",
         pointRadius: 4,
       },
     ],
