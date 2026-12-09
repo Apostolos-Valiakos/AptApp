@@ -134,6 +134,11 @@ Decisions (Dec 2026):
 
 The Ctrl+1 / Ctrl+8 rules are unchanged.
 - Tests: WD6; the existing exports and money tests keep passing.
+Decisions (Dec 2026):
+- Charts in the shop's colour (older bars lighter, as in the mock-up); several series: the shop's colour first, then fixed muted companions that read on the cream page; cash and card keep their own colours.
+- The figures at the top as the mock-up's tiles: white cards, a small uppercase label, the amount large in serif, a small line under it where the page has one; debts in red.
+- Αναλυτικά gets period chips (new, new design only): Σήμερα · Εβδομάδα · Μήνας · Έτος, each the whole calendar period (week Monday–Sunday), loading at once; «Επιλογή» opens the Από / Έως fields. «Κλασική» keeps today's bar.
+- Report tables as the list pages (one white card, quiet heads, hairline rows); totals rows bold with a line above.
 
 ### Step 7. Settings, profile and the rest (M)
 Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'s computer redirect.
