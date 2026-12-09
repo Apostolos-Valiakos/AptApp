@@ -50,19 +50,19 @@
 
     <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <div
+          <div data-w="list-icon"
             class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center"
           >
             <i class="pi pi-users text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">
+          <div data-w="list-titles">
+            <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">
               {{ t("clients.title") }}
             </h1>
-            <p class="text-sm text-gray-500">
+            <p data-w="list-count" class="text-sm text-gray-500">
               {{ t("clients.subtitle", { count: totalClients }) }}
             </p>
           </div>
@@ -90,7 +90,7 @@
     </div>
 
     <!-- Data Table Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
+    <div data-w="list-plain" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
       <DataTable
         :value="clients"
         :lazy="true"

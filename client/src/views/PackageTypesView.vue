@@ -1,16 +1,17 @@
 <template>
-  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+  <div data-w="list-plain" :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
     <PhoneItemList v-if="isPhone" testid="packages-phone" :items="types" :row="phoneRow" :keyOf="(p: any) => p.id" :actions="phoneActions" :addLabel="t('packages.addNew')" @open="openEdit" @add="openNew" />
     <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
+    <div data-w="list-head" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
           <i class="pi pi-clone text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("packages.title") }}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ t("packages.subtitle") }}</p>
+        <div data-w="list-titles">
+          <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("packages.title") }}</h1>
+          <p v-if="newDesign" data-w="list-count" class="text-sm text-gray-500">{{ t("packages.count", types.length) }}</p>
+          <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t("packages.subtitle") }}</p>
         </div>
       </div>
       <Button :label="t('packages.addNew')" icon="pi pi-plus" class="w-full sm:w-auto whitespace-nowrap" @click="openNew" />
@@ -105,6 +106,7 @@
 <script setup lang="ts">
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { useAdminActions } from "../composables/useResource";
@@ -116,6 +118,8 @@ import { groupServicesByCategory } from "../utils/serviceGroups";
 
 const { t } = useI18n();
 const isPhone = useIsPhone();
+// The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
+const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a package per row, its price on the right.
 const phoneRow = (p: any): PhoneRow => ({
   title: p.name,

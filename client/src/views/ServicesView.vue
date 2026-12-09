@@ -3,15 +3,15 @@
     <PhoneItemList v-if="isPhone" testid="services-phone" :items="services" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('services.addNew')" @open="editService" @add="openNew" />
     <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+          <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
             <i class="pi pi-list-check text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('services.title') }}</h1>
-            <p class="text-sm text-gray-500">{{ t('services.subtitle', { count: services.length }) }}</p>
+          <div data-w="list-titles">
+            <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('services.title') }}</h1>
+            <p data-w="list-count" class="text-sm text-gray-500">{{ t('services.subtitle', { count: services.length }) }}</p>
           </div>
         </div>
         <Button
@@ -43,7 +43,7 @@
     </div>
 
     <!-- Search results: flat, non-draggable -->
-    <div v-else-if="search" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div v-else-if="search" data-w="list-group" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div v-if="!searchResults.length" class="py-16 text-center">
         <i class="pi pi-search text-4xl text-gray-200 mb-3"></i>
         <p class="text-gray-400 text-sm">{{ t('services.noSearchResults') }}</p>
@@ -51,7 +51,7 @@
       <div
         v-for="service in searchResults"
         :key="service.id"
-        class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50"
+        data-w="list-row" class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50"
       >
         <ServiceRowBody :service="service" @edit="editService(service)" @delete="confirmDelete(service)" />
       </div>
@@ -73,8 +73,8 @@
         @end="onCategoryDragEnd"
       >
         <template #item="{ element: group }">
-          <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/60">
+          <div data-w="list-group" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div data-w="list-group-head" class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/60">
               <i class="pi pi-bars category-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500"></i>
               <h3 class="font-bold text-gray-900 min-w-0 truncate">{{ group.label }}</h3>
               <span class="text-xs text-gray-400">({{ group.items.length }})</span>
@@ -113,7 +113,7 @@
               @end="onServiceDragEnd(group)"
             >
               <template #item="{ element: service }">
-                <div class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50">
+                <div data-w="list-row" class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50">
                   <i class="pi pi-bars service-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 text-sm"></i>
                   <ServiceRowBody :service="service" @edit="editService(service)" @delete="confirmDelete(service)" />
                 </div>
@@ -124,8 +124,8 @@
       </draggable>
 
       <!-- Uncategorized — always last, service-level drag only (no category to reposition) -->
-      <div v-if="uncategorizedGroup.items.length" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mt-4">
-        <div class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/60">
+      <div v-if="uncategorizedGroup.items.length" data-w="list-group" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mt-4">
+        <div data-w="list-group-head" class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/60">
           <h3 class="font-bold text-gray-900">{{ uncategorizedGroup.label }}</h3>
           <span class="text-xs text-gray-400">({{ uncategorizedGroup.items.length }})</span>
         </div>
@@ -137,7 +137,7 @@
           @end="onServiceDragEnd(uncategorizedGroup)"
         >
           <template #item="{ element: service }">
-            <div class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50">
+            <div data-w="list-row" class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50">
               <i class="pi pi-bars service-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 text-sm"></i>
               <ServiceRowBody :service="service" @edit="editService(service)" @delete="confirmDelete(service)" />
             </div>
@@ -600,7 +600,7 @@ const ServiceRowBody = (props: { service: any }, { emit }: any) =>
         : "hidden md:inline pi pi-minus text-gray-300 flex-shrink-0",
       title: t("services.dialog.bookableOnline"),
     }),
-    h("div", { class: "flex gap-0.5 sm:gap-1 items-center flex-shrink-0" }, [
+    h("div", { class: "flex gap-0.5 sm:gap-1 items-center flex-shrink-0", "data-w": "row-actions" }, [
       h(
         "button",
         {
@@ -616,6 +616,7 @@ const ServiceRowBody = (props: { service: any }, { emit }: any) =>
         {
           type: "button",
           class: "w-10 h-10 sm:w-auto sm:h-auto sm:p-2 flex items-center justify-center rounded-full hover:bg-red-50 text-red-500",
+          "data-w": "row-delete",
           title: t("common.delete"),
           onClick: () => emit("delete"),
         },

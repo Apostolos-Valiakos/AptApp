@@ -749,6 +749,7 @@ export default {
     },
   },
   products: {
+    count: "{n} προϊόν | {n} προϊόντα",
     title: "Αποθήκη",
     subtitle: "Διαχείριση αποθέματος και παραλλαγών",
     addNew: "Νέο Προϊόν",
@@ -992,6 +993,7 @@ export default {
     openProfile: "Άνοιγμα πλήρους προφίλ",
   },
   membershipTiers: {
+    count: "{n} συνδρομή | {n} συνδρομές",
     title: "Πακέτα Συνδρομής",
     subtitle:
       "Διαχειριστείτε τα πακέτα του club, τις τιμές και τις καλυπτόμενες υπηρεσίες",
@@ -1041,6 +1043,7 @@ export default {
     },
   },
   giftCards: {
+    count: "{n} δωροκάρτα | {n} δωροκάρτες",
     title: "Δωροκάρτες",
     subtitle: "Πώληση και διαχείριση δωροκαρτών",
     addNew: "Νέα Δωροκάρτα",
@@ -2116,6 +2119,7 @@ export default {
     amount: "Ποσό",
   },
   packages: {
+    count: "{n} πακέτο | {n} πακέτα",
     title: "Πακέτα Επισκέψεων",
     portalTitle: "Τα Πακέτα Επισκέψεών μου",
     subtitle:

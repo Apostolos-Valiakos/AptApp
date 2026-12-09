@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–4 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–5 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -115,14 +115,17 @@ Decisions (Dec 2026):
 - Every other dialog and side panel (the waitlist included) gets the look through shared `.w-design .p-dialog` / `.p-drawer` rules: 22px corners, serif titles, cream content, pill buttons. Behaviour unchanged; phones keep their sheets.
 - Tests: the existing booking dialog tests pass; WD4 in `tests/spec/webBookingDialog.spec.ts`.
 
-### Step 5. List pages (L)
-Πελάτες, Προσωπικό, Υπηρεσίες, Προϊόντα, Δωροκάρτες, Πακέτα, Συνδρομές, Έξοδα:
-- serif page title with a count;
-- a search field and filter chips where they already exist;
-- B tables and paginators.
-
-No new filters (the mock-up's client chips only where the server already supports them).
-- Tests: WD5.
+### Step 5. List pages (L) — done
+Πελάτες, Προσωπικό, Υπηρεσίες, Προϊόντα, Δωροκάρτες, Πακέτα, Συνδρομές, Έξοδα. Decisions (Dec 2026):
+- «Κλασική» and phones unchanged.
+- Header as in the mock-up: on the cream page, no white box and no icon; a small uppercase count above the serif title; pages with a description keep it under the title (the five without a count get one: «24 προϊόντα»). Main action a filled pill in the shop's colour, the others outlined pills.
+- Tables: one white card (18px corners), quiet uppercase column heads, hairline rows, a soft hover; columns, search and paging as today (round page numbers, the current one in ink). Υπηρεσίες keeps its draggable groups, each a card.
+- Row icons (e-mail, edit, delete) grey, the shop's colour on hover, red for delete; only in the actions column, so a row's other buttons (stock +/−) keep their colour.
+- No new filters (the clients page has none today).
+- Filled green buttons (save with ✓, create account, payment's «Επόμενο») take the shop's colour everywhere in the new design; green stays for "paid / done" badges.
+- How: `data-w` hooks (`list-head`, `list-icon`, `list-titles`, `list-title`, `list-count`, `list-desc`, `list-plain`, `list-group`, `row-actions`), styled under `.w-design` in `assets/web.css`.
+- Tests: WD5 in `tests/spec/webLists.spec.ts`; `tests/booking/calendarLook.test.ts` checks every `web.css` rule is under `.w-design`.
+- Seen while checking, not changed (it predates the redesign): Δωροκάρτες shows the «Πελάτης» column twice.
 
 ### Step 6. Money and reports (L)
 Αναλυτικά / Financials, the daily report, bonus, product usage and the membership report:

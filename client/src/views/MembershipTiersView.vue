@@ -1,16 +1,17 @@
 <template>
-  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+  <div data-w="list-plain" :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
     <PhoneItemList v-if="isPhone" testid="tiers-phone" :items="tiers" :row="phoneRow" :keyOf="(x: any) => x.id" :actions="phoneActions" :addLabel="t('membershipTiers.addNew')" @open="editTier" @add="openNewDialog" />
     <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
+    <div data-w="list-head" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
           <i class="pi pi-id-card text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('membershipTiers.title') }}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ t('membershipTiers.subtitle') }}</p>
+        <div data-w="list-titles">
+          <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('membershipTiers.title') }}</h1>
+          <p v-if="newDesign" data-w="list-count" class="text-sm text-gray-500">{{ t('membershipTiers.count', tiers.length) }}</p>
+          <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t('membershipTiers.subtitle') }}</p>
         </div>
       </div>
       <Button :label="t('membershipTiers.addNew')" icon="pi pi-plus" class="w-full sm:w-auto whitespace-nowrap" @click="openNewDialog" />
@@ -183,6 +184,7 @@
 <script setup lang="ts">
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { api, ifRefused, withMessage } from "../api/http";
@@ -195,6 +197,8 @@ import { useResource } from "../composables/useResource";
 
 const { t } = useI18n();
 const isPhone = useIsPhone();
+// The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
+const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a tier per row, its monthly price on the right.
 const phoneRow = (x: any): PhoneRow => ({ title: x.name, subtitle: (x.services || []).map((s: any) => s.service_name).join(", "), aside: formatMoney(Number(x.monthly_price || 0)), dim: !x.is_active });
 const phoneActions = (): PhoneAction<any>[] => [

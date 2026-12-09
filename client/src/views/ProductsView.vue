@@ -1,16 +1,17 @@
 <template>
-  <div :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+  <div data-w="list-plain" :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
     <PhoneItemList v-if="isPhone" testid="products-phone" :items="shownProducts" :row="phoneRow" :keyOf="(p: any) => p.id" :actions="phoneActions" :searchText="(p: any) => (p.variations || []).map((v: any) => v.variation_name).join(' ')" :addLabel="t('products.addNew')" @open="editProduct" @add="openNewProductDialog" />
     <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
-    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
+    <div data-w="list-head" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
           <i class="pi pi-box text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('products.title') }}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">{{ t('products.subtitle') }}</p>
+        <div data-w="list-titles">
+          <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t('products.title') }}</h1>
+          <p v-if="newDesign" data-w="list-count" class="text-sm text-gray-500">{{ t('products.count', (productStore.products || []).length) }}</p>
+          <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t('products.subtitle') }}</p>
         </div>
       </div>
       <div class="flex flex-col-reverse sm:flex-row gap-2 w-full sm:w-auto">
@@ -295,6 +296,7 @@ import { api, ApiError } from "../api/http";
 import { formatMoney } from "../utils/format";
 import { BULK_VAT_PERCENT, bulkWithVat } from "../utils/money";
 import { ref, computed, watch, onMounted } from "vue";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -326,6 +328,8 @@ const shownProducts = computed<any[]>(() => {
   return term ? all.filter((p: any) => String(p.name || "").toLowerCase().includes(term)) : all;
 });
 const isPhone = useIsPhone();
+// The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
+const newDesign = useWebDesign();
 const PHONE_ROWS = 15;
 const phoneFirst = ref(0);
 const pagedProducts = computed(() => shownProducts.value.slice(phoneFirst.value, phoneFirst.value + PHONE_ROWS));

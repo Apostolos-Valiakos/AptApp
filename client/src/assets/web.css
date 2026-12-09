@@ -332,3 +332,168 @@
     margin-top: 2px;
   }
 }
+
+/* List pages (step 5): Πελάτες, Προσωπικό, Υπηρεσίες, Προϊόντα, Δωροκάρτες,
+   Πακέτα, Συνδρομές, Έξοδα. The header sits on the cream page (no white box,
+   no icon): a small count above the serif title, the page's description under
+   it; the table is one white card with quiet column heads and hairline rows;
+   the row icons are grey until hovered. Columns, filters and paging stay. */
+@media (min-width: 768px) {
+  .w-design [data-w="list-head"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .w-design [data-w="list-icon"] {
+    display: none;
+  }
+  .w-design [data-w="list-titles"] {
+    display: flex;
+    flex-direction: column;
+  }
+  .w-design [data-w="list-title"] {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 30px;
+    line-height: 1.1;
+    color: var(--w-ink);
+  }
+  .w-design [data-w="list-count"] {
+    order: -1;
+    margin: 0 0 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+  .w-design [data-w="list-desc"] {
+    color: var(--w-muted);
+    margin-top: 4px;
+  }
+  .w-design [data-w="list-head"] .p-button,
+  .w-design [data-w="list-plain"] .p-button:not(.p-button-icon-only) {
+    border-radius: 999px;
+  }
+  .w-design [data-w="list-head"] .p-inputtext,
+  .w-design [data-w="list-plain"] .p-inputtext {
+    border-radius: 12px;
+  }
+
+  /* The wrappers turn into the page; the table (or each group of services)
+     is the card. */
+  .w-design [data-w="list-plain"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+  .w-design [data-w="list-plain"] .p-datatable,
+  .w-design [data-w="list-group"] {
+    background: var(--w-card);
+    border: 1px solid var(--w-line);
+    border-radius: 18px;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .w-design [data-w="list-plain"] .p-datatable-header {
+    background: var(--w-card);
+    border-color: var(--w-line);
+    padding: 12px 16px;
+  }
+  .w-design [data-w="list-plain"] .p-datatable-thead > tr > th {
+    background: var(--w-card);
+    border-color: var(--w-line);
+    padding: 12px 16px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr {
+    background: var(--w-card);
+  }
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr > td {
+    border-color: var(--w-line-soft);
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr:hover,
+  .w-design [data-w="list-row"]:hover {
+    background: var(--w-hover) !important;
+  }
+  .w-design [data-w="list-group-head"] {
+    background: var(--w-card);
+    border-color: var(--w-line);
+  }
+  .w-design [data-w="list-group-head"] h3 {
+    font-family: var(--w-serif);
+    font-weight: 400;
+    font-size: 19px;
+  }
+  .w-design [data-w="list-row"] {
+    border-color: var(--w-line-soft);
+  }
+
+  /* Paging: round page numbers, the current one in ink. */
+  .w-design [data-w="list-plain"] .p-paginator {
+    background: var(--w-card);
+    border-top: 1px solid var(--w-line);
+    border-radius: 0;
+    padding: 10px 16px;
+    color: var(--w-muted);
+  }
+  .w-design [data-w="list-plain"] .p-paginator-page,
+  .w-design [data-w="list-plain"] .p-paginator-first,
+  .w-design [data-w="list-plain"] .p-paginator-prev,
+  .w-design [data-w="list-plain"] .p-paginator-next,
+  .w-design [data-w="list-plain"] .p-paginator-last {
+    border-radius: 999px;
+    color: var(--w-ink);
+  }
+  .w-design [data-w="list-plain"] .p-paginator-page.p-paginator-page-selected {
+    background: var(--w-ink);
+    color: var(--w-bg);
+  }
+  .w-design [data-w="list-plain"] .p-paginator .p-select {
+    border-radius: 999px;
+  }
+
+  /* Row icons (edit, e-mail, delete…) in the actions column (the last one;
+     the stock +/− and other buttons inside a row keep their colour): grey
+     and quiet, the shop's colour on hover, red for delete. */
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr > td:last-child .p-button-text.p-button-icon-only,
+  .w-design [data-w="row-actions"] > button {
+    color: var(--w-muted);
+  }
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr > td:last-child .p-button-text.p-button-icon-only:hover,
+  .w-design [data-w="row-actions"] > button:hover {
+    color: var(--w-acc);
+    background: var(--w-acc-soft);
+  }
+  .w-design [data-w="list-plain"] .p-datatable-tbody > tr > td:last-child .p-button-text.p-button-icon-only.p-button-danger:hover,
+  .w-design [data-w="row-actions"] > button[data-w="row-delete"]:hover {
+    color: var(--w-bad);
+    background: var(--w-bad-bg);
+  }
+}
+
+/* Save buttons (step 5): the filled green ones («Αποθήκευση» with ✓ in many
+   dialogs and pages) take the shop's colour like every other main button;
+   green stays for "paid / done" badges. Outlined and text buttons keep their
+   colour. */
+@media (min-width: 768px) {
+  .w-design .p-button-success:not(.p-button-outlined):not(.p-button-text):not(.p-button-link) {
+    background: var(--w-acc);
+    border-color: var(--w-acc);
+    color: #fff;
+  }
+  .w-design .p-button-success:not(.p-button-outlined):not(.p-button-text):not(.p-button-link):not(:disabled):hover {
+    background: var(--w-acc);
+    border-color: var(--w-acc);
+    filter: brightness(0.92);
+  }
+}

@@ -736,6 +736,7 @@ export default {
     },
   },
   products: {
+    count: '{n} product | {n} products',
     title: 'Inventory',
     subtitle: 'Manage product stock and variations',
     addNew: 'Add New Product',
@@ -972,6 +973,7 @@ export default {
     openProfile: 'Open full profile',
   },
   membershipTiers: {
+    count: '{n} tier | {n} tiers',
     title: 'Membership Tiers',
     subtitle: 'Manage your club tiers, pricing, and covered services',
     addNew: 'New Tier',
@@ -1016,6 +1018,7 @@ export default {
     },
   },
   giftCards: {
+    count: '{n} gift card | {n} gift cards',
     title: 'Gift Cards',
     subtitle: 'Sell and manage gift cards',
     addNew: 'New Gift Card',
@@ -2075,6 +2078,7 @@ export default {
     amount: 'Amount',
   },
   packages: {
+    count: '{n} package | {n} packages',
     title: 'Visit Packages',
     portalTitle: 'My Visit Packages',
     subtitle: 'Prepaid visit packages (e.g. 5 sauna visits for €100) that clients buy once and use over time.',

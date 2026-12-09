@@ -1,15 +1,16 @@
 <template>
   <div class="space-y-6">
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <!-- On phones the buttons go under the title. -->
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+          <div data-w="list-icon" class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
             <i class="pi pi-receipt text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("expenses.title") }}</h1>
-            <p class="text-sm text-gray-500 mt-0.5">{{ t(isAdmin ? "expenses.subtitle" : "expenses.subtitleFrontdesk") }}</p>
+          <div data-w="list-titles">
+            <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">{{ t("expenses.title") }}</h1>
+            <p v-if="newDesign && !otherSection" data-w="list-count" class="text-sm text-gray-500">{{ t("expenses.count", { n: visible.length }) }}</p>
+            <p data-w="list-desc" class="text-sm text-gray-500 mt-0.5">{{ t(isAdmin ? "expenses.subtitle" : "expenses.subtitleFrontdesk") }}</p>
           </div>
         </div>
         <div v-if="section === 'daily' || (section === 'monthly' && reauthToken)" class="flex flex-col-reverse sm:flex-row gap-2 w-full sm:w-auto">
@@ -73,7 +74,7 @@
     <ExpenseSuppliers v-else-if="section === 'suppliers'" ref="suppliersPanel" @changed="loadSuppliers" @addExpense="openForSupplier" />
 
     <PhoneItemList v-else-if="isPhone" testid="expenses-phone" :items="visible" :row="phoneRow" :keyOf="(e: any) => e.id" :actions="phoneActions" :addLabel="t('expenses.add')" @open="openEdit" @add="openNew" />
-    <div v-else class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
+    <div v-else data-w="list-plain" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
       <div class="flex justify-between items-center mb-4 flex-wrap gap-2 px-1 sm:px-0">
         <span class="text-sm text-gray-500">{{ t("expenses.count", { n: visible.length }) }}</span>
         <div class="flex items-center gap-3 flex-wrap">
@@ -223,6 +224,7 @@
 <script setup lang="ts">
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone } from "../composables/useIsPhone";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
@@ -243,6 +245,8 @@ import ExpenseSuppliers from "../components/expenses/ExpenseSuppliers.vue";
 
 const { t, locale } = useI18n();
 const isPhone = useIsPhone();
+// The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
+const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): an expense per row, its amount on the right.
 const phoneRow = (e: any): PhoneRow => ({
   title: e.description || e.category_name || "—",

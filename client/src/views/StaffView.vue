@@ -3,19 +3,19 @@
     <PhoneItemList v-if="isPhone" testid="staff-phone" :items="filteredStaff" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('staff.addNew')" @open="editStaff" @add="openNew" />
     <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
       <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <div
+          <div data-w="list-icon"
             class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center"
           >
             <i class="pi pi-id-card text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">
+          <div data-w="list-titles">
+            <h1 data-w="list-title" class="text-xl sm:text-2xl font-bold text-gray-900">
               {{ t("staff.title") }}
             </h1>
-            <p class="text-sm text-gray-500">{{ t("staff.subtitle", { count: staff.length }) }}</p>
+            <p data-w="list-count" class="text-sm text-gray-500">{{ t("staff.subtitle", { count: staff.length }) }}</p>
           </div>
         </div>
         <div class="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
@@ -31,7 +31,7 @@
     </div>
 
     <!-- Data Table Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
+    <div data-w="list-plain" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-6">
       <DataTable
         :value="filteredStaff"
         :rows="10"
