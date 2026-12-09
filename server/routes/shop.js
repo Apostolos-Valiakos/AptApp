@@ -63,26 +63,34 @@ module.exports = function shopRouter({
     res.json(rows[0]);
   }, { log: "Error fetching shop:" }));
 
-  // PUT: Update Shop Theme Color
+  // PUT: the shop's look: its colour and where its menu sits (top or the left
+  // side, for both the classic and the new design). Either may come alone.
+  const NAV_LAYOUTS = ["top", "side"];
   router.put("/shop/theme", authenticateToken, requireShopAdminAccess, asyncHandler(async (req, res) => {
-    const { primaryColor } = req.body;
-
-    // Basic Hex Validation (7 characters, starts with #)
-    if (!primaryColor || !/^#[0-9A-F]{6}$/i.test(primaryColor)) {
+    const { primaryColor, navLayout } = req.body;
+    if (primaryColor === undefined && navLayout === undefined) {
       return res.status(400).json({ error: "Invalid hex color format" });
     }
-    const { rowCount } = await pool.query(
+    // Basic Hex Validation (7 characters, starts with #)
+    if (primaryColor !== undefined && (!primaryColor || !/^#[0-9A-F]{6}$/i.test(primaryColor))) {
+      return res.status(400).json({ error: "Invalid hex color format" });
+    }
+    if (navLayout !== undefined && !NAV_LAYOUTS.includes(navLayout)) {
+      return res.status(400).json({ error: "invalid_nav_layout" });
+    }
+    const { rows } = await pool.query(
       `UPDATE shops
-       SET primary_color = $1 
-       WHERE id = $2`,
-      [primaryColor, req.shopId],
+       SET primary_color = COALESCE($1, primary_color), nav_layout = COALESCE($2, nav_layout)
+       WHERE id = $3
+       RETURNING primary_color, nav_layout`,
+      [primaryColor ?? null, navLayout ?? null, req.shopId],
     );
 
-    if (rowCount === 0) {
+    if (rows.length === 0) {
       return res.status(404).json({ error: "Shop not found" });
     }
 
-    res.json({ message: "Theme updated successfully", primaryColor });
+    res.json({ message: "Theme updated successfully", primaryColor: rows[0].primary_color, navLayout: rows[0].nav_layout });
   }, { log: "Error updating theme:" }));
 
   // Force-logout every user in this shop (revokes all previously-issued tokens

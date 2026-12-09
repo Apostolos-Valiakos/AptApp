@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **step 0 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–1 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -71,13 +71,14 @@ Each step:
 - Noto Serif Display is already loaded for phones; computers use it from here.
 - Tests: WD0 (contrast for dark, mid and light colours; phones and portal untouched).
 
-### Step 1. The shop's layout setting and each user's design switch (M)
-- Migration `0033`: `users.ui_design` (`classic` | `new`, default `classic`); the login and `/me` answers carry it, and the user changes it on their profile (a switch, computers only). The page's root gets `w-design` while it's `new` and the screen is a computer.
-- Every later step draws its new look only under `w-design`; classic keeps today's layouts and must not change. Each step's checks run with both.
-- Migration `0033_shop_nav_layout.sql`: `shops.nav_layout` (`side` | `top`, default `top`), for both designs.
-- `GET /api/v1/shop` returns it, and `PUT /api/v1/shop/theme` accepts it (admins only, as the colour).
-- Settings: the Branding card becomes «Εμφάνιση», with the colour, the top/side choice, the darker-shade note and the live preview.
-- Tests: WD1 (admin saves, others refused; default top for both designs; the design switch saved on the account, classic by default; the note shows only for light colours) and a server test.
+### Step 1. The shop's layout setting and each user's design switch (M) — done
+- Migration `0033_web_design.sql`: `users.ui_design` (`classic` | `new`, default `classic`) and `shops.nav_layout` (`top` | `side`, default `top`, for both designs).
+- Server: `GET` / `PUT /api/v1/profile/design` (every signed-in user but clients; the owner too), `GET /api/v1/profile` carries `ui_design`, the login answer carries it (`u.*`). `GET /api/v1/shop` returns `nav_layout`; `PUT /api/v1/shop/theme` takes `primaryColor` and/or `navLayout`, for admin, super admin and front desk (as the colour).
+- Client: `stores/themes.ts` keeps `design` and `navLayout`. The saved login's choice is used at start, then the server's (so a change on another computer arrives). The root's `w-design` class is on while the design is `new` (never in a client's portal or the Android app); every computer-design rule is also limited to 768px and wider, so phones ignore it.
+- Profile → Λογαριασμός: a new first card «Η εμφάνισή μου» with the switch (Νέα / Κλασική), computers only.
+- Profile → Κατάστημα: the colour card is now «Εμφάνιση καταστήματος», with the menu (Επάνω / Στο πλάι), the darker-shade note (only when the colour is darkened, with the shade) and a live preview of both designs in the colour being picked, with the menu where the setting puts it.
+- Every later step draws its new look only under `w-design`; classic keeps today's layouts and must not change, except the classic side menu (step 2). Each step's checks run with both.
+- Tests: `tests/server/webDesign.test.mjs` (in `npm test`), `tests/spec/webDesign.spec.ts` (WD1).
 
 ### Step 2. Shell (L)
 - **Side layout:**

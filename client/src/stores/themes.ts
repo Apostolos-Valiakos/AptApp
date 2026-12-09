@@ -48,9 +48,19 @@ const writeWebTokens = (colorHex: string) => {
 // design may cover them.
 const removeWebTokens = () => document.getElementById(WEB_TOKENS_STYLE_ID)?.remove();
 
+export type UiDesign = "classic" | "new";
+export type NavLayout = "top" | "side";
+const asDesign = (value: unknown): UiDesign => (value === "new" ? "new" : "classic");
+const asNavLayout = (value: unknown): NavLayout => (value === "side" ? "side" : "top");
+
 export const useThemeStore = defineStore("theme", {
   state: () => ({
     primaryColor: "#8B6F4E", // Default — Pure Massage & Spa warm brown
+    // This user's choice (WEB_REDESIGN_PLAN.md step 1): classic until they
+    // switch on their profile.
+    design: "classic" as UiDesign,
+    // Where the shop's menu sits, for both designs (the admin's choice).
+    navLayout: "top" as NavLayout,
   }),
   actions: {
     // 1. This updates the DOM immediately
@@ -75,23 +85,74 @@ export const useThemeStore = defineStore("theme", {
       }
     },
 
+    // The new design or the classic one, at once. The Android app keeps its
+    // own look whatever the choice, and so does a client's portal. The choice
+    // is copied into the saved login, so the next start (or offline) opens in
+    // it before the server answers.
+    applyDesign(design: UiDesign) {
+      this.design = design;
+      const auth = useAuthStore();
+      setWebDesign(design === "new" && !keepsPureLook() && !auth.isClient);
+      if (auth.user && auth.user.ui_design !== design) {
+        auth.user = { ...auth.user, ui_design: design };
+        localStorage.setItem("user", JSON.stringify(auth.user));
+      }
+    },
+
     // 2. Fetch from DB
     async fetchAndApplyTheme() {
-      try {
-        // The client portal is always in Pure's colours (portal/theme): the
-        // shop's colour, written on the page's root, would cover them.
-        if (useAuthStore().isClient) return removeWebTokens();
-        // Until the shop's colour arrives, before login and for the platform
-        // owner (no shop), computers use Pure's brown and beige.
-        if (!keepsPureLook()) writeWebTokens(this.primaryColor);
-        if (!useAuthStore().token) return; // Not logged in: keep the default
+      const auth = useAuthStore();
+      // The client portal is always in Pure's colours (portal/theme): the
+      // shop's colour, written on the page's root, would cover them.
+      if (auth.isClient) {
+        setWebDesign(false);
+        return removeWebTokens();
+      }
+      // Until the shop's colour arrives, before login and for the platform
+      // owner (no shop), computers use Pure's brown and beige.
+      if (!keepsPureLook()) writeWebTokens(this.primaryColor);
+      this.applyDesign(asDesign(auth.user?.ui_design));
+      if (!auth.token) return; // Not logged in: keep the default
 
+      // The design is the user's own (the owner has one too, but no shop).
+      const design = api
+        .get("/api/v1/profile/design")
+        .then((d: any) => this.applyDesign(asDesign(d?.design)))
+        .catch((error) => console.error("Failed to fetch the design:", error));
+      try {
         const data = await api.get("/api/v1/shop");
         if (data && data.primary_color) {
           this.applyTheme(data.primary_color);
         }
+        if (data) this.navLayout = asNavLayout(data.nav_layout);
       } catch (error) {
         console.error("Failed to fetch theme:", error);
+      }
+      await design;
+    },
+
+    // The user's switch on their profile: shown at once, put back if the
+    // server refuses (the caller tells the user).
+    async saveDesign(design: UiDesign) {
+      const before = this.design;
+      this.applyDesign(design);
+      try {
+        await api.put("/api/v1/profile/design", { design });
+      } catch (error) {
+        this.applyDesign(before);
+        throw error;
+      }
+    },
+
+    // The admin's top / side choice for the whole shop.
+    async saveNavLayout(layout: NavLayout) {
+      const before = this.navLayout;
+      this.navLayout = layout;
+      try {
+        await api.put("/api/v1/shop/theme", { navLayout: layout });
+      } catch (error) {
+        this.navLayout = before;
+        throw error;
       }
     },
     async updateTheme(newColor: string) {

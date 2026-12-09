@@ -127,6 +127,7 @@ module.exports = function accountRouter({
         u.id as user_id, 
         u.username, 
         u.role, 
+        u.ui_design,
         s.name as shop_name,
         s.id as shop_id,
         s.ergotherapia as ergotherapia,
@@ -170,6 +171,23 @@ module.exports = function accountRouter({
     }
 
     res.json(profile);
+  }));
+
+  // The computer redesign: each user's own choice of the new design or the
+  // classic one, kept on the account so it follows them to every computer.
+  const UI_DESIGNS = ["classic", "new"];
+  router.get("/profile/design", authenticateToken, notForClients, asyncHandler(async (req, res) => {
+    const { rows } = await pool.query(`SELECT ui_design FROM users WHERE id = $1`, [req.user.userId]);
+    if (rows.length === 0) return res.status(404).json({ error: "User not found" });
+    res.json({ design: rows[0].ui_design });
+  }));
+
+  router.put("/profile/design", authenticateToken, notForClients, asyncHandler(async (req, res) => {
+    const { design } = req.body;
+    if (!UI_DESIGNS.includes(design)) return res.status(400).json({ error: "invalid_design" });
+    const { rowCount } = await pool.query(`UPDATE users SET ui_design = $1 WHERE id = $2`, [design, req.user.userId]);
+    if (rowCount === 0) return res.status(404).json({ error: "User not found" });
+    res.json({ design });
   }));
 
   router.put("/profile/password", authenticateToken, notForClients, asyncHandler(async (req, res) => {

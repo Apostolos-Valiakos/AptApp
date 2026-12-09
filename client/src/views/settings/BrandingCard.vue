@@ -59,6 +59,61 @@
         />
       </div>
     </div>
+
+    <!-- Where the shop's menu sits, for everyone, in both designs. -->
+    <div class="mt-4">
+      <label class="text-xs font-semibold text-gray-500 block mb-2">{{ t("profile.branding.navLayout") }}</label>
+      <SelectButton
+        :modelValue="themeStore.navLayout"
+        :options="layoutOptions"
+        optionLabel="label"
+        optionValue="value"
+        :allowEmpty="false"
+        data-testid="nav-layout"
+        @update:modelValue="saveLayout"
+      />
+      <p class="text-xs text-gray-500 mt-1">{{ t("profile.branding.navLayoutNote") }}</p>
+    </div>
+
+    <!-- A light colour is darkened in the new design (webTokens.ts): say which
+         shade is used. -->
+    <p v-if="tokens.darkened" class="text-xs text-gray-600 mt-4 flex items-center gap-2" data-testid="darker-note">
+      <span class="inline-block w-4 h-4 rounded-full flex-none" :style="{ backgroundColor: tokens.acc }"></span>
+      {{ t("profile.branding.darkerNote", { colour: tokens.acc }) }}
+    </p>
+
+    <!-- Live preview of the colour being chosen, in both designs, with the
+         menu where the setting puts it. -->
+    <div class="mt-4">
+      <label class="text-xs font-semibold text-gray-500 block mb-2">{{ t("profile.branding.preview") }}</label>
+      <div class="grid grid-cols-2 gap-3" data-testid="design-preview">
+        <figure v-for="d in previews" :key="d.key" class="m-0">
+          <div
+            class="h-24 rounded-lg overflow-hidden border border-gray-200 flex"
+            :class="side ? 'flex-row' : 'flex-col'"
+            :style="{ backgroundColor: d.page }"
+            :data-testid="`preview-${d.key}`"
+          >
+            <div
+              class="flex-none flex gap-1 p-1.5"
+              :class="side ? 'w-7 flex-col items-center' : 'h-5 items-center'"
+              :style="{ background: d.menu }"
+              data-testid="preview-menu"
+            >
+              <span v-for="i in 3" :key="i" class="w-2 h-2 rounded-full" :style="{ backgroundColor: d.menuInk, opacity: i === 1 ? 1 : 0.5 }"></span>
+            </div>
+            <div class="flex-1 p-2 space-y-1.5" :class="d.key === 'new' ? 'rounded-tl-lg' : ''">
+              <div class="h-2 w-2/3 rounded-full" :style="{ backgroundColor: d.text }"></div>
+              <div class="h-6 rounded" :style="{ backgroundColor: d.card, border: `1px solid ${d.line}` }"></div>
+              <div class="h-4 w-14 rounded-full" :style="{ backgroundColor: d.button }"></div>
+            </div>
+          </div>
+          <figcaption class="text-[11px] text-gray-500 mt-1 text-center">
+            {{ d.key === "new" ? t("profile.branding.previewNew") : t("profile.branding.previewClassic") }}
+          </figcaption>
+        </figure>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -68,7 +123,11 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
 import ColorPicker from "primevue/colorpicker";
-import { useThemeStore } from "../../stores/themes";
+import SelectButton from "primevue/selectbutton";
+import { palette } from "@primeuix/themes";
+import { useThemeStore, type NavLayout } from "../../stores/themes";
+import { isHexColour, webTokens } from "../../utils/webTokens";
+import { useNotify } from "../../composables/useNotify";
 
 const { t } = useI18n();
 const themeStore = useThemeStore();
@@ -78,6 +137,36 @@ const selectedColor = computed(() => themeStore.primaryColor);
 onMounted(() => {
   if (themeStore.primaryColor) pickerColor.value = themeStore.primaryColor.replace("#", "");
 });
+
+const notify = useNotify();
+
+// The colour being looked at: the picker's while it's a whole colour, else
+// the saved one.
+const shownColour = computed(() => (isHexColour(pickerColor.value) && pickerColor.value.length === 6 ? `#${pickerColor.value}` : themeStore.primaryColor));
+const tokens = computed(() => webTokens(shownColour.value));
+const side = computed(() => themeStore.navLayout === "side");
+const previews = computed(() => {
+  const shades = palette(shownColour.value) as Record<string, string>;
+  const t = tokens.value;
+  return [
+    // Today's look: the bar's gradient in the colour, a tinted page.
+    { key: "classic", menu: `linear-gradient(${side.value ? "180deg" : "90deg"}, ${shownColour.value}, ${shades[600]})`, menuInk: "#ffffff", page: shades[100], text: "#374151", card: "#ffffff", line: "#f3f4f6", button: shownColour.value },
+    // The new design: the dark shade of the hue, the cream page.
+    { key: "new", menu: t.hdr, menuInk: t.hdrInk, page: t.bg, text: t.ink, card: t.card, line: t.line, button: t.acc },
+  ];
+});
+
+const layoutOptions = computed(() => [
+  { label: t("profile.branding.navTop"), value: "top" },
+  { label: t("profile.branding.navSide"), value: "side" },
+]);
+const saveLayout = async (layout: NavLayout) => {
+  try {
+    await themeStore.saveNavLayout(layout);
+  } catch {
+    notify.error(t("profile.branding.saveFailed"));
+  }
+};
 
 const presets = [
   "#8B6F4E", // Warm Brown (default)

@@ -45,6 +45,7 @@
       <div class="lg:col-span-9 phone-sections">
         <div v-show="group === 'account'" id="profile-group-account" role="tabpanel" class="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-6 items-start">
           <div class="space-y-3 sm:space-y-6">
+            <DesignCard v-if="!isPhone" />
             <ProfileCard :profile="profile" :isLoadingProfile="isLoadingProfile" />
             <PreferencesCard v-phone-section />
           </div>
@@ -101,6 +102,7 @@ import ProfileCard from "./settings/ProfileCard.vue";
 import PreferencesCard from "./settings/PreferencesCard.vue";
 import ClinicContactCard from "./settings/ClinicContactCard.vue";
 import BrandingCard from "./settings/BrandingCard.vue";
+import DesignCard from "./settings/DesignCard.vue";
 import ForceLogoutCard from "./settings/ForceLogoutCard.vue";
 import PersonalInfoCard from "./settings/PersonalInfoCard.vue";
 import ReplyEmailCard from "./settings/ReplyEmailCard.vue";
