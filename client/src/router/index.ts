@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { defineAsyncComponent, defineComponent, h } from "vue";
 import { useAuthStore } from "../stores/auth";
+import { useThemeStore } from "../stores/themes";
 import { portalRoute } from "../portal/portalRoute";
 
 // Views: the login stays eager (first paint), the rest are lazy-loaded chunks.
@@ -199,8 +200,8 @@ export const createAppRouter = (history: RouterHistory = createWebHistory(), { n
       return next("/app/scheduler");
     }
 
-    // A computer has the top bar's menu instead.
-    if (to.meta.phoneOnly && window.innerWidth >= PHONE_MAX_WIDTH) {
+    // A computer, and a phone set to the classic look, have the top bar's menu instead.
+    if (to.meta.phoneOnly && (window.innerWidth >= PHONE_MAX_WIDTH || useThemeStore().phoneClassic)) {
       return next(authStore.isOwner ? "/app/platform/shops" : "/app/scheduler");
     }
 

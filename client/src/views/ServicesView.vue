@@ -508,7 +508,7 @@
 <script setup lang="ts">
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
-import { useIsPhone } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useNotify } from "../composables/useNotify";
 import { formatDuration } from "../utils/format";
 import { round2 } from "../utils/money";
@@ -525,7 +525,8 @@ import { resolveServiceColor } from "../utils/serviceColors";
 import { api, ApiError } from "../api/http";
 
 const { t } = useI18n();
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 // Phones (design B, MOBILE_PLAN step 6): a service per row with its category,
 // length and price. Categories (order, names, colours) are set on a computer.
 const phoneRow = (s: any): PhoneRow => ({

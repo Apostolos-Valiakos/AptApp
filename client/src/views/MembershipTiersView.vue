@@ -185,7 +185,7 @@
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useWebDesign } from "../composables/useWebDesign";
-import { useIsPhone } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useNotify } from "../composables/useNotify";
 import { api, ifRefused, withMessage } from "../api/http";
 import { formatMoney } from "../utils/format";
@@ -196,7 +196,8 @@ import { useConfirm } from "primevue/useconfirm";
 import { useResource } from "../composables/useResource";
 
 const { t } = useI18n();
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 // The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
 const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a tier per row, its monthly price on the right.

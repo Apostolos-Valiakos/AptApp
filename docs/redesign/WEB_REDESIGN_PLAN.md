@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–9 done** (Dec 2026); the phone's own new/classic switch (step 9b) is next. Branch: **`ai-assistant`**.
+Status: **steps 0–9b done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -163,13 +163,15 @@ Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'
 - Decided (Dec 2026): the same as the list pages (the count above the serif title, «N καταστήματα» / «N αιτήματα», no icon box, the table in one white card, grey row icons, the delete red on hover); the owner's menu stays on top; no colour dot per shop.
 - Tests: WD9 in `tests/spec/webOwner.spec.ts`.
 
-### Step 9b. The phone's own switch between the new and the classic look (M)
+### Step 9b. The phone's own switch between the new and the classic look (M) — done
 Decided (Dec 2026), after the user asked for a switch on the phone:
 - On a phone, «Κλασική» is the look of the `pure_changes` branch (the computer pages shrunk down, the menu in the shop colour's top bar behind ☰, dialogs centred) and «Νέα» is today's phone design (dark header, tab bar, cream sheet, list view, booking sheet, bottom-sheet dialogs).
 - **A separate choice from the computer's**, kept on the account; phones start on the new phone design, so no one's phone changes until they switch.
 - Made by turning the phone design off for those who chose classic (the computer pages and the old top bar on the phone), not by copying `pure_changes`' screens: every feature and fix since stays; the phone-only extras (list view, pinch columns, booking sheet) aren't there in classic.
 - Covers staff pages in the phone's browser only: not the Android app, not the clients' portal.
-- Tests: WD9b.
+- Also decided: the switch is on the phone's settings page only («Η εμφάνισή μου», the computer shows only its own), it applies at once, and classic reaches it from ☰ → «Προφίλ» (a link added to the ☰ menu). The pieces of `pure_changes` that the phone design had removed come back for classic phones: the calendar's compact toolbar with its ⋮ menu, the day strip (`SchedulerDayStrip.vue`) and Προϊόντα's cards; a tapped booking opens the full dialog. A phone always has the top bar (the shop's side menu is for computers).
+- How: `users.ui_phone_design` (migration 0034, `'new'` by default) through `GET`/`PUT /api/v1/profile/design` (`phone_design`); `themeStore.phoneDesign` / `phoneClassic` / `savePhoneDesign`; the root's `ph-classic` class (`main.ts`) turns `assets/phone.css` off (every rule in its phone blocks starts at `:root:not(.ph-classic)`); screens choose the phone design with `composables/usePhoneDesign.ts` (the calendar: `phoneDesign` in its context), while `useIsPhone` stays for what any narrow screen needs.
+- Tests: WD9b in `tests/spec/phoneClassic.spec.ts` and `tests/server/webDesign.test.mjs` (which now starts the copied data from the defaults: the dev data held someone's own choices).
 
 ### Step 10. Whole-app check and deploy (S)
 - Every page at 1440×900, 1280×800 and 1024×768 with three shop colours (blue, Pure's brown, a light yellow), and the phones once more.

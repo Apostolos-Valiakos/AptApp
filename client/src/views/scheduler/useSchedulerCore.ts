@@ -8,6 +8,7 @@ import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../stores/auth";
+import { useThemeStore } from "../../stores/themes";
 import { api as http, ApiError } from "../../api/http";
 
 export const useSchedulerCore = () => {
@@ -67,12 +68,15 @@ export const useSchedulerCore = () => {
     return d;
   });
 
-  // Phones fit about 6-7 narrow staff columns (time gutter ~44px) and scroll
-  // sideways for the rest; larger screens keep the roomier width.
   // Phones: as many columns across as chosen with a pinch (3–8,
-  // phoneColumns.ts); computers: 160px each.
-  const getDayMinWidth = () =>
-    window.innerWidth < 768 ? phoneColumnWidth(window.innerWidth) : 160;
+  // phoneColumns.ts); a phone set to the classic look fits about 6-7 narrow
+  // columns (time gutter ~44px) and scrolls sideways for the rest, as before;
+  // computers: 160px each.
+  const theme = useThemeStore();
+  const getDayMinWidth = () => {
+    if (window.innerWidth >= 768) return 160;
+    return theme.phoneClassic ? Math.max(46, Math.floor((window.innerWidth - 44) / 5.5)) : phoneColumnWidth(window.innerWidth);
+  };
 
   const canGoPrev = computed(() => {
     if (!isStaffRole.value || !currentStart.value) return true;

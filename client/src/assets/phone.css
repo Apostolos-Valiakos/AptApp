@@ -177,7 +177,7 @@
 
 /* The staff chat button sits above the tab bar and the + button. */
 @media (max-width: 767px) {
-  body.ph-has-tabs .floating-chat.minimized {
+  :root:not(.ph-classic) body.ph-has-tabs .floating-chat.minimized {
     bottom: calc(var(--ph-safe-bottom) + 172px) !important;
   }
 }
@@ -186,7 +186,7 @@
    form, in the dark header's look, with the B switch for its tabs and round
    buttons in its footer. Only the look changes here. */
 @media (max-width: 767px) {
-  .fresha-dialog .booking-head {
+  :root:not(.ph-classic) .fresha-dialog .booking-head {
     background:
       radial-gradient(120% 90% at 85% 0%, #5a4434 0%, rgba(90, 68, 52, 0) 60%),
       var(--ph-dark) !important;
@@ -194,49 +194,49 @@
     padding-top: calc(var(--ph-safe-top) + 12px) !important;
     padding-bottom: 14px !important;
   }
-  .fresha-dialog .booking-head h2 {
+  :root:not(.ph-classic) .fresha-dialog .booking-head h2 {
     color: var(--ph-cream) !important;
     font-family: var(--ph-serif);
     font-weight: 300 !important;
     font-size: 23px !important;
   }
-  .fresha-dialog .booking-head .text-gray-500 {
+  :root:not(.ph-classic) .fresha-dialog .booking-head .text-gray-500 {
     color: rgba(246, 241, 234, 0.7) !important;
   }
-  .fresha-dialog .booking-head button {
+  :root:not(.ph-classic) .fresha-dialog .booking-head button {
     background: rgba(246, 241, 234, 0.12) !important;
     border: 1px solid rgba(246, 241, 234, 0.16);
     color: var(--ph-cream) !important;
   }
-  .fresha-dialog .booking-tabs {
+  :root:not(.ph-classic) .fresha-dialog .booking-tabs {
     background: var(--ph-cream);
     padding-top: 12px !important;
   }
-  .fresha-dialog .booking-tabs [role="tablist"] {
+  :root:not(.ph-classic) .fresha-dialog .booking-tabs [role="tablist"] {
     background: var(--ph-card) !important;
     border: 1.5px solid var(--ph-line);
     border-radius: 14px !important;
     padding: 3px !important;
   }
-  .fresha-dialog .booking-tabs [role="tab"] {
+  :root:not(.ph-classic) .fresha-dialog .booking-tabs [role="tab"] {
     min-height: 36px;
     border-radius: 11px !important;
     color: var(--ph-muted) !important;
     box-shadow: none !important;
   }
-  .fresha-dialog .booking-tabs [role="tab"][aria-selected="true"] {
+  :root:not(.ph-classic) .fresha-dialog .booking-tabs [role="tab"][aria-selected="true"] {
     background: var(--ph-ink) !important;
     color: var(--ph-cream) !important;
   }
-  .fresha-dialog .booking-footer {
+  :root:not(.ph-classic) .fresha-dialog .booking-footer {
     background: var(--ph-card) !important;
     border-color: var(--ph-line) !important;
   }
-  .fresha-dialog .booking-footer .p-button {
+  :root:not(.ph-classic) .fresha-dialog .booking-footer .p-button {
     min-height: 48px;
     border-radius: 999px;
   }
-  .fresha-dialog .booking-footer .p-button:not(.p-button-text):not(.p-button-outlined):not(.p-button-secondary):not(.p-button-danger) {
+  :root:not(.ph-classic) .fresha-dialog .booking-footer .p-button:not(.p-button-text):not(.p-button-outlined):not(.p-button-secondary):not(.p-button-danger) {
     background: var(--ph-ink);
     border-color: var(--ph-ink);
   }
@@ -448,15 +448,15 @@
 }
 /* A page's summary row: two tiles across, the first (the total) full width. */
 @media (max-width: 767px) {
-  .ph-tiles {
+  :root:not(.ph-classic) .ph-tiles {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 8px !important;
   }
-  .ph-tiles > :first-child {
+  :root:not(.ph-classic) .ph-tiles > :first-child {
     grid-column: 1 / -1;
   }
-  .ph-tiles > * {
+  :root:not(.ph-classic) .ph-tiles > * {
     padding: 14px !important;
     min-width: 0;
   }
@@ -467,11 +467,11 @@
    header down closes it (utils/phoneSheetSwipe.ts). The booking dialog
    already fills the screen; the client profile does too. */
 @media (max-width: 767px) {
-  .p-dialog-mask:has(> .p-dialog:not(.fresha-dialog)) {
+  :root:not(.ph-classic) .p-dialog-mask:has(> .p-dialog:not(.fresha-dialog)) {
     align-items: flex-end !important;
     padding: 0 !important;
   }
-  .p-dialog:not(.fresha-dialog) {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
@@ -480,11 +480,11 @@
     border-radius: 28px 28px 0 0 !important;
     background: var(--ph-card);
   }
-  .p-dialog:not(.fresha-dialog) .p-dialog-header {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) .p-dialog-header {
     position: relative;
     padding-top: 24px;
   }
-  .p-dialog:not(.fresha-dialog) .p-dialog-header::before {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) .p-dialog-header::before {
     content: "";
     position: absolute;
     top: 9px;
@@ -495,21 +495,21 @@
     background: #e4d8ca;
     transform: translateX(-50%);
   }
-  .p-dialog:not(.fresha-dialog) .p-dialog-title {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) .p-dialog-title {
     font-family: var(--ph-serif);
     font-weight: 300;
     font-size: 22px;
     color: var(--ph-ink);
   }
-  .p-dialog:not(.fresha-dialog) .p-dialog-footer {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) .p-dialog-footer {
     padding-bottom: calc(var(--ph-safe-bottom) + 14px);
   }
-  .p-dialog:not(.fresha-dialog) .p-dialog-footer .p-button {
+  :root:not(.ph-classic) .p-dialog:not(.fresha-dialog) .p-dialog-footer .p-button {
     min-height: 48px;
     border-radius: 999px;
     flex: 1;
   }
-  .p-dialog.client-profile-dialog {
+  :root:not(.ph-classic) .p-dialog.client-profile-dialog {
     max-height: 100dvh !important;
     height: 100dvh;
     border-radius: 0 !important;
@@ -541,37 +541,37 @@
    the jumps to the first and last page or the rows-per-page choice (a phone
    keeps the table's own default). */
 @media (max-width: 767px) {
-  .p-paginator {
+  :root:not(.ph-classic) .p-paginator {
     padding: 8px 0 !important;
     background: transparent !important;
   }
-  .p-paginator-content {
+  :root:not(.ph-classic) .p-paginator-content {
     flex-wrap: nowrap !important;
     gap: 2px !important;
   }
-  .p-paginator-first,
-  .p-paginator-last,
-  .p-paginator-rpp-dropdown,
-  .p-paginator-jtp-dropdown {
+  :root:not(.ph-classic) .p-paginator-first,
+  :root:not(.ph-classic) .p-paginator-last,
+  :root:not(.ph-classic) .p-paginator-rpp-dropdown,
+  :root:not(.ph-classic) .p-paginator-jtp-dropdown {
     display: none !important;
   }
-  .p-paginator-pages {
+  :root:not(.ph-classic) .p-paginator-pages {
     gap: 2px;
   }
-  .p-paginator-page,
-  .p-paginator-prev,
-  .p-paginator-next {
+  :root:not(.ph-classic) .p-paginator-page,
+  :root:not(.ph-classic) .p-paginator-prev,
+  :root:not(.ph-classic) .p-paginator-next {
     min-width: 36px !important;
     height: 36px !important;
     margin: 0 !important;
     border-radius: 12px !important;
     color: var(--ph-muted) !important;
   }
-  .p-paginator-page.p-paginator-page-selected {
+  :root:not(.ph-classic) .p-paginator-page.p-paginator-page-selected {
     background: var(--ph-ink) !important;
     color: var(--ph-cream) !important;
   }
-  .p-paginator-current {
+  :root:not(.ph-classic) .p-paginator-current {
     font-size: 12px;
     color: var(--ph-muted);
     white-space: nowrap;
@@ -580,29 +580,29 @@
   /* A FullCalendar with its own toolbar (.ph-fc): the title and ‹ Σήμερα ›
      on one line, the month / week / day switch under them across the width,
      the buttons in B's colours. */
-  .ph-fc .fc .fc-header-toolbar {
+  :root:not(.ph-classic) .ph-fc .fc .fc-header-toolbar {
     flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 12px;
   }
-  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child {
+  :root:not(.ph-classic) .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child {
     flex-basis: 100%;
     order: 3;
   }
-  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button-group {
+  :root:not(.ph-classic) .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button-group {
     display: flex;
     width: 100%;
   }
-  .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button {
+  :root:not(.ph-classic) .ph-fc .fc .fc-header-toolbar .fc-toolbar-chunk:last-child .fc-button {
     flex: 1;
   }
-  .ph-fc .fc .fc-toolbar-title {
+  :root:not(.ph-classic) .ph-fc .fc .fc-toolbar-title {
     font-family: var(--ph-serif);
     font-size: 20px;
     font-weight: 400;
     color: var(--ph-ink);
   }
-  .ph-fc .fc .fc-button {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button {
     min-height: 38px;
     padding: 0 12px;
     background: var(--ph-card);
@@ -613,22 +613,22 @@
     box-shadow: none !important;
     text-transform: none;
   }
-  .ph-fc .fc .fc-button-group > .fc-button {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-group > .fc-button {
     border-radius: 0;
   }
-  .ph-fc .fc .fc-button-group > .fc-button:first-child {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-group > .fc-button:first-child {
     border-radius: 12px 0 0 12px;
   }
-  .ph-fc .fc .fc-button-group > .fc-button:last-child {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-group > .fc-button:last-child {
     border-radius: 0 12px 12px 0;
   }
-  .ph-fc .fc .fc-button-primary:not(:disabled).fc-button-active,
-  .ph-fc .fc .fc-button-primary:not(:disabled):active {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-primary:not(:disabled).fc-button-active,
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-primary:not(:disabled):active {
     background: var(--ph-ink);
     border-color: var(--ph-ink);
     color: var(--ph-cream);
   }
-  .ph-fc .fc .fc-button-primary:disabled {
+  :root:not(.ph-classic) .ph-fc .fc .fc-button-primary:disabled {
     background: var(--ph-card);
     border-color: var(--ph-line);
     color: var(--ph-muted);

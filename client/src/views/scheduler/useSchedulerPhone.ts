@@ -2,6 +2,7 @@
 import { ref, computed } from "vue";
 import { toLocalDateStr, mondayOf } from "../../utils/staffAvailability";
 import { PHONE_MAX_WIDTH } from "../../composables/useIsPhone";
+import { useThemeStore } from "../../stores/themes";
 import type { useSchedulerCore } from "./useSchedulerCore";
 
 export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
@@ -13,6 +14,11 @@ export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
   // The one phone width (composables/useIsPhone.ts), so the calendar and the
   // other screens switch together.
   const isPhone = ref(window.innerWidth < PHONE_MAX_WIDTH);
+  // The phone design (header, list or columns, booking sheet), unless this
+  // person set their phone to the classic look (WEB_REDESIGN_PLAN.md step 9b):
+  // then the phone gets the classic toolbar with the day strip, as before.
+  const theme = useThemeStore();
+  const phoneDesign = computed(() => isPhone.value && !theme.phoneClassic);
   const mobileMenuOpen = ref(false);
   // The card tapped on a phone, shown in the booking sheet (BookingSheet.vue).
   const phoneSheetEvent = ref<any | null>(null);
@@ -101,5 +107,5 @@ export const useSchedulerPhone = (ctx: ReturnType<typeof useSchedulerCore>) => {
       shiftWeek(dx < 0 ? 1 : -1);
   };
 
-  return { PHONE_MAX_WIDTH, isPhone, mobileMenuOpen, phoneSheetEvent, viewDate, sameDay, dateLocale, GREEK_MONTHS, mobileMonthTitle, weekStrip, goToDay, shiftWeek, stripTouch, onStripTouchStart, onStripTouchEnd };
+  return { PHONE_MAX_WIDTH, isPhone, phoneDesign, mobileMenuOpen, phoneSheetEvent, viewDate, sameDay, dateLocale, GREEK_MONTHS, mobileMonthTitle, weekStrip, goToDay, shiftWeek, stripTouch, onStripTouchStart, onStripTouchEnd };
 };

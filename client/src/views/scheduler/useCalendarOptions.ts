@@ -23,7 +23,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
   const {
     flags, authStore, calendarStore, isStaffRole, todayDateStr, dialogVisible, selectedAppointment, fullCalendar,
     currentTitle, currentView, currentStart, currentEnd, isFetching, shopSlotMinTime, shopSlotMaxTime, getDayMinWidth,
-    fitStaff, calendarApi, t, PHONE_MAX_WIDTH, isPhone, dockedDate, calendarResources,
+    fitStaff, calendarApi, t, PHONE_MAX_WIDTH, isPhone, phoneDesign, dockedDate, calendarResources,
     DID_NOT_HAPPEN, calendarEvents, shownEvents, focusStaffId, focusRoomId, openDay, hideHoverCard, highlightLinkedEvents, clearLinkedHighlight,
     dayServices, showHoverCard, SLOT_MINUTES, fitRowsToScreen, setSnapMinutes, roundRangeToSlots, isRangeAllowedForResource, isBlockRangeAllowed, openNewBooking,
     dropCard, resizeCard, startMoveTogetherHint, stopMoveTogetherHint,
@@ -129,7 +129,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
     // the hour numbers would drift off their lines when zoomed out.
     expandRows: false,
     dayMinWidth:
-      localStorage.getItem("fitStaff") === "true" && window.innerWidth >= PHONE_MAX_WIDTH ? 0 : getDayMinWidth(),
+      localStorage.getItem("fitStaff") === "true" && !phoneDesign.value ? 0 : getDayMinWidth(),
     stickyHeaderDates: true,
     nowIndicator: true,
     weekends: true,
@@ -192,7 +192,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       if (fullCalendar.value) {
         fullCalendar.value
           .getApi()
-          .setOption("dayMinWidth", fitStaff.value && !isPhone.value ? 0 : getDayMinWidth());
+          .setOption("dayMinWidth", fitStaff.value && !phoneDesign.value ? 0 : getDayMinWidth());
       }
     },
 
@@ -470,7 +470,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       if (info.event.extendedProps.daySummary) return openDay(info.event.extendedProps.daySummary);
       const fullAppt = info.event.extendedProps.fullAppointment;
       // A phone shows the booking in a sheet first (design B, step 5).
-      if (fullAppt && isPhone.value) {
+      if (fullAppt && phoneDesign.value) {
         phoneSheetEvent.value = { start: info.event.start, end: info.event.end, backgroundColor: info.event.backgroundColor, extendedProps: info.event.extendedProps };
         return;
       }

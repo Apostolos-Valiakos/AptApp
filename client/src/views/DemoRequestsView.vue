@@ -90,7 +90,7 @@
 <script setup lang="ts">
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
-import { useIsPhone } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useWebDesign } from "../composables/useWebDesign";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
@@ -100,7 +100,8 @@ import { useI18n } from "vue-i18n";
 import { useConfirm } from "primevue/useconfirm";
 
 const { t, locale } = useI18n();
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a request per row, its state on the right.
 const phoneRow = (r: any): PhoneRow => ({

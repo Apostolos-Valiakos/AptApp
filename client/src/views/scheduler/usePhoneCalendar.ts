@@ -13,9 +13,10 @@ export type PhoneView = "list" | "staff" | "rooms";
 const VIEW_KEY = "scheduler.phoneView";
 
 // ctx: every other part of the calendar (context.ts); this one comes last.
+// isPhone here is the phone design (not on a phone set to the classic look).
 export const usePhoneCalendar = (ctx: Record<string, any>) => {
   const {
-    isPhone, isStaffRole, authStore, calendarStore, calendarEvents, breakBlockEvents, viewDate, currentView, calendarApi,
+    phoneDesign: isPhone, isStaffRole, authStore, calendarStore, calendarEvents, breakBlockEvents, viewDate, currentView, calendarApi,
     hasRooms, setCalendarMode, calendarMode, shopSlotMinTime, shopSlotMaxTime, selectedAppointment, dialogVisible,
     openNewBooking, t, fullCalendar, phoneSheetEvent, quickProfileClientId, quickProfileVisible,
   } = ctx;

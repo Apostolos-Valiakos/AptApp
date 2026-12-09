@@ -1,6 +1,6 @@
 <template>
-  <div data-w="list-plain" :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
-    <PhoneItemList v-if="isPhone" testid="products-phone" :items="shownProducts" :row="phoneRow" :keyOf="(p: any) => p.id" :actions="phoneActions" :searchText="(p: any) => (p.variations || []).map((v: any) => v.variation_name).join(' ')" :addLabel="t('products.addNew')" @open="editProduct" @add="openNewProductDialog" />
+  <div data-w="list-plain" :class="phoneDesign ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+    <PhoneItemList v-if="phoneDesign" testid="products-phone" :items="shownProducts" :row="phoneRow" :keyOf="(p: any) => p.id" :actions="phoneActions" :searchText="(p: any) => (p.variations || []).map((v: any) => v.variation_name).join(' ')" :addLabel="t('products.addNew')" @open="editProduct" @add="openNewProductDialog" />
     <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
     <div data-w="list-head" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
@@ -38,7 +38,80 @@
       <InputText v-model="search" type="search" :placeholder="t('products.search')" class="w-full !pl-10" />
     </div>
 
+    <!-- Phones set to the classic look (as before the phone design): a card
+         per product, its variations across the full width. -->
+    <div v-if="isPhone" class="space-y-3" data-testid="product-cards">
+      <div v-if="!shownProducts.length" class="flex flex-col items-center justify-center py-16 text-center">
+        <i class="pi pi-box text-4xl text-gray-300 mb-3"></i>
+        <h3 class="text-base font-medium text-gray-400">{{ t('products.empty.title') }}</h3>
+      </div>
+      <div
+        v-for="product in pagedProducts"
+        :key="product.id"
+        class="border border-gray-100 rounded-xl p-3"
+      >
+        <div class="flex items-start gap-2">
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-gray-900">{{ product.name }}</div>
+            <p v-if="product.description" class="text-sm text-gray-500 line-clamp-2">{{ product.description }}</p>
+          </div>
+          <Button
+            icon="pi pi-pencil"
+            class="p-button-rounded p-button-text flex-shrink-0"
+            :aria-label="t('products.tooltips.edit')"
+            @click="editProduct(product)"
+          />
+          <Button
+            icon="pi pi-trash"
+            class="p-button-rounded p-button-text flex-shrink-0"
+            severity="danger"
+            :aria-label="t('products.tooltips.delete')"
+            @click="confirmDeleteProduct(product)"
+          />
+        </div>
+        <div class="mt-2 space-y-1.5">
+          <div
+            v-for="variation in product.variations"
+            :key="variation.id"
+            class="flex items-center justify-between gap-2 pl-3 pr-1 py-1 bg-[#fff5f9] rounded-lg border border-gray-100"
+          >
+            <div class="min-w-0">
+              <div class="text-sm font-medium truncate">{{ variation.variation_name || t('products.table.standard') }}</div>
+              <div class="text-sm text-gray-500">{{ formatMoney(variation.price) }}</div>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <Button
+                icon="pi pi-minus"
+                class="p-button-rounded p-button-text"
+                severity="danger"
+                :aria-label="t('products.table.stock') + ' −1'"
+                :disabled="variation.stock_quantity <= 0"
+                @click="adjustStock(variation.id, -1)"
+              />
+              <Tag :value="variation.stock_quantity" :severity="getStockSeverity(variation.stock_quantity)" class="min-w-[2.5rem] justify-center" />
+              <Button
+                icon="pi pi-plus"
+                class="p-button-rounded p-button-text"
+                severity="success"
+                :aria-label="t('products.table.stock') + ' +1'"
+                @click="adjustStock(variation.id, 1)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      <Paginator
+        v-if="shownProducts.length > PHONE_ROWS"
+        v-model:first="phoneFirst"
+        :rows="PHONE_ROWS"
+        :totalRecords="shownProducts.length"
+        :template="PHONE_PAGINATOR_TEMPLATE"
+        currentPageReportTemplate="{currentPage} / {totalPages}"
+      />
+    </div>
+
     <DataTable
+      v-else
       :value="shownProducts"
       responsiveLayout="scroll"
       class="p-datatable-sm table-cells-top"
@@ -298,6 +371,7 @@ import { BULK_VAT_PERCENT, bulkWithVat } from "../utils/money";
 import { ref, computed, watch, onMounted } from "vue";
 import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useProductStore } from "../stores/products";
@@ -328,6 +402,8 @@ const shownProducts = computed<any[]>(() => {
   return term ? all.filter((p: any) => String(p.name || "").toLowerCase().includes(term)) : all;
 });
 const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const phoneDesign = usePhoneDesign();
 // The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
 const newDesign = useWebDesign();
 const PHONE_ROWS = 15;

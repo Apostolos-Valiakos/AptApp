@@ -154,6 +154,17 @@
             </router-link>
 
             <div class="pt-4 mt-4 border-t border-white/20 space-y-1">
+              <!-- The settings, where a phone set to the classic look switches back. -->
+              <router-link
+                v-if="authStore.isAuthenticated"
+                to="/app/profile"
+                class="block px-4 py-3 rounded-xl text-base font-bold text-white hover:bg-white/10"
+                data-testid="menu-profile"
+                @click="mobileMenuOpen = false"
+              >
+                <i class="pi pi-user mr-2 text-sm"></i>
+                {{ t("nav.profile") }}
+              </router-link>
               <button
                 @click="toggleLocale"
                 class="w-full text-left px-4 py-3 rounded-xl text-base font-bold text-white hover:bg-white/10"
@@ -346,6 +357,7 @@ import { canCancelInstead, canKeepMine } from "../offline/sync";
 import type { QueuedWrite } from "../offline/db";
 import { useLogout } from "../composables/useLogout";
 import { useNavItems } from "../composables/useNavItems";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useIsPhone } from "../composables/useIsPhone";
 import PhoneHeader from "./phone/PhoneHeader.vue";
 import StaffNotificationBell from "./StaffNotificationBell.vue";
@@ -407,7 +419,8 @@ const toggleLocale = useLocaleToggle();
 const isBarePage = computed(() => !!route.meta.bare);
 // Phones: the design B shell around every staff page (not the login, not the
 // client portal, which has its own).
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 const phoneShell = computed(() => isPhone.value && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"));
 const phoneTitle = computed(() => {
   if (route.path.startsWith("/app/more")) return t("nav.more");
@@ -422,8 +435,11 @@ const phoneEyebrow = computed(() => authStore.user?.shopName || authStore.user?.
 // shell; the login and the portal keep their own frames.
 const theme = useThemeStore();
 const newDesign = useWebDesign();
+// Any phone-width screen keeps the top bar: a phone set to the classic look
+// has its ☰ menu, as before the side menu existed.
+const narrow = useIsPhone();
 const sideShell = computed(
-  () => !phoneShell.value && theme.navLayout === "side" && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"),
+  () => !narrow.value && theme.navLayout === "side" && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"),
 );
 // The banners stick under the top bar, or at the very top beside the side menu.
 const bannerTop = computed(() => (phoneShell.value || sideShell.value ? "top-0" : "top-12"));

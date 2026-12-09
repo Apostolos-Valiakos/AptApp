@@ -1,10 +1,11 @@
 <template>
-  <!-- The user's own look on a computer (docs/redesign/WEB_REDESIGN_PLAN.md
-       step 1): the new design or the classic one, kept on their account.
-       Phones have one look, so the card isn't shown there. -->
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-testid="design-card">
+  <!-- The user's own look, kept on their account: on a computer the new
+       design or the classic one (docs/redesign/WEB_REDESIGN_PLAN.md step 1);
+       on a phone (`phone`) the phone's own choice, the phone design or the
+       classic look of before it (step 9b). Each screen shows only its own. -->
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" :data-testid="phone ? 'phone-design-card' : 'design-card'">
     <h3 class="font-bold text-gray-900 mb-1">{{ t("profile.design.title") }}</h3>
-    <p class="text-xs text-gray-500 mb-4">{{ t("profile.design.note") }}</p>
+    <p class="text-xs text-gray-500 mb-4">{{ phone ? t("profile.design.phoneNote") : t("profile.design.note") }}</p>
     <div class="flex items-center justify-between gap-3">
       <label for="design-switch" class="text-sm text-gray-700">{{ t("profile.design.label") }}</label>
       <div class="flex items-center gap-3">
@@ -30,16 +31,19 @@ import ToggleSwitch from "primevue/toggleswitch";
 import { useThemeStore } from "../../stores/themes";
 import { useNotify } from "../../composables/useNotify";
 
+const props = defineProps<{ phone?: boolean }>();
 const { t } = useI18n();
 const theme = useThemeStore();
 const notify = useNotify();
 const saving = ref(false);
-const isNew = computed(() => theme.design === "new");
+const isNew = computed(() => (props.phone ? theme.phoneDesign : theme.design) === "new");
 
+// Shown at once; put back if the server refuses.
 const save = async (on: boolean) => {
   saving.value = true;
   try {
-    await theme.saveDesign(on ? "new" : "classic");
+    const design = on ? "new" : "classic";
+    await (props.phone ? theme.savePhoneDesign(design) : theme.saveDesign(design));
   } catch {
     notify.error(t("profile.design.saveFailed"));
   } finally {

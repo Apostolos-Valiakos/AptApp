@@ -17,6 +17,10 @@ before(async () => {
   ids.admin = sql(DB, `SELECT id FROM users WHERE shop_id = '${SHOP}' AND role = 'admin' LIMIT 1`);
   ids.other = sql(DB, `SELECT id FROM users WHERE shop_id = '${SHOP}' AND id <> '${ids.admin}' AND role <> 'client' LIMIT 1`);
   server = await startServer(uri, PORT);
+  // The copy of the dev data may hold someone's own choices: start from the
+  // defaults (after the server has run the migrations).
+  sql(DB, `UPDATE users SET ui_design = 'classic', ui_phone_design = 'new'`);
+  sql(DB, `UPDATE shops SET nav_layout = 'top'`);
 });
 after(() => {
   server?.stop();
@@ -69,4 +73,25 @@ test("WD1 the shop's menu is on top until changed; admins, super admins and fron
   assert.equal(bad.status, 400);
   assert.equal(bad.data.error, "invalid_nav_layout");
   assert.equal((await as("admin")("PUT", "/api/v1/shop/theme", {})).status, 400);
+});
+
+test("WD9b the phone has its own choice: the new phone design until switched, apart from the computer's", async () => {
+  const admin = as("admin");
+  const other = as("frontdesk", ids.other);
+  assert.equal((await admin("GET", "/api/v1/profile/design")).data.phone_design, "new");
+
+  const r = await admin("PUT", "/api/v1/profile/design", { phone_design: "classic" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data, { design: "classic", phone_design: "classic" });
+  assert.equal((await admin("GET", "/api/v1/profile")).data.ui_phone_design, "classic", "the profile carries it too");
+  assert.equal((await other("GET", "/api/v1/profile/design")).data.phone_design, "new", "another user is untouched");
+
+  // Changing the computer's leaves the phone's, and the other way round.
+  assert.deepEqual((await admin("PUT", "/api/v1/profile/design", { design: "new" })).data, { design: "new", phone_design: "classic" });
+  assert.deepEqual((await admin("PUT", "/api/v1/profile/design", { phone_design: "new" })).data, { design: "new", phone_design: "new" });
+
+  assert.equal((await admin("PUT", "/api/v1/profile/design", { phone_design: "dark" })).status, 400);
+  assert.equal((await admin("PUT", "/api/v1/profile/design", {})).status, 400);
+  assert.equal((await as("client")("PUT", "/api/v1/profile/design", { phone_design: "classic" })).status, 403);
+  await admin("PUT", "/api/v1/profile/design", { design: "classic" });
 });

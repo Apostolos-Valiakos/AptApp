@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <PhoneItemList v-if="isPhone" testid="staff-phone" :items="filteredStaff" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('staff.addNew')" @open="editStaff" @add="openNew" />
+    <PhoneItemList v-if="phoneDesign" testid="staff-phone" :items="filteredStaff" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('staff.addNew')" @open="editStaff" @add="openNew" />
     <template v-else>
     <!-- Page Header: on phones the buttons go under the title. -->
     <div data-w="list-head" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
@@ -601,6 +601,7 @@ import { useCalendarStore } from "../stores/calendar";
 import StaffServiceOrder from "../components/StaffServiceOrder.vue";
 import StaffBonusSettings from "../components/staff/StaffBonusSettings.vue";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useAuthStore } from "../stores/auth";
 
 const { t, locale } = useI18n();
@@ -929,6 +930,8 @@ const deleteStaff = async (staff: any) => {
 // Phones: a lighter table (phone under the name, actions behind ⋯) and a
 // paginator that fits.
 const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const phoneDesign = usePhoneDesign();
 const rowMenu = ref<any>(null);
 const rowMenuItems = ref<any[]>([]);
 const openRowMenu = (event: Event, member: any) => {

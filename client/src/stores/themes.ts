@@ -24,6 +24,13 @@ export const WEB_DESIGN_CLASS = "w-design";
 
 export const setWebDesign = (on: boolean) => document.documentElement.classList.toggle(WEB_DESIGN_CLASS, on);
 
+// The phone's own choice (WEB_REDESIGN_PLAN.md step 9b): while the page's root
+// has PHONE_CLASSIC_CLASS, a phone shows the classic look (the computer pages
+// shrunk down, as before the phone design) and phone.css stays off. Only for
+// signed-in staff in the browser: the login, clients' portal and the Android
+// app always keep the phone design.
+export const PHONE_CLASSIC_CLASS = "ph-classic";
+
 export const webTokensCss = (colorHex: string) => {
   const tokens = webTokens(colorHex);
   const lines = Object.entries(webTokenVars(tokens)).map(([name, value]) => `${name}: ${value};`);
@@ -62,7 +69,36 @@ export const useThemeStore = defineStore("theme", {
     // Where the shop's menu sits, for both designs (the admin's choice).
     navLayout: "top" as NavLayout,
   }),
+  getters: {
+    // The phone's choice, kept on the account (the new phone design until
+    // switched).
+    phoneDesign: (): UiDesign => (useAuthStore().user?.ui_phone_design === "classic" ? "classic" : "new"),
+    // Whether a phone shows the classic look for this person.
+    phoneClassic(): boolean {
+      const auth = useAuthStore();
+      return this.phoneDesign === "classic" && !keepsPureLook() && auth.isAuthenticated && !auth.isClient;
+    },
+  },
   actions: {
+    // The phone's switch on the profile: shown at once, put back if the server
+    // refuses (the caller tells the user). Kept in the saved login, so the
+    // next start (or offline) opens in it.
+    setPhoneDesign(design: UiDesign) {
+      const auth = useAuthStore();
+      if (!auth.user || auth.user.ui_phone_design === design) return;
+      auth.user = { ...auth.user, ui_phone_design: design };
+      localStorage.setItem("user", JSON.stringify(auth.user));
+    },
+    async savePhoneDesign(design: UiDesign) {
+      const before = this.phoneDesign;
+      this.setPhoneDesign(design);
+      try {
+        await api.put("/api/v1/profile/design", { phone_design: design });
+      } catch (error) {
+        this.setPhoneDesign(before);
+        throw error;
+      }
+    },
     // 1. This updates the DOM immediately
     applyTheme(colorHex: string) {
       this.primaryColor = colorHex;
@@ -117,7 +153,10 @@ export const useThemeStore = defineStore("theme", {
       // The design is the user's own (the owner has one too, but no shop).
       const design = api
         .get("/api/v1/profile/design")
-        .then((d: any) => this.applyDesign(asDesign(d?.design)))
+        .then((d: any) => {
+          this.applyDesign(asDesign(d?.design));
+          if (d?.phone_design) this.setPhoneDesign(asDesign(d.phone_design));
+        })
         .catch((error) => console.error("Failed to fetch the design:", error));
       try {
         const data = await api.get("/api/v1/shop");

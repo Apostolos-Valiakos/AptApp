@@ -1,6 +1,6 @@
 <template>
-  <div data-w="list-plain" :class="isPhone ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
-    <PhoneItemList v-if="isPhone" testid="giftcards-phone" :items="visibleGiftCards" :row="phoneRow" :keyOf="(c: any) => c.id" :actions="phoneActions" :addLabel="t('giftCards.addNew')" @open="editCard" @add="openNewDialog" />
+  <div data-w="list-plain" :class="phoneDesign ? '' : 'bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6'">
+    <PhoneItemList v-if="phoneDesign" testid="giftcards-phone" :items="visibleGiftCards" :row="phoneRow" :keyOf="(c: any) => c.id" :actions="phoneActions" :addLabel="t('giftCards.addNew')" @open="editCard" @add="openNewDialog" />
     <template v-else>
     <!-- Page Header: on phones the button goes under the title. -->
     <div data-w="list-head" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4 sm:mb-6">
@@ -234,6 +234,7 @@ import { useSettingsStore } from "../stores/settings";
 import ClientSelector from "../components/ClientSelector.vue";
 import { useWebDesign } from "../composables/useWebDesign";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useResource } from "../composables/useResource";
 
 const { t, locale } = useI18n();
@@ -253,6 +254,8 @@ const notify = useNotify();
 const confirm = useConfirm();
 const settingsStore = useSettingsStore();
 const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const phoneDesign = usePhoneDesign();
 // The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
 const newDesign = useWebDesign();
 

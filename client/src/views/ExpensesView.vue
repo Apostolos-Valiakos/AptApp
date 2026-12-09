@@ -225,7 +225,7 @@
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useWebDesign } from "../composables/useWebDesign";
-import { useIsPhone } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { useAdminActions } from "../composables/useResource";
@@ -244,7 +244,8 @@ import ExpenseCategoriesDialog from "../components/expenses/ExpenseCategoriesDia
 import ExpenseSuppliers from "../components/expenses/ExpenseSuppliers.vue";
 
 const { t, locale } = useI18n();
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 // The new computer design (docs/redesign/WEB_REDESIGN_PLAN.md step 5) shows a count above the title.
 const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): an expense per row, its amount on the right.

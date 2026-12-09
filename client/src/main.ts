@@ -1,4 +1,4 @@
-import { createApp, watch } from "vue";
+import { createApp, watch, watchEffect } from "vue";
 import { installApiBase } from "./apiBase";
 
 // Server requests go to VITE_API_BASE_URL when a build sets it (see apiBase.ts).
@@ -34,7 +34,7 @@ import Tooltip from "primevue/tooltip";
 // PrimeVue components aren't registered here: the build imports each one in
 // the screens that use it (unplugin-vue-components, see vite.config.mjs), so
 // the first download only carries what the first screen needs.
-import { useThemeStore } from "./stores/themes";
+import { PHONE_CLASSIC_CLASS, useThemeStore } from "./stores/themes";
 import { i18n, savedLocale, setLocale } from "./i18n";
 import { elDatePickerNames } from "./i18n/datePicker";
 import { initOfflineSync } from "./offline/queue";
@@ -51,6 +51,8 @@ const initApp = async () => {
   // 3. Use the store to fetch/apply theme before mounting
   // At most 3s: with a hung connection the app must still open (offline mode).
   const themeStore = useThemeStore();
+  // The phone's classic look follows the signed-in person's choice.
+  watchEffect(() => document.documentElement.classList.toggle(PHONE_CLASSIC_CLASS, themeStore.phoneClassic));
   await Promise.race([themeStore.fetchAndApplyTheme(), new Promise((r) => setTimeout(r, 3000))]);
 
   app.use(router);

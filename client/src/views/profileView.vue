@@ -68,6 +68,7 @@
         <div v-show="group === 'account'" id="profile-group-account" role="tabpanel" class="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-6 items-start">
           <div class="space-y-3 sm:space-y-6">
             <DesignCard v-if="!isPhone" />
+            <DesignCard v-else phone v-phone-section />
             <ProfileCard :profile="profile" :isLoadingProfile="isLoadingProfile" />
             <PreferencesCard v-phone-section />
           </div>
@@ -101,7 +102,7 @@
     </div>
 
     <!-- Phones: the language and signing out (a therapist has no «Περισσότερα»). -->
-    <PhoneAccountRows v-if="isPhone" testid="profile-account" />
+    <PhoneAccountRows v-if="phoneDesign" testid="profile-account" />
   </div>
 
   <ConfirmDialog></ConfirmDialog>
@@ -141,11 +142,15 @@ import ContestsCard from "./settings/ContestsCard.vue";
 import RoomsCard from "./settings/RoomsCard.vue";
 import PhoneAccountRows from "../components/phone/PhoneAccountRows.vue";
 import { useIsPhone } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 
 const { t } = useI18n();
 const notify = useNotify();
 const authStore = useAuthStore();
 const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look, which has the
+// top bar's language and logout).
+const phoneDesign = usePhoneDesign();
 const confirm = useConfirm();
 
 // One save for the form cards on computers; phones keep each card's button.

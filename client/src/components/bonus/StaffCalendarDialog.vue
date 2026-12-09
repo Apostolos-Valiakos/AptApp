@@ -60,7 +60,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import elLocale from "@fullcalendar/core/locales/el";
 import type { CalendarOptions, EventClickArg, EventInput, EventSourceFuncArg } from "@fullcalendar/core";
 import { api } from "../../api/http";
-import { useIsPhone } from "../../composables/useIsPhone";
+import { usePhoneDesign } from "../../composables/usePhoneDesign";
 import { useSettingsStore } from "../../stores/settings";
 import { clockTime, formatDate, formatMoney } from "../../utils/format";
 import { round2 } from "../../utils/money";
@@ -74,7 +74,8 @@ const { t, locale } = useI18n();
 const settings = useSettingsStore();
 const loading = ref(false);
 const calendarRef = ref<any>(null);
-const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const isPhone = usePhoneDesign();
 
 type Details = {
   client: string;

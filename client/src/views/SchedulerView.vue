@@ -1,6 +1,7 @@
 <template>
   <div :class="isPhone ? 'ph-cal' : 'flex flex-col h-[calc(100vh-48px)] bg-white'" @click="closeMenus">
     <SchedulerToolbar v-if="!isPhone" />
+    <SchedulerDayStrip v-if="!isPhone" />
     <!-- Phones (design B, docs/mobile/MOBILE_PLAN.md steps 3–4): the dark
          header with the week, then a sheet with the list or the columns. -->
     <SchedulerPhoneHeader v-if="isPhone" />
@@ -175,6 +176,7 @@ import FullCalendar from "@fullcalendar/vue3";
 import "./scheduler/scheduler.css";
 import { provide } from "vue";
 import SchedulerToolbar from "./scheduler/SchedulerToolbar.vue";
+import SchedulerDayStrip from "./scheduler/SchedulerDayStrip.vue";
 import SchedulerPhoneHeader from "./scheduler/SchedulerPhoneHeader.vue";
 import SchedulerAgenda from "./scheduler/SchedulerAgenda.vue";
 import BookingSheet from "../components/booking/BookingSheet.vue";
@@ -211,12 +213,14 @@ const options = useCalendarOptions({ ...core, ...phone, ...docked, ...data, ...h
 const phoneCal = usePhoneCalendar({ ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options });
 provide(SchedulerKey, { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options, ...phoneCal });
 
+// isPhone in this template is the phone design (not on a phone set to the
+// classic look, which gets the toolbar and the day strip as before).
 const {
   reorderDialogVisible, calendarStore, isStaffRole, showWaitlist, dialogVisible, clientSearchVisible, quickProfileVisible, quickProfileClientId, fullProfileVisible,
   fullProfileTab, swapDialogVisible, selectedAppointment, fullCalendar, isFetching, shopSlotMinTime, shopSlotMaxTime, handleSwap,
   handleReorderSave, handleSave, handleRefresh, onClientSelected, onBookForClient, quickProfileReloadKey, openFromQuickProfile, onOpenFullProfile,
   t, calendarResources, hoveredAppointment, hoverAnchorRect, slotRowHeight, closeMenus, calendarOptions, showWeekSummary,
-  isPhone, hasRooms, phoneView, setPhoneView, newBookingNow, phoneColumns, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
+  phoneDesign: isPhone, hasRooms, phoneView, setPhoneView, newBookingNow, phoneColumns, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
   phoneSheetEvent, closeSheet, sheetEdit, sheetPay, sheetClient,
 } = { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options, ...phoneCal };
 

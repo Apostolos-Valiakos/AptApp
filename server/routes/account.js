@@ -128,6 +128,7 @@ module.exports = function accountRouter({
         u.username, 
         u.role, 
         u.ui_design,
+        u.ui_phone_design,
         s.name as shop_name,
         s.id as shop_id,
         s.ergotherapia as ergotherapia,
@@ -173,21 +174,29 @@ module.exports = function accountRouter({
     res.json(profile);
   }));
 
-  // The computer redesign: each user's own choice of the new design or the
-  // classic one, kept on the account so it follows them to every computer.
+  // Each user's own choice of the new design or the classic one, kept on the
+  // account so it follows them: one for computers (classic until they switch)
+  // and one for phones (the new phone design until they switch).
   const UI_DESIGNS = ["classic", "new"];
   router.get("/profile/design", authenticateToken, notForClients, asyncHandler(async (req, res) => {
-    const { rows } = await pool.query(`SELECT ui_design FROM users WHERE id = $1`, [req.user.userId]);
+    const { rows } = await pool.query(`SELECT ui_design, ui_phone_design FROM users WHERE id = $1`, [req.user.userId]);
     if (rows.length === 0) return res.status(404).json({ error: "User not found" });
-    res.json({ design: rows[0].ui_design });
+    res.json({ design: rows[0].ui_design, phone_design: rows[0].ui_phone_design });
   }));
 
+  // Either or both: { design } for computers, { phone_design } for phones.
   router.put("/profile/design", authenticateToken, notForClients, asyncHandler(async (req, res) => {
-    const { design } = req.body;
-    if (!UI_DESIGNS.includes(design)) return res.status(400).json({ error: "invalid_design" });
-    const { rowCount } = await pool.query(`UPDATE users SET ui_design = $1 WHERE id = $2`, [design, req.user.userId]);
-    if (rowCount === 0) return res.status(404).json({ error: "User not found" });
-    res.json({ design });
+    const { design, phone_design } = req.body;
+    if (design === undefined && phone_design === undefined) return res.status(400).json({ error: "invalid_design" });
+    if (design !== undefined && !UI_DESIGNS.includes(design)) return res.status(400).json({ error: "invalid_design" });
+    if (phone_design !== undefined && !UI_DESIGNS.includes(phone_design)) return res.status(400).json({ error: "invalid_design" });
+    const { rows } = await pool.query(
+      `UPDATE users SET ui_design = COALESCE($1, ui_design), ui_phone_design = COALESCE($2, ui_phone_design)
+        WHERE id = $3 RETURNING ui_design, ui_phone_design`,
+      [design ?? null, phone_design ?? null, req.user.userId],
+    );
+    if (rows.length === 0) return res.status(404).json({ error: "User not found" });
+    res.json({ design: rows[0].ui_design, phone_design: rows[0].ui_phone_design });
   }));
 
   router.put("/profile/password", authenticateToken, notForClients, asyncHandler(async (req, res) => {

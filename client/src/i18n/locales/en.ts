@@ -1148,6 +1148,7 @@ export default {
       title: 'My look',
       label: 'New look',
       note: 'Only for you, on a computer. Off: the classic look.',
+      phoneNote: 'Only for you, on a phone. Off: the classic phone look.',
       on: 'New',
       off: 'Classic',
       saveFailed: 'The look was not saved.',

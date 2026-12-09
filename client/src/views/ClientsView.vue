@@ -3,7 +3,7 @@
     <!-- Phones (design B, MOBILE_PLAN step 6): a search box, one list that
          loads more as it scrolls, a row opens the client, ⋯ its actions, and
          + a new client. The header with the title is the layout's. -->
-    <div v-if="isPhone" class="space-y-3" data-testid="clients-phone">
+    <div v-if="phoneDesign" class="space-y-3" data-testid="clients-phone">
       <div class="flex gap-2">
         <label class="ph-search flex-1">
           <i class="pi pi-search"></i>
@@ -514,6 +514,7 @@ import { toLocalDateStr } from "../utils/staffAvailability";
 import ClientProfileDialog from "../components/ClientProfileDialog.vue"; // Ensure correct path
 import GenderPicker from "../components/GenderPicker.vue";
 import { useIsPhone, PHONE_PAGINATOR_TEMPLATE } from "../composables/useIsPhone";
+import { usePhoneDesign } from "../composables/usePhoneDesign";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -521,6 +522,8 @@ const isShopAdmin = authStore.isShopAdmin;
 // Phones: a lighter table (phone under the name, no extra columns) and a
 // paginator that fits.
 const isPhone = useIsPhone();
+// The phone design (not on a phone set to the classic look).
+const phoneDesign = usePhoneDesign();
 const settingsStore = useSettingsStore();
 const { shopSettings } = storeToRefs(settingsStore);
 
@@ -567,7 +570,7 @@ onMounted(() => {
 
 // Server-side pagination + search
 const totalClients = ref(0);
-const pageRows = ref(isPhone.value ? 30 : 15);
+const pageRows = ref(phoneDesign.value ? 30 : 15);
 const pageOffset = ref(0);
 
 const fetchClients = async () => {
@@ -581,7 +584,7 @@ const fetchClients = async () => {
 
     const data = await api.get(`/api/v1/clients?${params}`);
     // Phones add each page to the list (it scrolls); computers show one page.
-    clients.value = isPhone.value && pageOffset.value > 0 ? [...clients.value, ...(data.clients || [])] : data.clients || [];
+    clients.value = phoneDesign.value && pageOffset.value > 0 ? [...clients.value, ...(data.clients || [])] : data.clients || [];
     totalClients.value = data.total || 0;
   } catch (err) {
     console.error(err);
