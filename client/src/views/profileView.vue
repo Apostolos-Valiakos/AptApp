@@ -1,17 +1,37 @@
 <template>
   <div class="p-1 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
-    <!-- Page Title -->
-    <div class="flex items-center gap-3 mb-2">
+    <!-- Page Title; on a computer it also holds the one save for the form
+         cards (WD7), kept in sight while the page scrolls. -->
+    <div
+      class="flex items-center gap-3 mb-2"
+      :class="saveActive ? 'sticky top-0 z-20 bg-white/95 backdrop-blur rounded-xl border border-gray-100 px-3 py-2 shadow-sm' : ''"
+      data-w="settings-head"
+    >
       <div
         class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center"
+        data-w="list-icon"
       >
         <i class="pi pi-user text-[var(--p-primary-600)]"></i>
       </div>
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-gray-900">
+      <div data-w="list-titles">
+        <h1 class="text-xl sm:text-2xl font-bold text-gray-900" data-w="list-title">
           {{ t("profile.title") }}
         </h1>
-        <p class="text-sm text-gray-500">{{ t("profile.subtitle") }}</p>
+        <p class="text-sm text-gray-500" data-w="list-desc">{{ t("profile.subtitle") }}</p>
+      </div>
+      <div v-if="saveActive" class="ml-auto flex items-center gap-3">
+        <span class="text-sm text-gray-500" data-testid="settings-changes" aria-live="polite">
+          {{ t("profile.saveAll.changes", { n: dirtyCount }, dirtyCount) }}
+        </span>
+        <Button
+          :label="t('profile.saveAll.button')"
+          icon="pi pi-check"
+          severity="success"
+          :disabled="!dirtyCount"
+          :loading="saving"
+          data-testid="settings-save-all"
+          @click="saveAllChanges"
+        />
       </div>
     </div>
 
@@ -21,9 +41,11 @@
          card of a group is open at a time. -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-8 items-start">
       <nav
-        class="lg:col-span-3 lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto bg-white rounded-xl border border-gray-100 p-1.5"
+        class="lg:col-span-3 lg:sticky flex lg:flex-col gap-1 overflow-x-auto bg-white rounded-xl border border-gray-100 p-1.5"
+        :class="saveActive ? 'lg:top-28' : 'lg:top-4'"
         role="tablist"
         :aria-label="t('profile.groups.label')"
+        data-w="settings-nav"
       >
         <button
           v-for="g in visibleGroups"
@@ -42,7 +64,7 @@
         </button>
       </nav>
 
-      <div class="lg:col-span-9 phone-sections">
+      <div class="lg:col-span-9 phone-sections" data-w="settings-panels">
         <div v-show="group === 'account'" id="profile-group-account" role="tabpanel" class="grid grid-cols-1 xl:grid-cols-2 gap-3 sm:gap-6 items-start">
           <div class="space-y-3 sm:space-y-6">
             <DesignCard v-if="!isPhone" />
@@ -90,9 +112,13 @@
 // loads the signed-in person's profile (with the shop's settings) once and
 // hands it to the cards that start from it; who sees which card is decided
 // here.
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
+import { useConfirm } from "primevue/useconfirm";
+import Button from "primevue/button";
+import { askConfirm } from "../utils/confirm";
+import { provideSettingsSave } from "../composables/useSettingsSave";
 import { api } from "../api/http";
 import { useNotify } from "../composables/useNotify";
 import { useAuthStore } from "../stores/auth";
@@ -120,6 +146,37 @@ const { t } = useI18n();
 const notify = useNotify();
 const authStore = useAuthStore();
 const isPhone = useIsPhone();
+const confirm = useConfirm();
+
+// One save for the form cards on computers; phones keep each card's button.
+const saveActive = computed(() => !isPhone.value);
+const { dirtyCount, saving, saveAll } = provideSettingsSave(saveActive);
+const saveAllChanges = async () => {
+  const { saved, failed } = await saveAll();
+  if (failed.length) notify.error(t("profile.saveAll.failed", { cards: failed.join(", ") }));
+  else if (saved.length) notify.success(t("profile.saveAll.saved"));
+};
+
+// Changes not saved yet: asked before leaving the page, and the browser asks
+// before closing or reloading it. Switching groups keeps them (v-show).
+onBeforeRouteLeave(() =>
+  dirtyCount.value
+    ? askConfirm(confirm, {
+        header: t("profile.saveAll.leaveTitle"),
+        message: t("profile.saveAll.leaveMessage", { n: dirtyCount.value }, dirtyCount.value),
+        icon: "pi pi-exclamation-triangle",
+        acceptLabel: t("profile.saveAll.leave"),
+        rejectLabel: t("profile.saveAll.stay"),
+      })
+    : true,
+);
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (!dirtyCount.value) return;
+  event.preventDefault();
+  event.returnValue = "";
+};
+onMounted(() => window.addEventListener("beforeunload", onBeforeUnload));
+onBeforeUnmount(() => window.removeEventListener("beforeunload", onBeforeUnload));
 
 const isLoadingProfile = ref(true);
 const profile = ref<any>({});

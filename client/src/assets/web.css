@@ -635,3 +635,72 @@
     color: var(--w-ink);
   }
 }
+
+/* Settings, the staff schedule and the QR scanner (step 7). Settings keep
+   today's layout in the mock-up's look: the title on the page, its one save
+   on the right (kept in sight on the cream page), the groups in a white card
+   with the shop colour's soft tint on the chosen one, and white cards with
+   serif titles. The staff schedule's grid and the scanner's cards are plain
+   white cards, their headers like the lists'. */
+@media (min-width: 768px) {
+  .w-design [data-w="settings-head"] {
+    background: var(--w-bg);
+    border-color: transparent;
+    border-bottom-color: var(--w-line);
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 10px 4px;
+  }
+  .w-design [data-w="settings-head"] .p-button {
+    border-radius: 999px;
+  }
+  .w-design [data-w="settings-nav"] {
+    background: var(--w-card);
+    border-color: var(--w-line);
+    border-radius: 18px;
+    padding: 8px;
+  }
+  .w-design [data-w="settings-nav"] [role="tab"] {
+    border-radius: 12px;
+    font-weight: 500;
+    color: var(--w-muted);
+  }
+  .w-design [data-w="settings-nav"] [role="tab"]:hover {
+    background: var(--w-hover);
+  }
+  .w-design [data-w="settings-nav"] [role="tab"][aria-selected="true"] {
+    background: var(--w-acc-soft);
+    color: var(--w-acc);
+    font-weight: 600;
+  }
+  .w-design [data-w="settings-panels"] .rounded-2xl.bg-white,
+  .w-design [data-w="page-card"] {
+    background: var(--w-card);
+    border-color: var(--w-line);
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  .w-design [data-w="settings-panels"] .rounded-2xl.bg-white h3 {
+    font-family: var(--w-serif);
+    font-weight: 400;
+    font-size: 20px;
+    line-height: 1.2;
+    color: var(--w-ink);
+  }
+  .w-design [data-w="settings-panels"] .rounded-2xl.bg-white h4 {
+    font-family: var(--w-serif);
+    font-weight: 400;
+    font-size: 16px;
+  }
+  .w-design [data-w="settings-panels"] .p-inputtext,
+  .w-design [data-w="settings-panels"] .p-select,
+  .w-design [data-w="settings-panels"] .p-inputnumber-input,
+  .w-design [data-w="settings-panels"] .p-textarea {
+    border-radius: 12px;
+  }
+  .w-design [data-w="settings-panels"] .p-button:not(.p-button-icon-only),
+  .w-design [data-w="page-card"] .p-button:not(.p-button-icon-only) {
+    border-radius: 999px;
+  }
+}

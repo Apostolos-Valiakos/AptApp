@@ -155,6 +155,18 @@ export const useThemeStore = defineStore("theme", {
         throw error;
       }
     },
+    // The settings page's save: shown at once, put back and thrown if the
+    // server refuses (the page says which card failed).
+    async saveTheme(colour: string) {
+      const before = this.primaryColor;
+      this.applyTheme(colour);
+      try {
+        await api.put("/api/v1/shop/theme", { primaryColor: colour });
+      } catch (error) {
+        this.applyTheme(before);
+        throw error;
+      }
+    },
     async updateTheme(newColor: string) {
       // 1. Optimistic Update: Change the UI immediately so it feels fast
       const oldColor = this.primaryColor;

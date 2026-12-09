@@ -1,19 +1,20 @@
 <template>
   <div class="space-y-6">
     <!-- Page Header -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-6" data-w="list-head">
       <div class="flex justify-between items-center flex-wrap gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div
             class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center"
+            data-w="list-icon"
           >
             <i class="pi pi-calendar-clock text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">
+          <div data-w="list-titles">
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-900" data-w="list-title">
               {{ t("staffSchedule.title") }}
             </h1>
-            <p class="text-sm text-gray-500">{{ weekRangeLabel }}</p>
+            <p class="text-sm text-gray-500" data-w="list-count">{{ weekRangeLabel }}</p>
           </div>
         </div>
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -107,6 +108,7 @@
     <div
       v-else
       class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 overflow-x-auto"
+      data-w="page-card"
     >
       <table class="w-full border-collapse text-sm">
         <thead>

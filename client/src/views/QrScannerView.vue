@@ -1,13 +1,13 @@
 <template>
   <div class="max-w-lg mx-auto space-y-6">
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-w="page-card">
       <div class="flex items-center gap-3 mb-4">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center" data-w="list-icon">
           <i class="pi pi-qrcode text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-xl font-bold text-gray-900">{{ t('qrScanner.title') }}</h1>
-          <p class="text-sm text-gray-500">{{ t('qrScanner.subtitle') }}</p>
+        <div data-w="list-titles">
+          <h1 class="text-xl font-bold text-gray-900" data-w="list-title">{{ t('qrScanner.title') }}</h1>
+          <p class="text-sm text-gray-500" data-w="list-desc">{{ t('qrScanner.subtitle') }}</p>
         </div>
       </div>
 
@@ -26,7 +26,7 @@
       </div>
     </div>
 
-    <div v-if="result" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
+    <div v-if="result" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4" data-w="page-card">
       <div class="flex items-center gap-3">
         <div class="w-14 h-14 rounded-full bg-[var(--p-primary-100)] text-[var(--p-primary-600)] flex items-center justify-center text-xl font-bold">
           {{ result.client.first_name?.[0] }}{{ result.client.last_name?.[0] }}

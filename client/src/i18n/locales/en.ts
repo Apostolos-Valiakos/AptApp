@@ -1078,6 +1078,17 @@ export default {
     },
   },
   profile: {
+    saveAll: {
+      button: "Save changes",
+      changes: "No changes | 1 card has changes | {n} cards have changes",
+      saved: "Changes saved",
+      failed: "Not saved: {cards}. The other changes were saved.",
+      cardFailed: "Not saved: {reason}",
+      leaveTitle: "Unsaved changes",
+      leaveMessage: "One card has changes that weren't saved. Leave without them? | {n} cards have changes that weren't saved. Leave without them?",
+      leave: "Leave without saving",
+      stay: "Stay",
+    },
     groups: {
       label: 'Settings groups',
       account: 'Account',

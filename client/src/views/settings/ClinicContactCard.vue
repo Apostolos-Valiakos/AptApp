@@ -1,6 +1,7 @@
 <template>
   <div
     class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+    :class="failed ? 'ring-2 ring-red-300' : ''"
   >
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-2">
@@ -8,6 +9,7 @@
         <h3 class="font-bold text-gray-900 text-sm">{{ t('profile.clinicInfo.title') }}</h3>
       </div>
       <Button
+        v-if="!joined"
         size="small"
         :label="t('common.save')"
         :loading="isSavingContact"
@@ -46,6 +48,7 @@
         />
       </div>
     </div>
+    <CardSaveError :message="failed" />
   </div>
 </template>
 
@@ -57,6 +60,8 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import { api, withMessage } from "../../api/http";
 import { useNotify } from "../../composables/useNotify";
+import { useSaveSlot } from "../../composables/useSettingsSave";
+import CardSaveError from "./CardSaveError.vue";
 
 const props = defineProps<{ profile: any }>();
 const { t } = useI18n();
@@ -64,26 +69,38 @@ const notify = useNotify();
 
 const isSavingContact = ref(false);
 const contactForm = reactive({ phone: "", address: "", website: "" });
+const { joined, failed, reset } = useSaveSlot({
+  id: "contact",
+  label: () => t("profile.clinicInfo.title"),
+  snapshot: () => ({ ...contactForm }),
+  save: () => persist(),
+});
 watch(
   () => props.profile,
   (p) => {
     contactForm.phone = p?.shop_phone || "";
     contactForm.address = p?.shop_address || "";
     contactForm.website = p?.shop_website || "";
+    reset();
   },
   { immediate: true },
 );
 
+async function persist() {
+  await api
+    .put("/api/v1/shop/contact", {
+      phone: contactForm.phone,
+      address: contactForm.address,
+      website: contactForm.website,
+    })
+    .catch(withMessage(t("profile.toast.saveFailed")));
+}
+
 const saveContact = async () => {
   isSavingContact.value = true;
   try {
-    await api
-      .put("/api/v1/shop/contact", {
-        phone: contactForm.phone,
-        address: contactForm.address,
-        website: contactForm.website,
-      })
-      .catch(withMessage(t("profile.toast.saveFailed")));
+    await persist();
+    reset();
     notify.success(t("profile.clinicInfo.updated"));
   } catch (e: any) {
     notify.error(e.message);

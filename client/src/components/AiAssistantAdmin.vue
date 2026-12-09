@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8" :class="failed ? 'ring-2 ring-red-300' : ''">
     <div class="flex justify-between items-center">
       <div>
         <h3 class="text-lg font-bold text-gray-900">{{ t("profile.aiAssistant.title") }}</h3>
@@ -57,17 +57,23 @@
         />
       </div>
     </div>
+    <CardSaveError :message="failed" />
   </div>
 </template>
 
 <script setup lang="ts">
+// The AI assistant: on or off for the shop (on a computer it waits for the
+// settings page's save, on a phone it saves at once), and the documents it
+// answers from (sent as soon as they are picked).
 import { ref, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useConfirm } from "primevue/useconfirm";
-import { api } from "../api/http";
+import { api, withMessage } from "../api/http";
 import { askConfirm } from "../utils/confirm";
 import { formatDate } from "../utils/format";
 import { useNotify } from "../composables/useNotify";
+import { useSaveSlot } from "../composables/useSettingsSave";
+import CardSaveError from "../views/settings/CardSaveError.vue";
 
 const { t, locale } = useI18n();
 const confirm = useConfirm();
@@ -82,6 +88,19 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 const fail = (detail: string) => notify.error(detail);
 
+const savedEnabled = ref(false);
+const putEnabled = (value: boolean) =>
+  api.put("/api/v1/shop/ai-assistant", { ai_assistant_enabled: value }).catch(withMessage(t("profile.toast.saveFailed")));
+const { joined, failed } = useSaveSlot({
+  id: "ai-assistant",
+  label: () => t("profile.aiAssistant.title"),
+  dirty: () => enabled.value !== savedEnabled.value,
+  save: async () => {
+    await putEnabled(enabled.value);
+    savedEnabled.value = enabled.value;
+  },
+});
+
 const loadDocuments = async () => {
   try {
     documents.value = await api.get("/ai/documents");
@@ -93,16 +112,20 @@ const loadDocuments = async () => {
 
 onMounted(async () => {
   try {
-    enabled.value = !!(await api.get("/api/v1/shop"))?.ai_assistant_enabled;
+    enabled.value = savedEnabled.value = !!(await api.get("/api/v1/shop"))?.ai_assistant_enabled;
   } catch {}
   loadDocuments();
 });
 
 const saveEnabled = async (value: boolean) => {
+  if (joined.value) {
+    enabled.value = value;
+    return;
+  }
   saving.value = true;
   try {
-    await api.put("/api/v1/shop/ai-assistant", { ai_assistant_enabled: value });
-    enabled.value = value;
+    await putEnabled(value);
+    enabled.value = savedEnabled.value = value;
   } catch {
     fail(t("profile.toast.saveFailed"));
   } finally {

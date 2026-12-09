@@ -1,6 +1,7 @@
 <template>
   <div
     class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8"
+    :class="failed ? 'ring-2 ring-red-300' : ''"
   >
     <div class="flex justify-between items-center mb-6">
       <div>
@@ -10,6 +11,7 @@
         </p>
       </div>
       <Button
+        v-if="!joined"
         :label="t('common.save')"
         class="p-button-sm p-button-rounded"
         :loading="isSavingCalSettings"
@@ -64,6 +66,7 @@
         <ToggleSwitch v-model="calSettings.showWeekends" />
       </div>
     </div>
+    <CardSaveError :message="failed" />
   </div>
 </template>
 
@@ -75,6 +78,8 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import { api, withMessage } from "../../api/http";
 import { useNotify } from "../../composables/useNotify";
+import { useSaveSlot } from "../../composables/useSettingsSave";
+import CardSaveError from "./CardSaveError.vue";
 
 const props = defineProps<{ profile: any }>();
 const { t } = useI18n();
@@ -82,6 +87,12 @@ const notify = useNotify();
 
 const isSavingCalSettings = ref(false);
 const calSettings = reactive({ slotMinTime: "07:00", slotMaxTime: "23:00", showWeekends: true, reminderHoursBefore: 24 });
+const { joined, failed, reset } = useSaveSlot({
+  id: "calendar",
+  label: () => t("profile.calendarSettings.title"),
+  snapshot: () => ({ ...calSettings }),
+  save: () => persist(),
+});
 watch(
   () => props.profile,
   (p) => {
@@ -90,21 +101,27 @@ watch(
     calSettings.slotMaxTime = p.slot_max_time || "23:00";
     calSettings.showWeekends = p.show_weekends ?? true;
     calSettings.reminderHoursBefore = p.reminder_hours_before ?? 24;
+    reset();
   },
   { immediate: true },
 );
 
+async function persist() {
+  await api
+    .put("/api/v1/shop/calendar-settings", {
+      slot_min_time: calSettings.slotMinTime,
+      slot_max_time: calSettings.slotMaxTime,
+      show_weekends: calSettings.showWeekends,
+      reminder_hours_before: calSettings.reminderHoursBefore,
+    })
+    .catch(withMessage(t("profile.toast.saveFailed")));
+}
+
 const saveCalendarSettings = async () => {
   isSavingCalSettings.value = true;
   try {
-    await api
-      .put("/api/v1/shop/calendar-settings", {
-        slot_min_time: calSettings.slotMinTime,
-        slot_max_time: calSettings.slotMaxTime,
-        show_weekends: calSettings.showWeekends,
-        reminder_hours_before: calSettings.reminderHoursBefore,
-      })
-      .catch(withMessage(t("profile.toast.saveFailed")));
+    await persist();
+    reset();
     notify.success(t("profile.calendarSettings.updated"));
   } catch (e: any) {
     notify.error(e.message);

@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–6 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–7 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -144,9 +144,14 @@ Decisions (Dec 2026):
 - Tests: WD6 in `tests/spec/webAnalytics.spec.ts` and `tests/booking/periods.test.ts`.
 - Seen while checking, not changed (it predates the redesign): in «Κλασική» the staff chart's «Ραντεβού» bars and the payments line are drawn black, because they're given `var(--p-primary-color)`, which a canvas can't read.
 
-### Step 7. Settings, profile and the rest (M)
+### Step 7. Settings, profile and the rest (M) — done
 Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'s computer redirect.
-- Tests: WD7.
+- Decided (Dec 2026): settings keep today's layout (groups on the left, cards on the right) in the mock-up's look: the title on the page, the groups in a white card with the shop colour's soft tint on the chosen one, white cards with serif titles.
+- **One save at the top, in both designs, on computers:** «Αποθήκευση αλλαγών» next to the title, kept in sight while the page scrolls, on only when something changed, with «N κάρτες έχουν αλλαγές». It covers the form cards (personal details, the shop's contact details, the reply email, the calendar settings, online bookings with their rules, the AI assistant's switch) and the shop's colour and menu position (shown at once only in the card's preview). Only the changed cards are sent; a refused card keeps its changes and says why on the card while the others are saved; leaving the page with changes asks first (and the browser asks before a reload). Phones keep each card's own button and instant switches. The password, rooms, discount codes, messages, contests, logging everyone out, the design switch, notifications and the AI documents keep saving on their own.
+- How: `composables/useSettingsSave.ts` (the page provides the hub, each card joins with `useSaveSlot`), `views/settings/CardSaveError.vue`, `themeStore.saveTheme`.
+- The staff schedule and the QR scanner get the lists' header (count/week above the serif title, no icon box) and plain white cards; the schedule grid is unchanged. «Περισσότερα» already sends a computer to the calendar (PH2.3).
+- Tests: WD7 in `tests/spec/webSettings.spec.ts`; SP2 in `settingsPage.spec.ts` now runs at a phone's width and WD1's menu-position test saves through the top save (requirements changed).
+- Seen while checking, not changed (it predates the redesign): in the calendar settings card the «Εμφάνιση Σαββατοκύριακου» row is squeezed and its switch overlaps the reminder field at 1440px (both designs); the AI assistant card throws a script error when the AI service is off.
 
 ### Step 8. Login and sign-up on a computer (M)
 - The computer gets B's login: the brand header (the PURE wordmark for Pure, the shop's name in serif for others), and the form in a card.

@@ -1,6 +1,7 @@
 <template>
   <div
     class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8"
+    :class="failed ? 'ring-2 ring-red-300' : ''"
   >
     <div class="flex justify-between items-center mb-6">
       <div>
@@ -12,6 +13,7 @@
         </p>
       </div>
       <Button
+        v-if="!joined"
         :label="t('profile.personalInfo.saveChanges')"
         class="p-button-sm p-button-rounded"
         :loading="isSavingProfile"
@@ -55,6 +57,7 @@
         </div>
       </div>
     </div>
+    <CardSaveError :message="failed" />
   </div>
 </template>
 
@@ -65,8 +68,10 @@ import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Skeleton from "primevue/skeleton";
-import { api } from "../../api/http";
+import { api, withMessage } from "../../api/http";
 import { useNotify } from "../../composables/useNotify";
+import { useSaveSlot } from "../../composables/useSettingsSave";
+import CardSaveError from "./CardSaveError.vue";
 
 const props = defineProps<{ profile: any; isLoadingProfile: boolean }>();
 // What was saved, so the page shows the new name.
@@ -76,6 +81,12 @@ const notify = useNotify();
 
 const isSavingProfile = ref(false);
 const profileForm = reactive({ firstName: "", lastName: "", email: "", phone: "" });
+const { joined, failed, reset } = useSaveSlot({
+  id: "personal",
+  label: () => t("profile.personalInfo.title"),
+  snapshot: () => ({ ...profileForm }),
+  save: () => persist(),
+});
 watch(
   () => props.profile,
   (p) => {
@@ -85,21 +96,28 @@ watch(
     profileForm.lastName = nameParts.slice(1).join(" ") || "";
     profileForm.email = p.staff_email || "";
     profileForm.phone = p.staff_phone || "";
+    reset();
   },
   { immediate: true },
 );
 
+// Sends the form (the page's save or the card's own button on phones).
+async function persist() {
+  await api.put("/api/v1/profile", {
+    firstName: profileForm.firstName,
+    lastName: profileForm.lastName,
+    email: profileForm.email,
+    phone: profileForm.phone,
+  }).catch(withMessage(t("profile.toast.saveFailed")));
+  emit("saved", { staff_name: `${profileForm.firstName} ${profileForm.lastName}`, staff_email: profileForm.email });
+}
+
 const updateProfile = async () => {
   isSavingProfile.value = true;
   try {
-    await api.put("/api/v1/profile", {
-      firstName: profileForm.firstName,
-      lastName: profileForm.lastName,
-      email: profileForm.email,
-      phone: profileForm.phone,
-    });
+    await persist();
+    reset();
     notify.success(t("profile.toast.profileUpdated"));
-    emit("saved", { staff_name: `${profileForm.firstName} ${profileForm.lastName}`, staff_email: profileForm.email });
   } catch (e: any) {
     notify.error(t("profile.toast.saveFailed"));
   } finally {

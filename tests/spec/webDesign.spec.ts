@@ -86,7 +86,8 @@ describe("WD1 my look: new or classic", () => {
 });
 
 describe("WD1 the shop's appearance", () => {
-  test("the menu is on top until changed; choosing the side saves it for the shop", async () => {
+  // Changed (Dec 2026, WD7): on a computer the choice waits for the page's save.
+  test("the menu is on top until changed; choosing the side shows it in the preview and the page's save keeps it for the shop", async () => {
     const { server } = await open("frontdesk", { "PUT /api/v1/shop/theme": { body: { navLayout: "side" } } });
     useThemeStore().navLayout = "top";
     await shopGroup();
@@ -96,10 +97,13 @@ describe("WD1 the shop's appearance", () => {
     )!;
     side.click();
     await settle();
+    // The preview's menus moved to the side; nothing is sent yet.
+    expect(document.querySelector("[data-testid=preview-new]")!.className).toContain("flex-row");
+    expect(server.called("PUT", "/api/v1/shop/theme")).toHaveLength(0);
+    document.querySelector<HTMLElement>("[data-testid=settings-save-all]")!.click();
+    await settle();
     expect(server.called("PUT", "/api/v1/shop/theme").map((c) => c.body)).toEqual([{ navLayout: "side" }]);
     expect(useThemeStore().navLayout).toBe("side");
-    // The preview's menus moved to the side.
-    expect(document.querySelector("[data-testid=preview-new]")!.className).toContain("flex-row");
   });
 
   test("a refused change puts the menu back and says so", async () => {

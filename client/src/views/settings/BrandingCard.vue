@@ -1,6 +1,7 @@
 <template>
   <div
     class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6"
+    :class="failed ? 'ring-2 ring-red-300' : ''"
   >
     <div class="flex items-center gap-2 mb-4">
       <i class="pi pi-palette text-[var(--p-primary-color)]"></i>
@@ -50,6 +51,7 @@
           </div>
         </div>
         <Button
+          v-if="!joined"
           icon="pi pi-check"
           size="small"
           class="!bg-[var(--p-primary-color)] border-none w-8 h-8 !p-0"
@@ -64,7 +66,7 @@
     <div class="mt-4">
       <label class="text-xs font-semibold text-gray-500 block mb-2">{{ t("profile.branding.navLayout") }}</label>
       <SelectButton
-        :modelValue="themeStore.navLayout"
+        :modelValue="shownLayout"
         :options="layoutOptions"
         optionLabel="label"
         optionValue="value"
@@ -114,12 +116,15 @@
         </figure>
       </div>
     </div>
+    <CardSaveError :message="failed" />
   </div>
 </template>
 
 <script setup lang="ts">
-// The app's main colour: a preset or any colour.
-import { computed, onMounted, ref } from "vue";
+// The app's main colour (a preset or any colour) and where the menu sits. On a
+// computer both wait for the settings page's save, only the preview shows them
+// first; on a phone they are saved as soon as they are chosen.
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "primevue/button";
 import ColorPicker from "primevue/colorpicker";
@@ -128,15 +133,20 @@ import { palette } from "@primeuix/themes";
 import { useThemeStore, type NavLayout } from "../../stores/themes";
 import { isHexColour, webTokens } from "../../utils/webTokens";
 import { useNotify } from "../../composables/useNotify";
+import { useSaveSlot } from "../../composables/useSettingsSave";
+import CardSaveError from "./CardSaveError.vue";
 
 const { t } = useI18n();
 const themeStore = useThemeStore();
 
 const pickerColor = ref("8B6F4E");
-const selectedColor = computed(() => themeStore.primaryColor);
-onMounted(() => {
-  if (themeStore.primaryColor) pickerColor.value = themeStore.primaryColor.replace("#", "");
-});
+watch(
+  () => themeStore.primaryColor,
+  (c) => {
+    if (c) pickerColor.value = c.replace("#", "");
+  },
+  { immediate: true },
+);
 
 const notify = useNotify();
 
@@ -144,7 +154,28 @@ const notify = useNotify();
 // the saved one.
 const shownColour = computed(() => (isHexColour(pickerColor.value) && pickerColor.value.length === 6 ? `#${pickerColor.value}` : themeStore.primaryColor));
 const tokens = computed(() => webTokens(shownColour.value));
-const side = computed(() => themeStore.navLayout === "side");
+// A menu position chosen but not saved yet (computers).
+const pendingLayout = ref<NavLayout | null>(null);
+const shownLayout = computed(() => pendingLayout.value ?? themeStore.navLayout);
+const side = computed(() => shownLayout.value === "side");
+// The preset ringed: the one being looked at.
+const selectedColor = computed(() => (joined.value ? shownColour.value : themeStore.primaryColor));
+
+const colourChanged = () => shownColour.value.toLowerCase() !== (themeStore.primaryColor || "").toLowerCase();
+const layoutChanged = () => pendingLayout.value !== null && pendingLayout.value !== themeStore.navLayout;
+const { joined, failed } = useSaveSlot({
+  id: "branding",
+  label: () => t("profile.branding.title"),
+  dirty: () => colourChanged() || layoutChanged(),
+  save: async () => {
+    const fail = () => {
+      throw new Error(t("profile.branding.saveFailed"));
+    };
+    if (colourChanged()) await themeStore.saveTheme(shownColour.value).catch(fail);
+    if (layoutChanged()) await themeStore.saveNavLayout(pendingLayout.value!).catch(fail);
+    pendingLayout.value = null;
+  },
+});
 const previews = computed(() => {
   const shades = palette(shownColour.value) as Record<string, string>;
   const t = tokens.value;
@@ -161,6 +192,10 @@ const layoutOptions = computed(() => [
   { label: t("profile.branding.navSide"), value: "side" },
 ]);
 const saveLayout = async (layout: NavLayout) => {
+  if (joined.value) {
+    pendingLayout.value = layout;
+    return;
+  }
   try {
     await themeStore.saveNavLayout(layout);
   } catch {
@@ -178,8 +213,8 @@ const presets = [
 ];
 
 const saveColor = (color: string) => {
-  themeStore.updateTheme(color);
   pickerColor.value = color.replace("#", "");
+  if (!joined.value) themeStore.updateTheme(color);
 };
 
 const saveCustomColor = () => {

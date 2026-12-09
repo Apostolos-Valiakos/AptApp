@@ -1,7 +1,7 @@
 // The settings page (Προφίλ): what each card shows and saves, and who sees
 // which card. Written before the page was split into one component per card
 // (so the split can't change any of it). SP1–SP6.
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import ProfileView from "../../client/src/views/profileView.vue";
 import el from "../../client/src/i18n/locales/el";
 import { answerConfirm, fakeServer, mountScreen, pageText, saveLogin, settle, type Handler } from "./helpers";
@@ -71,7 +71,13 @@ describe("SP1 the cards are filled from the profile", () => {
   });
 });
 
-describe("SP2 saving", () => {
+// Changed (Dec 2026, WD7): on a computer the form cards wait for the page's
+// one «Αποθήκευση αλλαγών» (tests/spec/webSettings.spec.ts); each card's own
+// button and the instant switches are now a phone's, so SP2 runs at a phone's width.
+describe("SP2 saving (phones: each card on its own)", () => {
+  beforeEach(() => vi.stubGlobal("innerWidth", 390));
+  afterEach(() => vi.stubGlobal("innerWidth", 1024));
+
   test("personal details", async () => {
     const { server } = await open("admin", { "PUT /api/v1/profile": { body: {} } });
     await typeInto("Papa", "Papadopoulou");
