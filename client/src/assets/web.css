@@ -226,6 +226,29 @@
     border-radius: 18px;
     box-shadow: none;
   }
+  /* Compact (the owner's choice after step 4): less padding in each service
+     card and less space between the tab's sections; the boxes keep their size. */
+  .w-design .w-booking [data-w="main-tab"] > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 14px;
+  }
+  .w-design .w-booking [data-w="svc-root"] > :not([hidden]) ~ :not([hidden]),
+  .w-design .w-booking [data-w="svc-list"] > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 10px;
+  }
+  .w-design .w-booking [data-w="svc-card"] {
+    padding: 14px 16px;
+  }
+  .w-design .w-booking [data-w="svc-top"] {
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .w-design .w-booking [data-w="svc-grid"] {
+    gap: 10px;
+  }
+  .w-design .w-booking [data-w="svc-room"],
+  .w-design .w-booking [data-w="svc-note"] {
+    margin-top: 10px;
+  }
   .w-design .w-booking [data-w="svc-card"] label {
     font-size: 10.5px;
     font-weight: 600;

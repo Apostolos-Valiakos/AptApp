@@ -1,5 +1,5 @@
 <template>
-  <div v-if="currentTab === 'Booking'" class="space-y-6">
+  <div v-if="currentTab === 'Booking'" class="space-y-6" data-w="main-tab">
     <!-- Paid in full: the services, prices, discount, products and status are
          locked; the client, staff, times, rooms and notes aren't. An admin can unlock. -->
     <div

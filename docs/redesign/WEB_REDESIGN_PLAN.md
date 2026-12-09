@@ -111,6 +111,7 @@ Decisions (Dec 2026):
 - Two new cards: «Σύνολο» (total, paid, remaining) at the bottom of the booking tab, and «Υπόλοιπο ραντεβού» in the client side panel. Both count this booking only and honour Ctrl+1 / Ctrl+8; front desk and admins only, like the prices. Credit the client holds is shown under the remainder («καλύπτεται από πίστωση 15,00 €»); «Πληρωμή» then names only what the credit leaves to collect, and is outlined when the credit covers it all.
 - Client side panel: a compact row (avatar, name, phone) instead of the large header; client notes, booking notes, recent bookings and other debts as today.
 - Every field restyled (cream page, white cards, 12px inputs); the note for each service («Σημείωση για αυτή την υπηρεσία») stays.
+- Layout weighed against three alternatives in the mock-up («Ραντεβού · 3 προτάσεις»: tabs, one page with a till, three columns); the owner kept this one, made more compact: less padding in each service card and less space between the booking tab's sections (the boxes keep their size).
 - Every other dialog and side panel (the waitlist included) gets the look through shared `.w-design .p-dialog` / `.p-drawer` rules: 22px corners, serif titles, cream content, pill buttons. Behaviour unchanged; phones keep their sheets.
 - Tests: the existing booking dialog tests pass; WD4 in `tests/spec/webBookingDialog.spec.ts`.
 

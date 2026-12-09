@@ -38,3 +38,23 @@ describe("WD3 the calendar's grid and cards stay as they are", () => {
     expect(read("assets/web.css")).not.toMatch(/\.fc[-\s.]/);
   });
 });
+
+// WD4 and on: «Κλασική» stays as it is because every redesign rule (the
+// compact booking dialog's included) applies only under `.w-design`.
+describe("WD4 the redesign's styles are for the new design only", () => {
+  test("every selector in web.css starts at .w-design", () => {
+    const css = read("assets/web.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = [...css.matchAll(/([^{};]+)\{/g)]
+      .map((m) => m[1].trim())
+      .filter((s) => !s.startsWith("@"))
+      .flatMap((s) => s.split(",").map((p) => p.trim()));
+    expect(selectors.length).toBeGreaterThan(20);
+    expect(selectors.filter((s) => !/^(:root)?\.w-design\b/.test(s) && !/^(from|to|\d+%)$/.test(s))).toEqual([]);
+  });
+
+  test("the booking dialog's compact spacing: the service cards and the gaps between sections", () => {
+    const css = read("assets/web.css");
+    expect(css).toMatch(/\.w-design \.w-booking \[data-w="svc-card"\] \{\s*padding: 14px 16px;/);
+    expect(css).toMatch(/\.w-design \.w-booking \[data-w="main-tab"\] > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{\s*margin-top: 14px;/);
+  });
+});

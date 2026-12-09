@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4">
+  <div class="space-y-4" data-w="svc-root">
     <div class="flex justify-between items-end">
       <label
         class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"
@@ -29,10 +29,11 @@
       :animation="150"
       :force-fallback="true"
       class="space-y-4"
+      data-w="svc-list"
       @update:model-value="onReorder"
     >
       <template #item="{ element: rowGroup }">
-      <div class="space-y-4" :data-testid="'service-group'">
+      <div class="space-y-4" data-w="svc-list" :data-testid="'service-group'">
     <div
       v-for="service in rowGroup.rows"
       v-show="!isHidden(service)"
@@ -60,7 +61,7 @@
 
       <!-- A locked (paid) booking keeps each row's service and price; its
            staff, date, time, duration, room and note still change. -->
-      <div class="flex flex-col sm:flex-row gap-4 mb-5">
+      <div class="flex flex-col sm:flex-row gap-4 mb-5" data-w="svc-top">
         <div class="flex-grow" :inert="locked || undefined" :class="{ 'opacity-60': locked }" data-testid="service-locked-part">
           <label class="text-xs text-gray-500 block mb-1">{{
             t("bookingServices.service")
@@ -123,7 +124,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" data-w="svc-grid">
         <div class="col-span-2 min-w-0">
           <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
             <div class="min-w-0">
@@ -198,7 +199,7 @@
            first one filled in for a new line. A room is always available
            while it's active: nothing counts who's in it. Not for the sauna
            and hammam, still staff members with their own places. -->
-      <div v-if="roomOptionsFor(service)" class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 mb-1" data-testid="service-room">
+      <div v-if="roomOptionsFor(service)" class="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 mb-1" data-w="svc-room" data-testid="service-room">
         <label class="text-xs text-gray-500 sm:w-20 flex-shrink-0" :for="`service-room-${modelValue.indexOf(service)}`">{{ t("bookingServices.room") }}</label>
         <Dropdown
           :inputId="`service-room-${modelValue.indexOf(service)}`"
@@ -215,7 +216,7 @@
 
       <!-- This service's own note, for its staff member (the shop only; the
            booking's notes are for the whole visit). -->
-      <div class="mt-4">
+      <div class="mt-4" data-w="svc-note">
         <label class="text-xs text-gray-500 block mb-1" :for="`service-notes-${modelValue.indexOf(service)}`">{{ t("bookingServices.notes") }}</label>
         <Textarea
           :id="`service-notes-${modelValue.indexOf(service)}`"
