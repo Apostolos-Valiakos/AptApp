@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–8 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–9 done** (Dec 2026); the phone's own new/classic switch (step 9b) is next. Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -158,9 +158,18 @@ Settings cards, profile, staff schedule, QR scanner, «Περισσότερα»'
 - How: the card's styles moved from `LoginView.vue` to `assets/pureLogin.css`, shared by `SignupView.vue`.
 - Tests: WD8 in `tests/spec/webLogin.spec.ts`; the login tests (C1–C7, PH1) keep passing (C6 now finds the eye inside the form, as the language buttons come first).
 
-### Step 9. Owner platform pages (M)
+### Step 9. Owner platform pages (M) — done
 Καταστήματα, Αιτήματα demo and the shop pages, in B. The owner has no shop, so they use Pure's default brown and beige (§5, 5).
-- Tests: WD9.
+- Decided (Dec 2026): the same as the list pages (the count above the serif title, «N καταστήματα» / «N αιτήματα», no icon box, the table in one white card, grey row icons, the delete red on hover); the owner's menu stays on top; no colour dot per shop.
+- Tests: WD9 in `tests/spec/webOwner.spec.ts`.
+
+### Step 9b. The phone's own switch between the new and the classic look (M)
+Decided (Dec 2026), after the user asked for a switch on the phone:
+- On a phone, «Κλασική» is the look of the `pure_changes` branch (the computer pages shrunk down, the menu in the shop colour's top bar behind ☰, dialogs centred) and «Νέα» is today's phone design (dark header, tab bar, cream sheet, list view, booking sheet, bottom-sheet dialogs).
+- **A separate choice from the computer's**, kept on the account; phones start on the new phone design, so no one's phone changes until they switch.
+- Made by turning the phone design off for those who chose classic (the computer pages and the old top bar on the phone), not by copying `pure_changes`' screens: every feature and fix since stays; the phone-only extras (list view, pinch columns, booking sheet) aren't there in classic.
+- Covers staff pages in the phone's browser only: not the Android app, not the clients' portal.
+- Tests: WD9b.
 
 ### Step 10. Whole-app check and deploy (S)
 - Every page at 1440×900, 1280×800 and 1024×768 with three shop colours (blue, Pure's brown, a light yellow), and the phones once more.

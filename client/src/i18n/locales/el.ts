@@ -555,6 +555,7 @@ export default {
       exit: "Έξοδος",
     },
     shops: {
+      count: "{n} κατάστημα | {n} καταστήματα",
       title: "Καταστήματα",
       addNew: "Νέο Κατάστημα",
       search: "Αναζήτηση καταστημάτων...",
@@ -2445,6 +2446,7 @@ export default {
     discountKind: "Είδος έκπτωσης",
   },
   demoRequests: {
+    count: "{n} αίτημα | {n} αιτήματα",
     title: "Αιτήματα Demo",
     table: {
       name: "Όνομα",

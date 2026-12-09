@@ -3,14 +3,15 @@
     <PhoneItemList v-if="isPhone" testid="shops-phone" :items="filteredShops" :row="phoneRow" :keyOf="(s: any) => s.id" :actions="phoneActions" :addLabel="t('platform.shops.addNew')" @open="editShop" @add="openNew" />
     <template v-else>
     <!-- Page Header -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-w="list-head">
       <div class="flex justify-between items-center">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center" data-w="list-icon">
             <i class="pi pi-building text-[var(--p-primary-600)]"></i>
           </div>
-          <div>
-            <h1 class="text-2xl font-bold text-gray-900">{{ t('platform.shops.title') }}</h1>
+          <div data-w="list-titles">
+            <h1 class="text-2xl font-bold text-gray-900" data-w="list-title">{{ t('platform.shops.title') }}</h1>
+            <p v-if="newDesign" data-w="list-count" class="text-sm text-gray-500">{{ t("platform.shops.count", shops.length) }}</p>
           </div>
         </div>
         <Button :label="t('platform.shops.addNew')" icon="pi pi-plus" @click="openNew" />
@@ -18,7 +19,7 @@
     </div>
 
     <!-- Data Table Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-w="list-plain">
       <DataTable
         :value="filteredShops"
         :rows="10"
@@ -287,6 +288,7 @@
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useIsPhone } from "../composables/useIsPhone";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { api, withMessage } from "../api/http";
@@ -300,6 +302,7 @@ import { passwordOk } from "../utils/password";
 
 const { t, locale } = useI18n();
 const isPhone = useIsPhone();
+const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a shop per row; ⋯ for its admins
 // and viewing as it.
 const phoneRow = (s: any): PhoneRow => ({ title: s.name, subtitle: [s.plan, s.status].filter(Boolean).join(" · "), dim: s.status && s.status !== "active" });

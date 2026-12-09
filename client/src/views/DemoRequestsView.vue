@@ -3,19 +3,20 @@
     <PhoneItemList v-if="isPhone" testid="demo-phone" :items="requests" :row="phoneRow" :keyOf="(r: any) => r.id" :actions="phoneActions" />
     <template v-else>
     <!-- Page Header -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-w="list-head">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center">
+        <div class="w-10 h-10 rounded-xl bg-[var(--p-primary-50)] flex items-center justify-center" data-w="list-icon">
           <i class="pi pi-inbox text-[var(--p-primary-600)]"></i>
         </div>
-        <div>
-          <h1 class="text-2xl font-bold text-gray-900">{{ t('demoRequests.title') }}</h1>
+        <div data-w="list-titles">
+          <h1 class="text-2xl font-bold text-gray-900" data-w="list-title">{{ t('demoRequests.title') }}</h1>
+          <p v-if="newDesign" data-w="list-count" class="text-sm text-gray-500">{{ t("demoRequests.count", requests.length) }}</p>
         </div>
       </div>
     </div>
 
     <!-- Data Table Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6" data-w="list-plain">
       <DataTable
         :value="requests"
         :rows="10"
@@ -71,6 +72,7 @@
                 icon="pi pi-trash"
                 class="p-button-rounded p-button-text p-button-sm"
                 severity="danger"
+                data-w="row-delete"
                 v-tooltip.top="t('common.delete')"
                 @click="confirmDelete(slotProps.data)"
               />
@@ -89,6 +91,7 @@
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useIsPhone } from "../composables/useIsPhone";
+import { useWebDesign } from "../composables/useWebDesign";
 import { useNotify } from "../composables/useNotify";
 import { formatDate as dateText } from "../utils/format";
 import { api } from "../api/http";
@@ -98,6 +101,7 @@ import { useConfirm } from "primevue/useconfirm";
 
 const { t, locale } = useI18n();
 const isPhone = useIsPhone();
+const newDesign = useWebDesign();
 // Phones (design B, MOBILE_PLAN step 6): a request per row, its state on the right.
 const phoneRow = (r: any): PhoneRow => ({
   title: r.name,

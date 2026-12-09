@@ -549,6 +549,7 @@ export default {
       exit: 'Exit',
     },
     shops: {
+      count: "{n} shop | {n} shops",
       title: 'Shops',
       addNew: 'Add Shop',
       search: 'Search shops...',
@@ -2391,6 +2392,7 @@ export default {
     discountKind: 'Kind of discount',
   },
   demoRequests: {
+    count: "{n} request | {n} requests",
     title: 'Demo Requests',
     table: {
       name: 'Name',
