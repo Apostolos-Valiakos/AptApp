@@ -38,12 +38,15 @@
         v-if="currentTab !== 'Payment'"
         class="flex items-center gap-2 md:mr-4"
       >
+        <!-- New design: in the shop's colour with what's left to pay while
+             something is; outlined once it's paid (Save is the filled one then). -->
         <Button
           v-if="currentTab !== 'Payment' && !isReadOnly"
-          :label="t('booking.tabs.payment')"
+          :label="paymentLabel"
           data-testid="booking-payment-tab"
           @click="currentTab = 'Payment'"
-          severity="success"
+          :severity="newDesign ? undefined : 'success'"
+          :outlined="newDesign && !owes"
         />
       </div>
       <Button
@@ -62,6 +65,7 @@
         data-testid="booking-save"
         :loading="loading"
         :disabled="!canSaveBooking"
+        :outlined="newDesign && owes"
         v-tooltip.top="!canSaveBooking ? t('booking.validation.staffRequired') : null"
         class="flex-1 md:flex-none md:px-8 min-w-0"
       />
@@ -84,11 +88,24 @@
 // The booking dialog's buttons: delete, repeat, payment, save, and the payment steps.
 import { computed, ref } from "vue";
 import { useBookingDialog } from "./context";
+import { useWebDesign } from "../../../composables/useWebDesign";
+import { formatMoney } from "../../../utils/format";
 
 const {
   t, form, isEditMode, isReadOnly, canSaveBooking, canRepeatBooking, paymentStep,
   canReachCharge, currentTab, showPaymentNav, loading, showRepeatDialog, isMobile, save, confirmDelete,
+  bookingMoney, authStore,
 } = useBookingDialog();
+
+// The new design (docs/redesign/WEB_REDESIGN_PLAN.md step 4): «Πληρωμή» with
+// what's left to pay, for those who see prices.
+const newDesign = useWebDesign();
+const owes = computed(() => !form.value.is_block && bookingMoney.value.remaining > 0);
+const paymentLabel = computed(() =>
+  newDesign.value && owes.value && authStore.isShopAdmin
+    ? `${t("booking.tabs.payment")} ${formatMoney(bookingMoney.value.remaining)}`
+    : t("booking.tabs.payment"),
+);
 
 // Phones: repeat and delete, behind the ⋯ button.
 const moreMenu = ref<any>(null);

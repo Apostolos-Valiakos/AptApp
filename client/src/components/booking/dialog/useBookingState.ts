@@ -14,6 +14,7 @@ import { useBookingTotals } from "../../../composables/useBookingTotals";
 import { useAuthStore } from "../../../stores/auth";
 import { useSettingsStore } from "../../../stores/settings";
 import { fullyHidden, hiddenAmount } from "../../../utils/paymentFilters";
+import { round2 } from "../../../utils/money";
 import { emptyDiscount, type DiscountState } from "../../../utils/discount";
 import { formatDate as dateText } from "../../../utils/format";
 import type { ServiceSnapshot } from "../../../utils/appointmentChanges";
@@ -188,6 +189,14 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
     savedUnpaid: computed(() => Math.max(0, originalSnapshot.value.price - originalSnapshot.value.deposit)),
     savedStatus,
   });
+  // This booking's money as the new design's cards and payment button show it
+  // (docs/redesign/WEB_REDESIGN_PLAN.md step 4): its total, what was paid and
+  // what's left, with what Ctrl+1 / Ctrl+8 hide taken off, as the payment tab.
+  const bookingMoney = computed(() => {
+    const total = round2(Math.max(0, totals.currentApptTotal.value - hiddenServicesTotal.value));
+    const paid = round2(Math.max(0, Number(form.value.deposit_amount || 0) - hiddenServicesTotal.value));
+    return { total, paid, remaining: round2(Math.max(0, total - paid)) };
+  });
   // The client's balance beside the booking: earlier debt, and what's left on
   // this booking once it's completed (its remainder is owed now).
   const sidebarBalance = computed(
@@ -272,7 +281,7 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
     siblingAppointments, selectedSiblingIds, siblingsLoading, canCombineDayPayment, selectedSiblingsTotal,
     discount, discountCodes, pendingPackages, pendingPackagesTotal, pendingGiftCards, pendingGiftCardsTotal,
     hiddenPart, isHiddenRow, hiddenServicesTotal, shownStartTime, shownPaidMethod,
-    ...totals, sidebarBalance,
+    ...totals, sidebarBalance, bookingMoney,
     paymentStep, paymentLoading, amountToPayNow, selectedPaymentMethod, selectedGiftCardId, selectedMembershipRedemptions,
     saleChoicesOpen, priceChangeVisible, refundVisible, bookingPaymentsRef, bookingPackagesRef, packageSaleRef, giftCardSaleRef,
     canChangePriceOrRefund, canChangePrice, canSellExtras, isPaymentSettled, canReachCharge,

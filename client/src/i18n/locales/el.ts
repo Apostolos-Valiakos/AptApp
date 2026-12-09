@@ -1921,6 +1921,12 @@ export default {
     },
     newAppointment: "Νέο Ραντεβού",
     editAppointment: "Επεξεργασία Ραντεβού",
+    // The new computer design's total card (WEB_REDESIGN_PLAN.md step 4).
+    totalCard: {
+      title: "Σύνολο ραντεβού",
+      paid: "Πληρωμένα",
+      remaining: "Υπόλοιπο",
+    },
     editBlock: "Επεξεργασία Αποκλεισμού",
     tabs: {
       booking: "Κράτηση",
@@ -2369,6 +2375,7 @@ export default {
     noClient: "Δεν επιλέχτηκε πελάτης",
     noClientSub: "Επιλέξτε πελάτη για να δείτε το ιστορικό",
     balance: "Υπόλοιπο",
+    bookingRemaining: "Υπόλοιπο ραντεβού",
     appointmentNotes: "Σημειώσεις Ραντεβού",
     pastAppointments: "Πρόσφατα Ραντεβού",
     debt: {

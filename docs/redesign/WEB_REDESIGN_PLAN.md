@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–3 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–4 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -103,10 +103,16 @@ Decisions (Dec 2026):
 - How: the toolbar marks its parts with `data-w`, styled only under `.w-design` in `assets/web.css`; `composables/useWebDesign.ts` says whether a screen is in the new design.
 - Tests: WD3 in `tests/spec/schedulerView.spec.ts` and `tests/booking/calendarLook.test.ts`.
 
-### Step 4. Booking dialog and all other dialogs (L)
-- The booking dialog: B header (client name in serif, status badges), pill tabs, cards for the service lines, the client sidebar as in the mock-up.
-- The other dialogs, and the waitlist panel the calendar opens, get B's look through a shared style, as the phones did. Their behaviour is unchanged.
-- Tests: the existing booking dialog tests keep passing; WD4 (dialog look at 1440px; phones still show sheets).
+### Step 4. Booking dialog and all other dialogs (L) — done
+Decisions (Dec 2026):
+- «Κλασική» keeps today's dialog exactly.
+- Header: today's text («Επεξεργασία Ραντεβού», the date and status badges) with the title in serif; pill tabs; the delete button stays bottom-left.
+- Footer as in the mock-up: when this booking still owes, «Πληρωμή 32,00 €» is the filled button and «Αποθήκευση» outlined; once paid, «Πληρωμή» is outlined.
+- Two new cards: «Σύνολο» (total, paid, remaining) at the bottom of the booking tab, and «Υπόλοιπο ραντεβού» in the client side panel. Both count this booking only (not the client's other debts or credit) and honour Ctrl+1 / Ctrl+8; front desk and admins only, like the prices.
+- Client side panel: a compact row (avatar, name, phone) instead of the large header; client notes, booking notes, recent bookings and other debts as today.
+- Every field restyled (cream page, white cards, 12px inputs); the note for each service («Σημείωση για αυτή την υπηρεσία») stays.
+- Every other dialog and side panel (the waitlist included) gets the look through shared `.w-design .p-dialog` / `.p-drawer` rules: 22px corners, serif titles, cream content, pill buttons. Behaviour unchanged; phones keep their sheets.
+- Tests: the existing booking dialog tests pass; WD4 in `tests/spec/webBookingDialog.spec.ts`.
 
 ### Step 5. List pages (L)
 Πελάτες, Προσωπικό, Υπηρεσίες, Προϊόντα, Δωροκάρτες, Πακέτα, Συνδρομές, Έξοδα:

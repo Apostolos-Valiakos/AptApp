@@ -2,7 +2,7 @@
   <Dialog
     v-model:visible="dialogVisible"
     modal
-    class="fresha-dialog h-full md:h-auto md:rounded-xl rounded-none"
+    class="fresha-dialog w-booking h-full md:h-auto md:rounded-xl rounded-none"
     :showHeader="false"
     :breakpoints="{ '960px': '100vw', '640px': '100vw' }"
     :style="{ width: '95vw', maxWidth: '1200px' }"
@@ -16,6 +16,7 @@
   >
     <div
       class="relative flex flex-col md:flex-row flex-1 min-h-0 md:flex-none md:max-h-[90vh] md:h-[800px] bg-white"
+      data-w="dlg-body"
     >
       <!-- Left pane: form -->
       <div

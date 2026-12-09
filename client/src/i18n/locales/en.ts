@@ -1889,6 +1889,12 @@ export default {
     },
     newAppointment: 'New Appointment',
     editAppointment: 'Edit Appointment',
+    // The new computer design's total card (WEB_REDESIGN_PLAN.md step 4).
+    totalCard: {
+      title: 'Booking total',
+      paid: 'Paid',
+      remaining: 'Remaining',
+    },
     editBlock: 'Edit Blocked Time',
     tabs: {
       booking: 'Booking',
@@ -2315,6 +2321,7 @@ export default {
     noClient: 'No client selected',
     noClientSub: 'Select a client to view their history',
     balance: 'Balance',
+    bookingRemaining: 'Left to pay',
     appointmentNotes: 'Appointment Notes',
     pastAppointments: 'Recent Appointments',
     debt: {

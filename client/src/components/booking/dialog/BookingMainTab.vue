@@ -148,6 +148,10 @@
         />
       </div>
     </div>
+
+    <!-- New design: the booking's total, paid and remaining, for those who
+         see prices (as the price fields). -->
+    <BookingTotalCard v-if="newDesign && authStore.isShopAdmin && !form.is_block" />
   </div>
 </template>
 
@@ -159,10 +163,13 @@ import BookingServices from "../bookingServices.vue";
 import { statusDot } from "../../../utils/appointmentStatus";
 import { isTempId } from "../../../offline/tempIds";
 import { useBookingDialog } from "./context";
+import BookingTotalCard from "./BookingTotalCard.vue";
+import { useWebDesign } from "../../../composables/useWebDesign";
 
 const {
   props, t, form, servicesList, currentStaffId, selectedClient, groupedWithTime, isWalkInSelected,
   hiddenPart, isHiddenRow, currentTab, statusOptions, onClientPicked, clearSelectedClient, openClientProfile,
-  isPaidLocked, paidUnlocked, canUnlockPaid,
+  isPaidLocked, paidUnlocked, canUnlockPaid, authStore,
 } = useBookingDialog();
+const newDesign = useWebDesign();
 </script>

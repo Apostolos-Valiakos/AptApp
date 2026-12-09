@@ -4,7 +4,7 @@
     class="booking-head px-4 md:px-6 py-2.5 md:py-4 border-b border-gray-100 flex justify-between items-center gap-3 bg-white sticky top-0 z-10 flex-shrink-0"
   >
     <div class="min-w-0">
-      <h2 class="text-base md:text-xl font-bold text-gray-900 truncate">
+      <h2 class="text-base md:text-xl font-bold text-gray-900 truncate" data-w="dlg-title">
         {{
           isEditMode
             ? t("booking.editAppointment")
@@ -51,7 +51,7 @@
 
   <!-- Tab bar — pill group -->
   <div class="booking-tabs flex px-3 md:px-6 py-2 flex-shrink-0">
-    <div class="flex w-full md:w-auto gap-1 p-1 bg-gray-50 rounded-full" role="tablist">
+    <div class="flex w-full md:w-auto gap-1 p-1 bg-gray-50 rounded-full" role="tablist" data-w="dlg-tabs">
       <button
         v-for="tab in visibleTabs"
         :key="tab.key"

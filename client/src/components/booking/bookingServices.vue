@@ -37,6 +37,7 @@
       v-for="service in rowGroup.rows"
       v-show="!isHidden(service)"
       :key="keyFor(service)"
+      data-w="svc-card"
       class="relative px-4 pb-4 pt-7 md:p-6 bg-white border border-transparent rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_8px_30px_rgb(255,147,212,0.12)] hover:border-[var(--p-primary-200)] transition-all duration-300 group"
       :data-testid="'service-row'"
     >
@@ -235,6 +236,7 @@
     <button
       v-if="!locked"
       @click="addService"
+      data-w="svc-add"
       class="group w-full py-3.5 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center gap-2 text-gray-400 font-semibold hover:border-[var(--p-primary-300)] hover:text-[var(--p-primary-600)] hover:bg-[var(--p-primary-50)] transition-all duration-200"
     >
       <i

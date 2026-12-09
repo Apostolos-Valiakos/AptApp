@@ -1,6 +1,29 @@
 <template>
   <div class="flex flex-col h-full border-l border-gray-200 overflow-y-auto overflow-x-hidden">
-    <div v-if="client" class="p-8 text-center">
+    <div v-if="client" :class="newDesign ? 'p-5' : 'p-8 text-center'">
+      <!-- New design (docs/redesign/WEB_REDESIGN_PLAN.md step 4): a compact
+           row, then what's left to pay on this booking. -->
+      <template v-if="newDesign">
+        <div class="flex items-center gap-3 text-left" data-testid="sidebar-client-row">
+          <div class="w-11 h-11 flex-none rounded-full flex items-center justify-center text-sm font-bold w-avatar">
+            {{ client.first_name?.[0] || "?" }}{{ client.last_name?.[0] || "?" }}
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold truncate">{{ client.full_name }}</div>
+            <div class="text-sm w-muted truncate">{{ client.phone }}</div>
+          </div>
+        </div>
+        <div
+          v-if="bookingRemaining !== null"
+          class="w-remaining-card text-left mt-4"
+          :class="bookingRemaining > 0 ? 'w-remaining-owed' : 'w-remaining-clear'"
+          data-testid="sidebar-booking-remaining"
+        >
+          <div class="w-label">{{ t("bookingSidebar.bookingRemaining") }}</div>
+          <div class="w-remaining-amount">{{ formatMoney(bookingRemaining) }}</div>
+        </div>
+      </template>
+      <template v-else>
       <!-- Avatar -->
       <div
         class="w-20 h-20 bg-[var(--p-primary-100)] text-[var(--p-primary-600)] rounded-full flex items-center justify-center mx-auto text-2xl font-bold mb-4"
@@ -13,6 +36,7 @@
       <p class="text-gray-500 text-sm">
         {{ client.phone }}
       </p>
+      </template>
 
       <!-- The client's own notes (the shop's, never shown to the client).
            Edited here, they are saved with the booking's Save; staff only
@@ -377,12 +401,20 @@ import { useToast } from "primevue/usetoast";
 import { formatMoney } from "../../utils/format";
 import PaidAmount from "../PaidAmount.vue";
 import AppointmentNotesTip from "../AppointmentNotesTip.vue";
+import { useWebDesign } from "../../composables/useWebDesign";
 const { t } = useI18n();
 const authStore = useAuthStore();
+const newDesign = useWebDesign();
 
 const props = defineProps({
   client: {
     type: Object,
+    default: null,
+  },
+  // What's left to pay on this booking, for the new design's card (null: not
+  // shown, e.g. for those who don't see prices).
+  bookingRemaining: {
+    type: [Number, null] as PropType<number | null>,
     default: null,
   },
   calculatedBalance: {

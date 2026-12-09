@@ -1,6 +1,7 @@
 <template>
   <div
     v-show="showMobileSidebar || !isMobile"
+    data-w="dlg-side"
     class="bg-gray-50 md:w-[35%] md:order-2 md:border-l border-gray-200 md:h-full md:overflow-y-auto flex-shrink-0"
     :class="isMobile ? 'absolute inset-0 z-20 overflow-y-auto' : ''"
   >
@@ -27,6 +28,7 @@
         class="w-full bg-gray-50 h-full"
         :client="selectedClient"
         :calculated-balance="sidebarBalance"
+        :booking-remaining="authStore.isShopAdmin && !form.is_block ? bookingMoney.remaining : null"
         v-model:bookingNotes="form.booking_notes"
         v-model:clientNotes="clientNotesDraft"
         @debt-changed="onDebtChanged"
@@ -44,6 +46,6 @@ import { useBookingDialog } from "./context";
 
 const {
   t, form, isReadOnly, selectedClient, clientNotesDraft, sidebarBalance, loadingPastId,
-  showMobileSidebar, isMobile, onDebtChanged, openPastAppointment,
+  showMobileSidebar, isMobile, onDebtChanged, openPastAppointment, authStore, bookingMoney,
 } = useBookingDialog();
 </script>

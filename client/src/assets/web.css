@@ -140,3 +140,172 @@
     justify-content: center;
   }
 }
+
+/* Dialogs (step 4). Every dialog and side panel on a computer: rounded, the
+   title in serif, the content on the cream page, pill buttons. Behaviour and
+   content are untouched. Phones turn dialogs into sheets (phone.css). */
+@media (min-width: 768px) {
+  .w-design .p-dialog {
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--w-card);
+    border: 1px solid var(--w-line);
+  }
+  .w-design .p-dialog-header,
+  .w-design .p-dialog-footer {
+    background: var(--w-card);
+  }
+  .w-design .p-dialog-footer {
+    border-top: 1px solid var(--w-line);
+    padding-top: 14px;
+  }
+  .w-design .p-dialog-content {
+    background: var(--w-bg);
+  }
+  .w-design .p-dialog-title,
+  .w-design .p-drawer-title {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 24px;
+    color: var(--w-ink);
+  }
+  .w-design .p-dialog .p-button,
+  .w-design .p-drawer .p-button {
+    border-radius: 999px;
+  }
+  .w-design .p-dialog .p-inputtext,
+  .w-design .p-dialog .p-select,
+  .w-design .p-dialog .p-inputnumber-input,
+  .w-design .p-dialog .p-textarea,
+  .w-design .p-dialog .p-datepicker-input {
+    border-radius: 12px;
+  }
+  .w-design .p-drawer {
+    background: var(--w-bg);
+  }
+  .w-design .p-drawer-header {
+    background: var(--w-card);
+    border-bottom: 1px solid var(--w-line);
+  }
+
+  /* The booking dialog: its own header, tabs and footer (BookingHeader.vue,
+     BookingFooter.vue), the services as cards. */
+  .w-design .w-booking [data-w="dlg-body"],
+  .w-design .w-booking .p-dialog-content {
+    background: var(--w-bg);
+  }
+  .w-design .w-booking .booking-head,
+  .w-design .w-booking .booking-footer {
+    background: var(--w-card);
+    border-color: var(--w-line);
+  }
+  .w-design .w-booking .booking-tabs {
+    background: var(--w-card);
+    border-bottom: 1px solid var(--w-line);
+  }
+  .w-design .w-booking [data-w="dlg-title"] {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 28px;
+    color: var(--w-ink);
+  }
+  .w-design .w-booking [data-w="dlg-tabs"] {
+    background: transparent;
+  }
+  .w-design .w-booking [data-w="dlg-tabs"] [role="tab"] {
+    color: var(--w-muted);
+    background: transparent;
+  }
+  .w-design .w-booking [data-w="dlg-tabs"] [role="tab"][aria-selected="true"] {
+    background: var(--w-ink);
+    color: var(--w-bg);
+  }
+  .w-design .w-booking [data-w="svc-card"] {
+    background: var(--w-card);
+    border: 1px solid var(--w-line);
+    border-radius: 18px;
+    box-shadow: none;
+  }
+  .w-design .w-booking [data-w="svc-card"] label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+  .w-design .w-booking [data-w="svc-add"] {
+    width: auto;
+    padding: 9px 20px;
+    border: 1px solid var(--w-line);
+    border-radius: 999px;
+    background: var(--w-card);
+    color: var(--w-ink);
+  }
+  .w-design .w-booking [data-w="dlg-side"],
+  .w-design .w-booking [data-w="dlg-side"] > div > div {
+    background: var(--w-card);
+    border-color: var(--w-line);
+  }
+
+  /* The new cards: the booking's total and what's left to pay. */
+  .w-design .w-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--w-muted);
+  }
+  .w-design .w-muted {
+    color: var(--w-muted);
+  }
+  .w-design .w-ok {
+    color: var(--w-ok);
+  }
+  .w-design .w-bad {
+    color: var(--w-bad);
+  }
+  .w-design .w-avatar {
+    background: var(--w-acc-soft);
+    color: var(--w-acc);
+  }
+  .w-design .w-total-card {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    background: var(--w-card);
+    border: 1px solid var(--w-line);
+    border-radius: 18px;
+  }
+  .w-design .w-total-amount {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 34px;
+    line-height: 1.1;
+    color: var(--w-ink);
+    margin-top: 4px;
+  }
+  .w-design .w-remaining-card {
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+  .w-design .w-remaining-owed {
+    background: var(--w-bad-bg);
+    color: var(--w-bad);
+  }
+  .w-design .w-remaining-clear {
+    background: var(--w-ok-bg);
+    color: var(--w-ok);
+  }
+  .w-design .w-remaining-card .w-label {
+    color: inherit;
+  }
+  .w-design .w-remaining-amount {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 32px;
+    line-height: 1.15;
+    margin-top: 2px;
+  }
+}
