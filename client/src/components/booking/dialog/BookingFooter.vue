@@ -100,10 +100,11 @@ const {
 // The new design (docs/redesign/WEB_REDESIGN_PLAN.md step 4): «Πληρωμή» with
 // what's left to pay, for those who see prices.
 const newDesign = useWebDesign();
-const owes = computed(() => !form.value.is_block && bookingMoney.value.remaining > 0);
+// Credit the client holds counts as covering it: nothing to collect then.
+const owes = computed(() => !form.value.is_block && bookingMoney.value.toCollect > 0);
 const paymentLabel = computed(() =>
   newDesign.value && owes.value && authStore.isShopAdmin
-    ? `${t("booking.tabs.payment")} ${formatMoney(bookingMoney.value.remaining)}`
+    ? `${t("booking.tabs.payment")} ${formatMoney(bookingMoney.value.toCollect)}`
     : t("booking.tabs.payment"),
 );
 

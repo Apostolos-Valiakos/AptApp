@@ -14,6 +14,9 @@
       <div class="font-semibold" :class="bookingMoney.remaining > 0 ? 'w-bad' : 'w-ok'" data-testid="booking-remaining">
         {{ formatMoney(bookingMoney.remaining) }}
       </div>
+      <div v-if="bookingMoney.credit > 0" class="text-sm w-muted mt-1" data-testid="booking-credit">
+        {{ t("bookingSidebar.coveredByCredit", { amount: formatMoney(bookingMoney.credit) }) }}
+      </div>
     </div>
   </div>
 </template>

@@ -3,7 +3,8 @@
 // what's left to pay and is the filled button until the booking is paid; a
 // total card under the services and a «what's left» card beside the client,
 // both from the dialog's own totals (with what Ctrl+1 hides taken off), for
-// those who see prices. Every field of a service stays, its note included.
+// those who see prices; credit the client holds is shown beside the
+// remainder and leaves only the rest to collect. Every field of a service stays, its note included.
 // «Κλασική» and phones are unchanged.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { defineComponent, h } from "vue";
@@ -20,6 +21,7 @@ const appointment = (extra: any = {}) => ({
   id: "a1",
   version: 2,
   status: "confirmed",
+  start_time: `${MONDAY}T10:00:00`,
   client_id: "c1",
   first_name: "Eleni",
   last_name: "P",
@@ -49,7 +51,8 @@ afterEach(() => {
 
 const openBooking = async (role: string, design: "new" | "classic", appt: any = appointment()) => {
   saveLogin({ id: "u1", role, shop_id: "s1" });
-  fakeServer(routes);
+  const balance = Number(appt.client_outstanding_balance || 0);
+  fakeServer({ ...routes, "GET /api/v1/clients/c1/balance": { body: { balance } } });
   vi.spyOn(console, "error").mockImplementation(() => {});
   const Parent = defineComponent({
     data: () => ({ visible: false, appt: null as any }),
@@ -118,6 +121,26 @@ describe("WD4 the booking dialog in the new design", () => {
     expect(text("[data-testid=booking-total]")).toContain("20,00");
     expect(text("[data-testid=booking-paid]")).toContain("20,00");
     expect(text("[data-testid=booking-remaining]")).toContain("0,00");
+  });
+
+  test("credit the client holds: the cards still show this booking's remainder, with what the credit covers", async () => {
+    await openBooking("frontdesk", "new", appointment({ client_outstanding_balance: -15 }));
+    expect(text("[data-testid=sidebar-booking-remaining]")).toContain("20,00");
+    expect(text("[data-testid=sidebar-booking-credit]")).toBe(el.bookingSidebar.coveredByCredit.replace("{amount}", "15,00 €"));
+    expect(text("[data-testid=booking-credit]")).toContain("15,00");
+    // Only what the credit doesn't cover is left to collect.
+    expect(text("[data-testid=booking-payment-tab]")).toBe(`${el.booking.tabs.payment} 5,00 €`);
+    expect(isOutlined("[data-testid=booking-payment-tab]")).toBe(false);
+  });
+
+  test("credit covering all of it: «Πληρωμή» outlined without an amount", async () => {
+    await openBooking("frontdesk", "new", appointment({ client_outstanding_balance: -50 }));
+    expect(text("[data-testid=sidebar-booking-remaining]")).toContain("20,00");
+    expect(text("[data-testid=sidebar-booking-credit]")).toContain("20,00");
+    expect($("[data-testid=sidebar-booking-remaining]")!.className).toContain("w-remaining-clear");
+    expect(text("[data-testid=booking-payment-tab]")).toBe(el.booking.tabs.payment);
+    expect(isOutlined("[data-testid=booking-payment-tab]")).toBe(true);
+    expect(isOutlined("[data-testid=booking-save]")).toBe(false);
   });
 
   test("the client panel: a compact row with name and phone", async () => {

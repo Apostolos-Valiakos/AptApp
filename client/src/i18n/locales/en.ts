@@ -2322,6 +2322,7 @@ export default {
     noClientSub: 'Select a client to view their history',
     balance: 'Balance',
     bookingRemaining: 'Left to pay',
+    coveredByCredit: 'covered by credit {amount}',
     appointmentNotes: 'Appointment Notes',
     pastAppointments: 'Recent Appointments',
     debt: {

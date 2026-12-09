@@ -2376,6 +2376,7 @@ export default {
     noClientSub: "Επιλέξτε πελάτη για να δείτε το ιστορικό",
     balance: "Υπόλοιπο",
     bookingRemaining: "Υπόλοιπο ραντεβού",
+    coveredByCredit: "καλύπτεται από πίστωση {amount}",
     appointmentNotes: "Σημειώσεις Ραντεβού",
     pastAppointments: "Πρόσφατα Ραντεβού",
     debt: {

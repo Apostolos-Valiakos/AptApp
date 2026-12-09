@@ -29,6 +29,7 @@
         :client="selectedClient"
         :calculated-balance="sidebarBalance"
         :booking-remaining="authStore.isShopAdmin && !form.is_block ? bookingMoney.remaining : null"
+        :booking-credit="bookingMoney.credit"
         v-model:bookingNotes="form.booking_notes"
         v-model:clientNotes="clientNotesDraft"
         @debt-changed="onDebtChanged"

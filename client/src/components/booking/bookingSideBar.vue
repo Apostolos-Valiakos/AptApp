@@ -16,11 +16,14 @@
         <div
           v-if="bookingRemaining !== null"
           class="w-remaining-card text-left mt-4"
-          :class="bookingRemaining > 0 ? 'w-remaining-owed' : 'w-remaining-clear'"
+          :class="bookingRemaining - bookingCredit > 0 ? 'w-remaining-owed' : 'w-remaining-clear'"
           data-testid="sidebar-booking-remaining"
         >
           <div class="w-label">{{ t("bookingSidebar.bookingRemaining") }}</div>
           <div class="w-remaining-amount">{{ formatMoney(bookingRemaining) }}</div>
+          <div v-if="bookingCredit > 0" class="text-sm mt-1" data-testid="sidebar-booking-credit">
+            {{ t("bookingSidebar.coveredByCredit", { amount: formatMoney(bookingCredit) }) }}
+          </div>
         </div>
       </template>
       <template v-else>
@@ -417,6 +420,8 @@ const props = defineProps({
     type: [Number, null] as PropType<number | null>,
     default: null,
   },
+  // How much of that the client's credit covers.
+  bookingCredit: { type: Number, default: 0 },
   calculatedBalance: {
     type: Number,
     default: 0,

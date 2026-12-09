@@ -108,7 +108,7 @@ Decisions (Dec 2026):
 - «Κλασική» keeps today's dialog exactly.
 - Header: today's text («Επεξεργασία Ραντεβού», the date and status badges) with the title in serif; pill tabs; the delete button stays bottom-left.
 - Footer as in the mock-up: when this booking still owes, «Πληρωμή 32,00 €» is the filled button and «Αποθήκευση» outlined; once paid, «Πληρωμή» is outlined.
-- Two new cards: «Σύνολο» (total, paid, remaining) at the bottom of the booking tab, and «Υπόλοιπο ραντεβού» in the client side panel. Both count this booking only (not the client's other debts or credit) and honour Ctrl+1 / Ctrl+8; front desk and admins only, like the prices.
+- Two new cards: «Σύνολο» (total, paid, remaining) at the bottom of the booking tab, and «Υπόλοιπο ραντεβού» in the client side panel. Both count this booking only and honour Ctrl+1 / Ctrl+8; front desk and admins only, like the prices. Credit the client holds is shown under the remainder («καλύπτεται από πίστωση 15,00 €»); «Πληρωμή» then names only what the credit leaves to collect, and is outlined when the credit covers it all.
 - Client side panel: a compact row (avatar, name, phone) instead of the large header; client notes, booking notes, recent bookings and other debts as today.
 - Every field restyled (cream page, white cards, 12px inputs); the note for each service («Σημείωση για αυτή την υπηρεσία») stays.
 - Every other dialog and side panel (the waitlist included) gets the look through shared `.w-design .p-dialog` / `.p-drawer` rules: 22px corners, serif titles, cream content, pill buttons. Behaviour unchanged; phones keep their sheets.

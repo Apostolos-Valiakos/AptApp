@@ -195,7 +195,12 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
   const bookingMoney = computed(() => {
     const total = round2(Math.max(0, totals.currentApptTotal.value - hiddenServicesTotal.value));
     const paid = round2(Math.max(0, Number(form.value.deposit_amount || 0) - hiddenServicesTotal.value));
-    return { total, paid, remaining: round2(Math.max(0, total - paid)) };
+    const remaining = round2(Math.max(0, total - paid));
+    // The client's credit (a negative earlier balance) that would cover what's
+    // left: the cards show it beside the remainder, and nothing is left to
+    // collect once it covers all of it.
+    const credit = round2(Math.min(remaining, Math.max(0, -totals.previousDebt.value)));
+    return { total, paid, remaining, credit, toCollect: round2(remaining - credit) };
   });
   // The client's balance beside the booking: earlier debt, and what's left on
   // this booking once it's completed (its remainder is owed now).
