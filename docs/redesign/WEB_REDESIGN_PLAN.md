@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–1 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–2 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -80,16 +80,20 @@ Each step:
 - Every later step draws its new look only under `w-design`; classic keeps today's layouts and must not change, except the classic side menu (step 2). Each step's checks run with both.
 - Tests: `tests/server/webDesign.test.mjs` (in `npm test`), `tests/spec/webDesign.spec.ts` (WD1).
 
-### Step 2. Shell (L)
-- **Side layout:**
-  - the dark menu with icons and names, collapsible to icons (name on hover), remembered per user on that computer, collapsed by default at 768–1280px;
-  - the bottom of the menu holds the avatar, name, bell, language and «Αποσύνδεση»;
-  - the page is a cream sheet with a rounded top-left corner.
-- **Top layout:** B's dark bar with the same items, keeping today's shrink-to-fit links.
-- **Classic side layout:** today's bar's colours and links as a left column, with the same collapse, hover names and bottom area; classic pages otherwise unchanged. The classic top bar stays exactly as today.
-- **Banners:** a strip across the page area; the offline panel opens from it as today.
-- **Chat button:** unchanged, kept clear of the menu.
-- Tests: WD2 (side and top per the shop's setting, in both designs; collapse remembered; collapsed by default at medium widths; every role sees the same items as today; banners present; logout and the bell still work; phones unchanged).
+### Step 2. Shell (L) — done
+Decisions (Dec 2026):
+- **Side menu, both designs** (`components/shell/SideMenu.vue`, `composables/useSideMenu.ts`):
+  - top: the PURE wordmark for Pure (and the owner), another shop's name in serif in the new design; today's small logo in classic; the collapse button next to it;
+  - the pages under group titles (Κατάστημα, Πωλήσεις, Αναφορές, Πλατφόρμα, as «Περισσότερα»), so a page can move up into its group (front desk: «Πακέτα Επισκέψεων» and «Σαρωτής QR» come before the reports); collapsed, thin lines instead of titles;
+  - PrimeIcons, as today;
+  - collapsed: icons only, the name in a dark label in the menu's colour on hover;
+  - open from 1280px, collapsed below, until the user clicks; then their choice is kept on that computer for that user at every width;
+  - bottom: avatar, name (the staff member's, else the username) and role, then the bell, the language and signing out as icons; collapsed, the avatar and the bell only. Same in classic, in today's colours.
+- **Top bar:** classic exactly as today; the new design in B's dark bar with today's arrangement (links that shrink to fit, language, bell, avatar, «Αποσύνδεση»), the open page lit in the shop's colour.
+- **Page:** in the new design a cream sheet over the dark frame (rounded top-left beside the side menu, rounded top corners under the top bar). Classic pages unchanged.
+- **Banners:** in the page area; beside the side menu they stick at its top.
+- Styles: `assets/web.css` (under `.w-design`, 768px and up).
+- Tests: `tests/spec/webShell.spec.ts` (WD2).
 
 ### Step 3. Calendar (L)
 - **Frame and toolbar** in B: the serif date and the «Όλα ▾» status dropdown. Every other toolbar control stays (zoom, waitlist, search, focus, swap, wide view).

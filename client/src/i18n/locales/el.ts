@@ -178,6 +178,18 @@ export default {
       platform: "Πλατφόρμα",
       account: "Λογαριασμός",
     },
+    // Computers, the side menu (docs/redesign/WEB_REDESIGN_PLAN.md step 2).
+    menu: "Μενού",
+    collapseMenu: "Σύμπτυξη μενού",
+    expandMenu: "Ανάπτυξη μενού",
+    roles: {
+      owner: "Πλατφόρμα",
+      super_admin: "Επικεφαλής διαχειριστής",
+      admin: "Διαχειριστής",
+      frontdesk: "Ρεσεψιόν",
+      staff: "Προσωπικό",
+      client: "Πελάτης",
+    },
   },
   login: {
     backHome: "Αρχική",

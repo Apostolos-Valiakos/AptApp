@@ -1,8 +1,20 @@
 <template>
   <div
     class="min-h-screen transition-colors duration-300"
-    :class="phoneShell ? 'bg-[var(--ph-cream)]' : 'bg-[var(--p-primary-100)] dark:bg-[var(--p-primary-100)]'"
+    :class="[
+      phoneShell
+        ? 'bg-[var(--ph-cream)]'
+        : newDesign && !isBarePage
+          ? 'w-frame'
+          : 'bg-[var(--p-primary-100)] dark:bg-[var(--p-primary-100)]',
+      sideShell ? 'flex items-start' : '',
+    ]"
+    :data-shell="phoneShell ? 'phone' : sideShell ? 'side' : 'top'"
+    data-testid="app-shell"
   >
+    <!-- Computers, when the shop puts its menu on the side
+         (docs/redesign/WEB_REDESIGN_PLAN.md step 2), in either design. -->
+    <SideMenu v-if="sideShell" :design="newDesign ? 'new' : 'classic'" @logout="logout" />
     <!-- Phones (design B, docs/mobile/MOBILE_PLAN.md step 2): the dark header
          with the page's title, the page on a cream sheet, and the tab bar,
          instead of this top bar and its menu. A page with a header of its own
@@ -11,8 +23,10 @@
       <template #right><StaffNotificationBell phone /></template>
     </PhoneHeader>
     <nav
-      v-if="!isBarePage && !phoneShell"
-      class="sticky top-0 z-50 bg-gradient-to-r from-[var(--p-primary-color)] to-[var(--p-primary-600)] shadow-md"
+      v-if="!isBarePage && !phoneShell && !sideShell"
+      class="sticky top-0 z-50"
+      :class="newDesign ? 'w-topbar' : 'bg-gradient-to-r from-[var(--p-primary-color)] to-[var(--p-primary-600)] shadow-md'"
+      data-testid="top-bar"
     >
       <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-12">
@@ -38,6 +52,7 @@
                  never slide under the buttons on the right. -->
             <div
               ref="navLinksEl"
+              data-testid="nav-links"
               class="hidden md:flex items-center gap-0.5 min-w-0 flex-1 overflow-hidden mr-2"
             >
               <router-link
@@ -45,9 +60,9 @@
                 :key="item.path"
                 :to="item.path"
                 :title="navDensity.iconOnly ? item.label : undefined"
-                active-class="bg-white/25 text-white font-bold shadow-inner"
-                class="py-1 rounded-lg font-bold text-white/90 hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
-                :class="navDensity.link"
+                :active-class="newDesign ? 'w-topbar-on' : 'bg-white/25 text-white font-bold shadow-inner'"
+                class="py-1 font-bold transition-colors whitespace-nowrap flex-shrink-0"
+                :class="[navDensity.link, newDesign ? 'w-topbar-link rounded-full' : 'rounded-lg text-white/90 hover:bg-white/10 hover:text-white']"
               >
                 <i
                   v-if="navDensity.icon"
@@ -84,7 +99,8 @@
                 <button
                   @click="logout"
                   data-testid="logout"
-                  class="bg-white text-[var(--p-primary-color)] hover:bg-[var(--p-primary-50)] px-4 py-1 rounded-lg text-sm font-bold transition-all shadow-sm active:scale-95 flex-shrink-0"
+                  class="px-4 py-1 text-sm font-bold transition-all active:scale-95 flex-shrink-0"
+                  :class="newDesign ? 'w-topbar-logout rounded-full' : 'bg-white text-[var(--p-primary-color)] hover:bg-[var(--p-primary-50)] rounded-lg shadow-sm'"
                 >
                   {{ t("nav.logout") }}
                 </button>
@@ -173,9 +189,19 @@
       </transition>
     </nav>
 
+    <!-- The page area: the banners and the page. In the new design a cream
+         sheet over the dark frame, its top-left corner rounded beside the
+         side menu, its top corners under the top bar. -->
+    <div
+      :class="[
+        sideShell ? 'flex-1 min-w-0' : '',
+        newDesign && !phoneShell && !isBarePage ? (sideShell ? 'w-sheet w-sheet-side' : 'w-sheet w-sheet-top') : '',
+      ]"
+      data-testid="page-area"
+    >
     <div
       v-if="authStore.isImpersonating"
-:class="phoneShell ? 'top-0' : 'top-12'"
+:class="bannerTop"
       class="sticky z-40 bg-amber-500 text-white text-center py-2 text-sm font-bold flex items-center justify-center gap-3"
     >
       <span>{{ t('platform.banner.viewingAs', { shop: authStore.user?.shopName }) }}</span>
@@ -188,7 +214,7 @@
          conflicts to resolve (see offline/queue.ts). -->
     <div
       v-if="authStore.isAuthenticated && !authStore.isClient && (pendingWrites.length > 0 || !isOnline)"
-:class="phoneShell ? 'top-0' : 'top-12'"
+:class="bannerTop"
       class="sticky z-40"
       data-testid="offline-banner"
     >
@@ -284,6 +310,7 @@
     >
       <router-view />
     </main>
+    </div>
     <PhoneTabBar v-if="phoneShell" />
 
     <FloatingChat v-if="authStore.isAuthenticated && !authStore.isClient" />
@@ -323,6 +350,8 @@ import { useIsPhone } from "../composables/useIsPhone";
 import PhoneHeader from "./phone/PhoneHeader.vue";
 import StaffNotificationBell from "./StaffNotificationBell.vue";
 import PhoneTabBar from "./phone/PhoneTabBar.vue";
+import SideMenu from "./shell/SideMenu.vue";
+import { useThemeStore } from "../stores/themes";
 
 const router = useRouter();
 const route = useRoute();
@@ -387,6 +416,16 @@ const phoneTitle = computed(() => {
   return item?.label || "Pure";
 });
 const phoneEyebrow = computed(() => authStore.user?.shopName || authStore.user?.shop_name || "");
+// Computers (docs/redesign/WEB_REDESIGN_PLAN.md): the user's design and the
+// shop's menu position. The side menu is for staff pages only, as the phone
+// shell; the login and the portal keep their own frames.
+const theme = useThemeStore();
+const newDesign = computed(() => !isPhone.value && theme.design === "new" && !authStore.isClient);
+const sideShell = computed(
+  () => !phoneShell.value && theme.navLayout === "side" && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"),
+);
+// The banners stick under the top bar, or at the very top beside the side menu.
+const bannerTop = computed(() => (phoneShell.value || sideShell.value ? "top-0" : "top-12"));
 // The chat button moves above the tab bar while it's there (assets/phone.css).
 watch(phoneShell, (on) => document.body.classList.toggle("ph-has-tabs", on), { immediate: true });
 
@@ -555,15 +594,25 @@ onMounted(() => {
   document.addEventListener("visibilitychange", handleVisibilityChange);
   filterResyncTimer = setInterval(resyncFilterState, 45000);
 
-  // Observe the nav bar itself: its width follows the window, while the links
-  // container's own width is what the fitting changes.
-  const navBar = navLinksEl.value?.closest("nav");
-  if (navBar) {
-    navResizeObserver = new ResizeObserver(() => fitNavLinks());
-    navResizeObserver.observe(navBar);
-  }
-  fitNavLinks();
 });
+
+// Observe the nav bar itself: its width follows the window, while the links
+// container's own width is what the fitting changes. The bar comes and goes
+// when the shop moves its menu between the top and the side.
+watch(
+  navLinksEl,
+  (el) => {
+    navResizeObserver?.disconnect();
+    navResizeObserver = null;
+    const navBar = el?.closest("nav");
+    if (navBar) {
+      navResizeObserver = new ResizeObserver(() => fitNavLinks());
+      navResizeObserver.observe(navBar);
+    }
+    fitNavLinks();
+  },
+  { flush: "post" },
+);
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeydown);

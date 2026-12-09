@@ -1,0 +1,57 @@
+/* The computer design (docs/redesign/WEB_REDESIGN_PLAN.md, option B): the
+   building blocks of the frame around the staff pages. Colours are the --w-*
+   variables stores/themes.ts writes from the shop's colour. Everything here is
+   under .w-design (users who chose the new design) and from 768px up, so the
+   classic design and phones never see it. */
+@media (min-width: 768px) {
+  /* The dark frame: the shop's hue, very dark, with a glow in one corner. */
+  .w-design .w-frame {
+    background:
+      radial-gradient(60% 40% at 100% 0%, var(--w-hdr-glow) 0%, transparent 60%),
+      var(--w-hdr);
+    background-attachment: fixed;
+    color: var(--w-ink);
+  }
+
+  /* The top bar, when the shop keeps its menu on top: B's dark bar. */
+  .w-design .w-topbar {
+    background: transparent;
+    color: var(--w-hdr-ink);
+  }
+  .w-design .w-topbar-link {
+    color: var(--w-hdr-ink-dim);
+    font-weight: 600;
+  }
+  .w-design .w-topbar-link:hover {
+    color: var(--w-hdr-ink);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .w-design .w-topbar-on,
+  .w-design .w-topbar-on:hover {
+    background: var(--w-acc);
+    color: #ffffff;
+  }
+  .w-design .w-topbar-logout {
+    color: var(--w-hdr-ink);
+    border: 1px solid var(--w-hdr-line);
+  }
+  .w-design .w-topbar-logout:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  /* The page on a cream sheet over the frame. overflow: clip (not hidden)
+     rounds the corner without stopping the banners from sticking. */
+  .w-design .w-sheet {
+    background: var(--w-bg);
+    overflow: clip;
+  }
+  .w-design .w-sheet-top {
+    border-radius: 20px 20px 0 0;
+    min-height: calc(100vh - 3rem);
+  }
+  .w-design .w-sheet-side {
+    border-radius: 22px 0 0 0;
+    margin-top: 10px;
+    min-height: calc(100vh - 10px);
+  }
+}

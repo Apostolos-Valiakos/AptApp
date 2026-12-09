@@ -178,6 +178,18 @@ export default {
       platform: "Platform",
       account: "Account",
     },
+    // Computers, the side menu (docs/redesign/WEB_REDESIGN_PLAN.md step 2).
+    menu: "Menu",
+    collapseMenu: "Collapse menu",
+    expandMenu: "Expand menu",
+    roles: {
+      owner: "Platform",
+      super_admin: "Head admin",
+      admin: "Admin",
+      frontdesk: "Front desk",
+      staff: "Staff",
+      client: "Client",
+    },
   },
   login: {
     backHome: 'Home',

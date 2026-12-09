@@ -18,6 +18,9 @@ import "./assets/tailwind.css";
 // The phone design (design B): its palette and building blocks, and the serif
 // font its titles use.
 import "./assets/phone.css";
+// The computer design (docs/redesign/WEB_REDESIGN_PLAN.md), for users who
+// chose it.
+import "./assets/web.css";
 import "@fontsource/noto-serif-display/300.css";
 import { installPhoneSheetSwipe } from "./utils/phoneSheetSwipe";
 installPhoneSheetSwipe();
