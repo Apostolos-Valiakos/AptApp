@@ -352,6 +352,7 @@ import StaffNotificationBell from "./StaffNotificationBell.vue";
 import PhoneTabBar from "./phone/PhoneTabBar.vue";
 import SideMenu from "./shell/SideMenu.vue";
 import { useThemeStore } from "../stores/themes";
+import { useWebDesign } from "../composables/useWebDesign";
 
 const router = useRouter();
 const route = useRoute();
@@ -420,7 +421,7 @@ const phoneEyebrow = computed(() => authStore.user?.shopName || authStore.user?.
 // shop's menu position. The side menu is for staff pages only, as the phone
 // shell; the login and the portal keep their own frames.
 const theme = useThemeStore();
-const newDesign = computed(() => !isPhone.value && theme.design === "new" && !authStore.isClient);
+const newDesign = useWebDesign();
 const sideShell = computed(
   () => !phoneShell.value && theme.navLayout === "side" && authStore.isAuthenticated && !authStore.isClient && !isBarePage.value && route.path.startsWith("/app"),
 );

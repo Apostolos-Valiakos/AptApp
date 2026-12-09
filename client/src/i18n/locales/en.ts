@@ -2444,6 +2444,7 @@ export default {
       all: "All",
       active: "Active",
       cancelled: "Cancelled",
+      label: "Booking status",
     },
     view: {
       day: "Day",

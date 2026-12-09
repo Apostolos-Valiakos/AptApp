@@ -1,6 +1,6 @@
 # Computer redesign: plan
 
-Status: **steps 0–2 done** (Dec 2026). Branch: **`ai-assistant`**.
+Status: **steps 0–3 done** (Dec 2026). Branch: **`ai-assistant`**.
 Mock-up: `docs/redesign/web-redesign-mockup.html` (open it in a browser; option B, side navigation).
 
 The staff app on computers and tablets (768px and wider) takes the phone's
@@ -95,11 +95,13 @@ Decisions (Dec 2026):
 - Styles: `assets/web.css` (under `.w-design`, 768px and up).
 - Tests: `tests/spec/webShell.spec.ts` (WD2).
 
-### Step 3. Calendar (L)
-- **Frame and toolbar** in B: the serif date and the «Όλα ▾» status dropdown. Every other toolbar control stays (zoom, waitlist, search, focus, swap, wide view).
-- **Grid and cards:** no change (see §1). A test pins the line weights and card markings so later steps can't change them by accident.
-- **Week and month views** get the same frame.
-- Tests: WD3 (the status dropdown filters as the three buttons did; the existing C*, SA* and LV* calendar tests keep passing untouched).
+### Step 3. Calendar (L) — done
+Decisions (Dec 2026):
+- «Κλασική» keeps today's toolbar exactly, the three status buttons included.
+- New design: the toolbar on the cream page; the date in large serif with today's wording («Τετάρτη 9 Δεκ 2026», week and month titles as today); round ‹ › buttons and a «Σήμερα» pill; the status filter as one dropdown «Όλα ▾»; pill segments for the view, zoom and staff/rooms; round icon buttons; the waitlist as a pill with its name («Λίστα αναμονής») and the number; «Αναζήτηση» in the shop's colour. Every control stays.
+- The grid fills the page edge to edge, as today; column heads as today; nothing in the grid changes (pinned by `tests/booking/calendarLook.test.ts`). Week and month views share the toolbar.
+- How: the toolbar marks its parts with `data-w`, styled only under `.w-design` in `assets/web.css`; `composables/useWebDesign.ts` says whether a screen is in the new design.
+- Tests: WD3 in `tests/spec/schedulerView.spec.ts` and `tests/booking/calendarLook.test.ts`.
 
 ### Step 4. Booking dialog and all other dialogs (L)
 - The booking dialog: B header (client name in serif, status badges), pill tabs, cards for the service lines, the client sidebar as in the mock-up.

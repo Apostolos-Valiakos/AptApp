@@ -55,3 +55,88 @@
     min-height: calc(100vh - 10px);
   }
 }
+
+/* The calendar's toolbar (step 3), on the cream page. The toolbar marks its
+   parts with data-w; these rules restyle them only in the new design, so
+   «Κλασική» keeps its classes untouched. The grid itself never changes. */
+@media (min-width: 768px) {
+  .w-design [data-w="cal-toolbar"] {
+    background: var(--w-bg);
+    border-bottom-color: var(--w-line);
+  }
+  .w-design [data-w="cal-title"] {
+    font-family: var(--w-serif);
+    font-weight: 300;
+    font-size: 26px;
+    line-height: 1.15;
+    color: var(--w-ink);
+    white-space: nowrap;
+  }
+  .w-design [data-w="round"] {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid var(--w-line);
+    background: var(--w-card);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--w-ink);
+  }
+  .w-design [data-w="pill"] {
+    border-radius: 999px;
+    border: 1px solid var(--w-line);
+    background: var(--w-card);
+    color: var(--w-ink);
+    padding: 7px 16px;
+    font-size: 13px;
+  }
+  .w-design [data-w="seg"] {
+    background: var(--w-seg);
+    border-radius: 999px;
+    padding: 3px;
+  }
+  .w-design [data-w="seg"] > button {
+    border-radius: 999px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .w-design [data-w="iconbtn"] {
+    border-radius: 999px;
+  }
+  /* A pressed one (all staff shown, fit to screen) keeps its own colours. */
+  .w-design [data-w="iconbtn"]:not([aria-pressed="true"]) {
+    border-color: var(--w-line);
+    background: var(--w-card);
+    color: var(--w-ink);
+  }
+  .w-design [data-w="primary"] {
+    border-radius: 999px;
+    background: var(--w-acc);
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .w-design [data-w="pill-select"].p-select {
+    border-radius: 999px;
+    border-color: var(--w-line);
+    background: var(--w-card);
+  }
+  /* As tall as the other controls on the row. */
+  .w-design [data-w="pill-select"] .p-select-label {
+    padding: 7px 4px 7px 16px;
+    font-size: 13px;
+  }
+  .w-design .w-waitlist-count {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--w-seg);
+    color: var(--w-ink);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

@@ -2,12 +2,15 @@
   <!-- ===== TOOLBAR ===== -->
   <div
     class="relative flex flex-wrap items-center justify-between gap-3 px-4 md:px-6 py-3 border-b border-gray-100 bg-white flex-shrink-0"
+    data-w="cal-toolbar"
+    data-testid="calendar-toolbar"
   >
     <!-- LEFT: Navigation -->
     <div class="flex items-center gap-2">
       <button
         @click="canGoPrev && calendarApi?.prev()"
         :disabled="!canGoPrev"
+        data-w="round"
         class="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
         :title="t('scheduler.nav.previous')"
       >
@@ -15,12 +18,14 @@
       </button>
       <button
         @click="calendarApi?.today()"
+        data-w="pill"
         class="px-3 py-1.5 text-xs font-bold text-[var(--p-primary-700)] bg-[var(--p-primary-50)] hover:bg-[var(--p-primary-100)] rounded-lg transition-colors"
       >
         {{ t("scheduler.nav.today") }}
       </button>
       <button
         @click="calendarApi?.next()"
+        data-w="round"
         class="p-2 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-800 transition-colors"
         :title="t('scheduler.nav.next')"
       >
@@ -29,6 +34,8 @@
       <div class="relative">
         <button
           @click.stop="toggleDatePicker"
+          data-w="cal-title"
+          data-testid="calendar-title"
           class="flex items-center gap-1 text-sm md:text-base font-bold text-gray-800 min-w-[120px] md:min-w-[180px] select-none hover:text-[var(--p-primary-700)] transition-colors"
         >
           {{ currentTitle }}
@@ -66,8 +73,20 @@
 
     <!-- RIGHT: Controls -->
     <div @click.stop class="flex items-center gap-2 flex-wrap">
-      <!-- Status Filter -->
-      <div class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5">
+      <!-- Status Filter: three buttons in «Κλασική», one dropdown «Όλα ▾» in
+           the new design (docs/redesign/WEB_REDESIGN_PLAN.md step 3). -->
+      <Select
+        v-if="newDesign"
+        v-model="statusFilter"
+        :options="statusFilterOptions"
+        optionLabel="label"
+        optionValue="value"
+        :aria-label="t('scheduler.filter.label')"
+        class="p-inputtext-sm"
+        data-w="pill-select"
+        data-testid="status-filter"
+      />
+      <div v-else class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5" data-testid="status-buttons">
         <button
           v-for="opt in statusFilterOptions"
           :key="opt.value"
@@ -96,12 +115,13 @@
         filter
         :aria-label="t('scheduler.focus.label')"
         class="min-w-[12rem] p-inputtext-sm"
+        data-w="pill-select"
         data-testid="calendar-focus"
         @update:modelValue="setFocus"
       />
 
       <!-- View Toggle -->
-      <div class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5">
+      <div class="flex items-center bg-gray-100 rounded-lg p-0.5 gap-0.5" data-w="seg">
         <button
           v-for="view in viewOptions"
           :key="view.value"
@@ -120,6 +140,7 @@
       <!-- Zoom -->
       <div
         class="items-center bg-gray-100 rounded-lg p-0.5 hidden sm:flex"
+        data-w="seg"
       >
         <button
           @click="zoomOut"
@@ -146,6 +167,7 @@
       <button
         v-if="!isStaffRole"
         @click="clientSearchVisible = true"
+        data-w="primary"
         class="flex items-center gap-1.5 bg-[var(--p-primary-color)] hover:brightness-105 text-white px-3 md:px-4 py-2 rounded-lg text-xs font-bold shadow-sm active:scale-95 transition-all flex-shrink-0"
       >
         <i class="pi pi-search text-xs"></i>
@@ -157,6 +179,7 @@
         v-if="hasRooms && currentView === 'resourceTimeGridDay'"
         class="flex items-center bg-gray-100 rounded-lg p-0.5 flex-shrink-0"
         role="group"
+        data-w="seg"
         :aria-label="t('scheduler.rooms.switchLabel')"
         data-testid="calendar-mode"
       >
@@ -180,6 +203,7 @@
         <button
           v-if="currentView !== 'dayGridMonth' && !inRoomsView"
           @click="setShowAllStaff(!showAllStaff)"
+          data-w="iconbtn"
           class="p-2 rounded-lg border transition-colors flex-shrink-0"
           :class="showAllStaff ? 'border-[var(--p-primary-color)] bg-[var(--p-primary-50)] text-[var(--p-primary-700)]' : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800'"
           :title="t('scheduler.showAllStaff')"
@@ -189,8 +213,21 @@
           <i class="pi pi-users text-sm"></i>
         </button>
         <!-- The waitlist (front desk and admins; hidden by Ctrl+1); its number: the waiting clients who can be booked now. -->
+        <!-- New design: a pill with the name and the number. -->
         <button
-          v-if="showWaitlist"
+          v-if="showWaitlist && newDesign"
+          @click="waitlistPanel = true"
+          data-w="iconbtn"
+          class="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-semibold flex-shrink-0"
+          :title="waitlistCount ? `${t('waitlist.title')}: ${t('waitlist.countTitle', { n: waitlistCount })}` : t('waitlist.title')"
+          data-testid="waitlist-button"
+        >
+          <i class="pi pi-clock text-sm"></i>
+          {{ t("waitlist.title") }}
+          <span v-if="waitlistCount" class="w-waitlist-count" data-testid="waitlist-count">{{ waitlistCount }}</span>
+        </button>
+        <button
+          v-else-if="showWaitlist"
           @click="waitlistPanel = true"
           class="relative p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors flex-shrink-0"
           :title="waitlistCount ? `${t('waitlist.title')}: ${t('waitlist.countTitle', { n: waitlistCount })}` : t('waitlist.title')"
@@ -207,6 +244,7 @@
         <button
           v-if="!isStaffRole"
           @click="openSwapDialog"
+          data-w="iconbtn"
           class="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors flex-shrink-0"
           :title="t('scheduler.nav.swap')"
         >
@@ -214,6 +252,7 @@
         </button>
         <button
           @click="reorderDialogVisible = true"
+          data-w="iconbtn"
           class="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors flex-shrink-0"
           :title="t('scheduler.nav.reorderStaff')"
         >
@@ -221,6 +260,8 @@
         </button>
         <button
           @click="toggleFitStaff"
+          data-w="iconbtn"
+          :aria-pressed="fitStaff"
           :class="
             fitStaff
               ? 'bg-[var(--p-primary-50)] border-[var(--p-primary-200)] text-[var(--p-primary-600)]'
@@ -244,6 +285,7 @@
 import ColorModelToggle from "../../components/ColorModelToggle.vue";
 import { useScheduler } from "./context";
 import { useWaitlist } from "../../composables/useWaitlist";
+import { useWebDesign } from "../../composables/useWebDesign";
 
 const {
   reorderDialogVisible, settings, isStaffRole, showWaitlist, clientSearchVisible, currentTitle, currentView, todayDate, canGoPrev,
@@ -254,4 +296,5 @@ const {
 } = useScheduler();
 // The waitlist panel and its count (see composables/useWaitlist.ts).
 const { panelVisible: waitlistPanel, count: waitlistCount } = useWaitlist();
+const newDesign = useWebDesign();
 </script>

@@ -2498,6 +2498,7 @@ export default {
       all: "Όλα",
       active: "Ενεργά",
       cancelled: "Ακυρωμένα",
+      label: "Κατάσταση ραντεβού",
     },
     view: {
       day: "Ημέρα",

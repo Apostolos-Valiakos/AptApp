@@ -11,6 +11,7 @@ import BookingDialog from "../../client/src/components/BookingDialog.vue";
 import { useCalendarStore } from "../../client/src/stores/calendar";
 import { useWaitlist } from "../../client/src/composables/useWaitlist";
 import { useSettingsStore } from "../../client/src/stores/settings";
+import { useThemeStore } from "../../client/src/stores/themes";
 import { clearOfflineData } from "../../client/src/offline/queue";
 import el from "../../client/src/i18n/locales/el";
 import {
@@ -1205,6 +1206,21 @@ describe("WS6 the waitlist on the calendar", () => {
     expect(document.querySelector('[data-testid="waitlist-button"]')).not.toBeNull();
   });
 
+  // docs/redesign/WEB_REDESIGN_PLAN.md step 3: a pill with its name in the new design.
+  test("WD3 the new design's waitlist button says its name, with the number", async () => {
+    await open("frontdesk", {
+      "GET /api/v1/waitlist": { body: [waiting, { ...waiting, id: "w2" }] },
+      "GET /api/v1/waitlist/freed": { body: [] },
+      "GET /api/v1/waitlist/bookable": { body: ["w1", "w2"] },
+    });
+    expect(document.querySelector('[data-testid="waitlist-button"]')!.textContent).not.toContain(el.waitlist.title);
+    useThemeStore().applyDesign("new");
+    await settle();
+    expect(document.querySelector('[data-testid="waitlist-button"]')!.textContent).toContain(el.waitlist.title);
+    expect(count()).toBe("2");
+    useThemeStore().applyDesign("classic");
+  });
+
   test("Ctrl+1 hides it all: no button or number, the panel closes, and nothing is loaded until it's off", async () => {
     const { server } = await open("frontdesk", {
       "GET /api/v1/waitlist": { body: [waiting] },
@@ -1376,6 +1392,38 @@ describe("CE how bookings become calendar cards", () => {
     expect(await pick(el.scheduler.filter.cancelled)).toEqual(["a2"]);
     expect(await pick(el.scheduler.filter.all)).toEqual(["a1", "a2", "a3"]);
   });
+
+  // docs/redesign/WEB_REDESIGN_PLAN.md step 3: in the new design the three
+  // buttons are one dropdown «Όλα ▾»; «Κλασική» keeps the buttons.
+  test("WD3 the new design's status dropdown filters as the three buttons do", async () => {
+    const rows = [
+      booking("a1", { status: "confirmed" }),
+      booking("a2", { status: "cancelled" }, [line({ start_time: `${MONDAY}T12:00:00` })]),
+      booking("a3", { status: "completed" }, [line({ start_time: `${MONDAY}T14:00:00` })]),
+    ];
+    await cardsFor(rows);
+    expect(document.querySelector("[data-testid=status-buttons]")).not.toBeNull();
+    expect(document.querySelector("[data-testid=status-filter]")).toBeNull();
+
+    useThemeStore().applyDesign("new");
+    await settle();
+    expect(document.querySelector("[data-testid=status-buttons]")).toBeNull();
+    const pick = async (label: string) => {
+      document.querySelector<HTMLElement>("[data-testid=status-filter]")!.click();
+      await settle();
+      [...document.querySelectorAll<HTMLElement>(".p-select-option")]
+        .find((o) => o.textContent?.trim() === label)!
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      await settle();
+      return lastCards().map((c: any) => c.extendedProps.appointmentId).sort();
+    };
+    expect(document.querySelector("[data-testid=status-filter]")!.textContent).toContain(el.scheduler.filter.all);
+    expect(await pick(el.scheduler.filter.active)).toEqual(["a1", "a3"]);
+    expect(await pick(el.scheduler.filter.cancelled)).toEqual(["a2"]);
+    expect(await pick(el.scheduler.filter.all)).toEqual(["a1", "a2", "a3"]);
+    useThemeStore().applyDesign("classic");
+  });
+
 
   test("CE4 completed, cancelled, no-show and waiting-to-sync bookings are marked; others aren't", async () => {
     const at = (h: string) => [line({ start_time: `${MONDAY}T${h}:00` })];
