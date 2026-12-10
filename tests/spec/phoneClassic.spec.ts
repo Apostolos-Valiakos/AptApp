@@ -239,6 +239,21 @@ describe("WD9b the classic phone's calendar", () => {
     expect(wrapper.findComponent({ name: "BookingDialog" }).props("visible")).toBe(true);
   });
 
+  test("a staff column's header: the name in a pill, as before; the phone design's round with initials and the count", async () => {
+    const header = async (phone: "classic" | "new") => {
+      const wrapper = await open(phone);
+      const options = wrapper.findComponent({ name: "FullCalendar" }).props("options") as any;
+      const html = options.resourceLabelContent({ resource: { id: "st1", title: "Anna K", extendedProps: {} } }).html as string;
+      wrapper.unmount();
+      return html;
+    };
+    const classic = await header("classic");
+    expect(classic).toContain("rounded-lg");
+    expect(classic).toContain("Anna K");
+    expect(classic).not.toContain("phone-col-head");
+    expect(await header("new")).toContain("phone-col-head");
+  });
+
   test("the phone design keeps its own header and no toolbar", async () => {
     await open("new");
     expect(byId("calendar-toolbar")).toBeNull();

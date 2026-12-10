@@ -215,7 +215,7 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
       // which two staff can share. Grey on a day off.
       // Design B: a coloured round with the initials, the first name and how
       // many bookings that day; «Εσύ» on a therapist's own column.
-      if (isPhone.value) {
+      if (phoneDesign.value) {
         const id = String(arg.resource.id);
         const own = String((authStore.user as any)?.staff_id ?? "") === id;
         const name = String(arg.resource.title || "");
@@ -227,6 +227,16 @@ export const useCalendarOptions = (ctx: ReturnType<typeof useSchedulerCore> & Re
             <span class="ph-col-avatar" style="background:${phoneColumnColor(id)}">${escapeHtml(initials)}</span>
             <span class="ph-col-name">${own ? escapeHtml(t("scheduler.phone.you")) : escapeHtml(name.split(" ")[0])}</span>
             <span class="ph-col-count">${count}</span>
+          </div>
+        `,
+        };
+      }
+      // The classic phone look keeps the pill.
+      if (isPhone.value) {
+        return {
+          html: `
+          <div class="flex items-center justify-center py-1 px-0.5 w-full" title="${title}">
+            <span class="block max-w-full px-1 py-1 rounded-lg text-[11px] font-bold leading-tight text-center break-words line-clamp-2 ${notWorking ? "bg-gray-100 text-gray-400" : "bg-[var(--p-primary-50)] text-[var(--p-primary-700)]"}">${title}</span>
           </div>
         `,
         };
