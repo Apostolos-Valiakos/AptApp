@@ -56,14 +56,16 @@
           {{ t('profile.calendarSettings.reminderHoursNote') }}
         </p>
       </div>
-      <div class="flex items-center justify-between pt-2">
-        <div>
+      <!-- A line of its own: in a half-width card, a column is too narrow for
+           the label, its note and the switch side by side. -->
+      <div class="md:col-span-2 flex items-center justify-between gap-4" data-testid="calendar-weekends-row">
+        <div class="min-w-0">
           <p class="text-sm font-medium text-gray-700">{{ t('profile.calendarSettings.showWeekends') }}</p>
           <p class="text-xs text-gray-400">
             {{ t('profile.calendarSettings.showWeekendsNote') }}
           </p>
         </div>
-        <ToggleSwitch v-model="calSettings.showWeekends" />
+        <ToggleSwitch v-model="calSettings.showWeekends" class="shrink-0" />
       </div>
     </div>
     <CardSaveError :message="failed" />
