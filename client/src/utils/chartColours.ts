@@ -35,3 +35,12 @@ export const useChartColours = () => {
   const theme = useThemeStore();
   return computed<ChartColours | null>(() => (newDesign.value ? chartColours(theme.primaryColor) : null));
 };
+
+// The classic look's main chart colour. It used to be "var(--p-primary-color)",
+// which a canvas can't read, so Chart.js drew those bars and lines black. The
+// shop's own colour is what the classic buttons show.
+export const useChartAccent = () => {
+  const colours = useChartColours();
+  const theme = useThemeStore();
+  return computed(() => colours.value?.acc ?? theme.primaryColor);
+};

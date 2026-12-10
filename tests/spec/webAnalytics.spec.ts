@@ -107,3 +107,30 @@ describe("WD6 «Κλασική» unchanged", () => {
     expect(text("[data-w=filter-bar]")).toContain(el.analytics.filter.title);
   });
 });
+
+// A chart is drawn on a canvas, which can't read CSS variables: the classic
+// look's bars and lines came out black from "var(--p-primary-color)". Both
+// looks give Chart.js a real colour, the shop's.
+describe("WD6 chart colours", () => {
+  const accentIn = async (design: "new" | "classic", colour: string) => {
+    const { defineComponent, h } = await import("vue");
+    const { useChartAccent } = await import("../../client/src/utils/chartColours");
+    saveLogin({ id: "u1", role: "admin", shop_id: "s1" });
+    const theme = useThemeStore();
+    theme.primaryColor = colour;
+    theme.applyDesign(design);
+    let accent = "";
+    const wrapper = mountScreen(defineComponent({ setup() { const a = useChartAccent(); return () => h("i", (accent = a.value)); } }));
+    await settle();
+    wrapper.unmount();
+    return accent;
+  };
+
+  test("classic: the shop's colour, never a CSS variable", async () => {
+    expect(await accentIn("classic", "#2f6f9f")).toBe("#2f6f9f");
+  });
+  test("new: the shop's colour as the new design's readable shade", async () => {
+    const { webTokens } = await import("../../client/src/utils/webTokens");
+    expect(await accentIn("new", "#2f6f9f")).toBe(webTokens("#2f6f9f").acc);
+  });
+});
