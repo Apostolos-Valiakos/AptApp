@@ -496,6 +496,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import { useNotify } from "../composables/useNotify";
 import { exportXlsx } from "../utils/exportXlsx";
 import { api, ApiError, withMessage } from "../api/http";
@@ -746,6 +747,8 @@ const openNew = () => {
 };
 // Shown once Save was pressed without a gender (required for a new client).
 const genderMissing = ref(false);
+// «Νέος πελάτης» from the phone tab bar's +.
+useNewFromLink(openNew);
 
 // Existing logic for local dynamic fields (only used in Creation now)
 const addCustomField = () => {

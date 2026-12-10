@@ -182,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useWebDesign } from "../composables/useWebDesign";
@@ -307,4 +308,7 @@ const confirmDeleteTier = (tier: any) => {
     },
   });
 };
+
+// The phone tab bar's + opens the new form here.
+useNewFromLink(openNewDialog);
 </script>

@@ -145,6 +145,10 @@ export default {
     invalidLinkDetail: "Αυτός ο σύνδεσμος πρόσκλησης δεν είναι έγκυρος ή έχει λήξει.",
   },
   nav: {
+    // The phone tab bar's + (components/phone/PhoneTabBar.vue).
+    plus: {
+      label: "Προσθήκη",
+    },
     calendar: "Ημερολόγιο",
     staff: "Προσωπικό",
     services: "Υπηρεσίες",

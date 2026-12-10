@@ -1,10 +1,30 @@
 <template>
   <!-- The phone's floating tab bar (design B), its tabs by role
        (composables/useNavItems.ts). A page opened from «Περισσότερα» keeps
-       that tab lit. -->
+       that tab lit. In the middle, raised as the portal's Book, the +: the
+       page's own "new" form (a client on Clients, a product on Products…),
+       elsewhere a new booking. Not for therapists (the calendar is read-only
+       for them) or the platform's owner. -->
   <nav v-if="tabs.length" class="ph-tabs" :aria-label="t('nav.tabs')" data-testid="phone-tabs">
     <router-link
-      v-for="tab in tabs"
+      v-for="tab in leftTabs"
+      :key="tab.key"
+      :to="tab.path"
+      class="ph-tab"
+      :class="{ on: tab.key === activeKey }"
+      :aria-current="tab.key === activeKey ? 'page' : undefined"
+      :data-testid="`phone-tab-${tab.key}`"
+    >
+      <i :class="tab.icon"></i>
+      <span>{{ tab.label }}</span>
+    </router-link>
+    <div v-if="plusShown" class="ph-tab">
+      <button type="button" class="ph-tab-plus" :aria-label="t('nav.plus.label')" data-testid="phone-plus" @click="onPlus">
+        <i class="pi pi-plus"></i>
+      </button>
+    </div>
+    <router-link
+      v-for="tab in rightTabs"
       :key="tab.key"
       :to="tab.path"
       class="ph-tab"
@@ -20,13 +40,17 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useNavItems } from "../../composables/useNavItems";
+import { useAuthStore } from "../../stores/auth";
+import { NEW_QUERY } from "../../composables/useNewFromLink";
 
 const { t } = useI18n();
 const route = useRoute();
-const { phoneTabs: tabs } = useNavItems();
+const router = useRouter();
+const authStore = useAuthStore();
+const { phoneTabs: tabs, visibleNavItems } = useNavItems();
 
 const activeKey = computed(() => {
   // A page opened from a tab's page (the bonus from the analytics) keeps that tab lit.
@@ -35,6 +59,31 @@ const activeKey = computed(() => {
   if (exact) return exact.key;
   return tabs.value.some((tab) => tab.key === "more") ? "more" : null;
 });
+
+// The pages whose own "new" form the + opens (each opens it on ?new=1,
+// composables/useNewFromLink.ts); any other page: a new booking.
+const CALENDAR = "/app/scheduler";
+const PAGES_WITH_NEW = [
+  CALENDAR,
+  "/app/clients",
+  "/app/products",
+  "/app/gift-cards",
+  "/app/services",
+  "/app/staff",
+  "/app/expenses",
+  "/app/packages",
+  "/app/membership-tiers",
+];
+const plusShown = computed(() => !authStore.isStaff && !authStore.isOwner && visibleNavItems.value.some((i) => i.path === CALENDAR));
+// The + sits in the middle: half the tabs on each side (the extra one left).
+const half = computed(() => (plusShown.value ? Math.ceil(tabs.value.length / 2) : tabs.value.length));
+const leftTabs = computed(() => tabs.value.slice(0, half.value));
+const rightTabs = computed(() => tabs.value.slice(half.value));
+
+const onPlus = () => {
+  const path = PAGES_WITH_NEW.includes(route.path) ? route.path : CALENDAR;
+  router.push({ path, query: { [NEW_QUERY]: "1" } });
+};
 </script>
 
 <style scoped>
@@ -86,5 +135,21 @@ const activeKey = computed(() => {
   height: 4px;
   border-radius: 50%;
   background: var(--ph-accent);
+}
+/* Raised over the bar, as the portal's Book (portal/PortalShell.vue). */
+.ph-tab-plus {
+  width: 54px;
+  height: 54px;
+  margin-top: -26px;
+  border-radius: 18px;
+  background: var(--ph-ink);
+  color: var(--ph-cream);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 12px 24px -10px rgba(42, 33, 27, 0.6);
+  -webkit-tap-highlight-color: transparent;
+}
+.ph-tab-plus i {
+  font-size: 20px;
 }
 </style>

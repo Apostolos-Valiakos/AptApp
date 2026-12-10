@@ -362,6 +362,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useNotify } from "../composables/useNotify";
@@ -457,6 +458,8 @@ const openNewProductDialog = () => {
   };
   productDialog.value = true;
 };
+// «Νέο προϊόν» from the phone tab bar's +.
+useNewFromLink(openNewProductDialog);
 
 const editProduct = (product: Product) => {
   isEdit.value = true;

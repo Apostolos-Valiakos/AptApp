@@ -145,6 +145,10 @@ export default {
     invalidLinkDetail: 'This invitation link is invalid or has expired.',
   },
   nav: {
+    // The phone tab bar's + (components/phone/PhoneTabBar.vue).
+    plus: {
+      label: "Add",
+    },
     calendar: 'Calendar',
     staff: 'Staff',
     services: 'Services',

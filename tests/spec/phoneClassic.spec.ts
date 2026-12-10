@@ -226,7 +226,6 @@ describe("WD9b the classic phone's calendar", () => {
     expect(document.querySelectorAll(".grid-cols-7 button")).toHaveLength(7);
     expect(byId("phone-header-title")).toBeNull();
     expect(byId("phone-grid")).toBeNull();
-    expect(byId("phone-new-booking")).toBeNull();
   });
 
   test("a tapped booking opens the full dialog, not the sheet", async () => {

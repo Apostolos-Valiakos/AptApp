@@ -27,11 +27,12 @@
           </span>
           <Button
             :label="t('expenses.export')"
+            :aria-label="t('expenses.export')"
             icon="pi pi-file-excel"
             severity="secondary"
             outlined
             size="small"
-            class="whitespace-nowrap"
+            class="whitespace-nowrap ph-export"
             :disabled="!shown.length"
             :loading="exporting"
             data-testid="suppliers-export"

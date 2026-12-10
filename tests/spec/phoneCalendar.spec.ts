@@ -3,10 +3,12 @@
 // the list: a therapist's own day (with chips for colleagues), everyone's for
 // the front desk, free gaps in working hours, breaks, the time-now line.
 // FullCalendar is replaced, as in schedulerView.spec.ts; the list reads the
-// same bookings it would get. PH3.1–PH3.8.
+// same bookings it would get. PH3.1–PH3.8; scrolled down, the header folds
+// (PH3.9), the page holds still (PH3.10); the no-staff card (PH3.11).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
+import { createRouter, createMemoryHistory } from "vue-router";
 import SchedulerView from "../../client/src/views/SchedulerView.vue";
 import { clearOfflineData } from "../../client/src/offline/queue";
 import { setPhoneColumns } from "../../client/src/views/scheduler/phoneColumns";
@@ -66,11 +68,13 @@ const DAY = [
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
-const open = async (user: Record<string, any>, appointments = DAY) => {
+const open = async (user: Record<string, any>, appointments = DAY, path = "/app/scheduler") => {
   saveLogin({ id: "u1", shop_id: "s1", ...user });
   setActivePinia(createPinia());
   fakeServer(routes(appointments));
-  const wrapper = mountScreen(SchedulerView, { stubs });
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:rest(.*)*", component: SchedulerView }] });
+  await router.push(path);
+  const wrapper = mountScreen(defineComponent({ render: () => h(SchedulerView) }), { stubs, router });
   await settle();
   const options = wrapper.findComponent({ name: "FullCalendar" }).props("options") as any;
   await options.datesSet({
@@ -79,7 +83,7 @@ const open = async (user: Record<string, any>, appointments = DAY) => {
     view: { title: "", type: "resourceTimeGridDay", calendar: { getDate: () => new Date(`${MONDAY}T00:00:00`) } },
   });
   await settle();
-  return { wrapper, options };
+  return { wrapper, options, router };
 };
 const click = async (el: HTMLElement | null) => {
   el!.click();
@@ -191,10 +195,11 @@ describe("PH3.4 the front desk's list", () => {
     expect(dialog.props("appointment")).toMatchObject({ staff_id: "st1", start_time: expect.stringContaining("T09:00") });
   });
 
-  test("the + button opens a new booking at the next quarter hour", async () => {
-    const { wrapper } = await open({ role: "frontdesk" });
-    await click(byId("phone-new-booking"));
+  // The + is the tab bar's now (phonePlus.spec.ts): it opens the calendar with ?new=1.
+  test("the tab bar's + opens a new booking at the next quarter hour", async () => {
+    const { wrapper, router } = await open({ role: "frontdesk" }, DAY, "/app/scheduler?new=1");
     expect(wrapper.findComponent({ name: "BookingDialog" }).props("appointment")).toMatchObject({ start_time: expect.stringContaining("T11:30") });
+    expect(router.currentRoute.value.query.new).toBeUndefined();
   });
 });
 
@@ -216,6 +221,103 @@ describe("PH3.6 an empty day", () => {
   test("says so", async () => {
     await open({ role: "staff", staff_id: "st1" }, []);
     expect(byId("agenda-empty")!.textContent).toBe(el.scheduler.phone.empty);
+  });
+});
+
+describe("PH3.9 scrolled down, the header folds to give the calendar room", () => {
+  // jsdom lays nothing out: a scroll box's sizes are given, then it scrolls.
+  const scrollBox = (el: HTMLElement, { height = 500, content = 2000 } = {}) => {
+    Object.defineProperty(el, "clientHeight", { value: height, configurable: true });
+    Object.defineProperty(el, "scrollHeight", { value: content, configurable: true });
+    return async (top: number) => {
+      el.scrollTop = top;
+      el.dispatchEvent(new Event("scroll")); // doesn't bubble, as in a browser
+      await settle();
+    };
+  };
+  const folded = () => byId("phone-header")!.classList.contains("ph-cal-compact");
+  const sheetFolded = () => byId("phone-cal-sheet")!.classList.contains("ph-cal-compact");
+
+  test("the list: a slim bar with the date, the week and ⋮; the view switch hides", async () => {
+    await open({ role: "frontdesk" });
+    await click(byId("phone-view-list"));
+    const scroll = scrollBox(document.querySelector<HTMLElement>(".ph-cal-list")!);
+    expect(folded()).toBe(false);
+    await scroll(300);
+    expect(folded()).toBe(true);
+    expect(sheetFolded()).toBe(true);
+    // Still there in the slim bar: the date (the month), the week and ⋮.
+    expect(byId("phone-cal-date")).not.toBeNull();
+    expect(all("phone-week")[0].querySelectorAll("button")).toHaveLength(7);
+    expect(byId("phone-cal-menu")!.classList.contains("ph-cal-folds")).toBe(false);
+    // Folded away: search and the waitlist (and the bell beside them).
+    expect(byId("phone-cal-search")!.classList.contains("ph-cal-folds")).toBe(true);
+  });
+
+  test("the columns fold the same, their heads down to the names", async () => {
+    await open({ role: "frontdesk" });
+    const scroll = scrollBox(byId("calendar")!);
+    await scroll(300);
+    expect(folded()).toBe(true);
+    // The column heads lose their avatars and counts through this class.
+    expect(byId("phone-grid")!.closest(".ph-cal-compact")).not.toBeNull();
+  });
+
+  test("back in full only at the very top, not on scrolling up a little", async () => {
+    await open({ role: "frontdesk" });
+    await click(byId("phone-view-list"));
+    const scroll = scrollBox(document.querySelector<HTMLElement>(".ph-cal-list")!);
+    await scroll(400);
+    await scroll(120);
+    expect(folded()).toBe(true);
+    await scroll(0);
+    expect(folded()).toBe(false);
+    expect(sheetFolded()).toBe(false);
+  });
+
+  test("a sideways scroll through the columns changes nothing", async () => {
+    await open({ role: "frontdesk" });
+    const box = byId("calendar")!;
+    const scroll = scrollBox(box);
+    await scroll(300);
+    box.dispatchEvent(new Event("scroll")); // scrollLeft moved, scrollTop didn't
+    await settle();
+    expect(folded()).toBe(true);
+  });
+
+  test("a day too short to need the room doesn't fold", async () => {
+    await open({ role: "frontdesk" });
+    await click(byId("phone-view-list"));
+    const scroll = scrollBox(document.querySelector<HTMLElement>(".ph-cal-list")!, { height: 500, content: 700 });
+    await scroll(150);
+    expect(folded()).toBe(false);
+  });
+});
+
+describe("PH3.10 the page itself doesn't scroll under the calendar", () => {
+  test("held in place while the calendar is open, free again after", async () => {
+    const { wrapper } = await open({ role: "frontdesk" });
+    expect(document.documentElement.classList.contains("ph-cal-lock")).toBe(true);
+    wrapper.unmount();
+    expect(document.documentElement.classList.contains("ph-cal-lock")).toBe(false);
+  });
+});
+
+describe("PH3.11 «Δεν υπάρχει προσωπικό» only when there's no staff", () => {
+  test("not under the calendar when there is staff", async () => {
+    await open({ role: "frontdesk" });
+    expect(byId("calendar")).not.toBeNull();
+    expect(document.body.textContent).not.toContain(el.scheduler.noStaff.title);
+  });
+
+  test("in place of the calendar when there's none", async () => {
+    saveLogin({ id: "u1", shop_id: "s1", role: "frontdesk" });
+    setActivePinia(createPinia());
+    fakeServer({ ...routes([]), "GET /api/v1/staff": { body: [] } });
+    mountScreen(SchedulerView, { stubs });
+    for (let i = 0; i < 3; i++) await settle();
+    expect(byId("calendar")).toBeNull();
+    expect(document.body.textContent).toContain(el.scheduler.noStaff.title);
   });
 });
 

@@ -506,6 +506,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { usePhoneDesign } from "../composables/usePhoneDesign";
@@ -967,6 +968,9 @@ const deleteService = async (service: any) => {
 };
 
 const formatDurationLabel = (minutes: number) => formatDuration(minutes, t);
+
+// The phone tab bar's + opens the new form here.
+useNewFromLink(openNew);
 </script>
 
 <style scoped>

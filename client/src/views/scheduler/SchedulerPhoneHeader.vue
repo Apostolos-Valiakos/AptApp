@@ -3,16 +3,18 @@
        for a therapist (else «Το πρόγραμμα»), the week strip (swipe for the
        next or previous week) and the buttons: client search, the waitlist
        and the ⋮ menu. Tapping the date opens a month to jump to any day. -->
-  <PhoneHeader :title="phoneTitle" :eyebrow="''">
+  <!-- Scrolled down (headerCompact): a slim bar of the date, the week strip
+       in one row and ⋮ (the fold's look is in scheduler.css). -->
+  <PhoneHeader :title="phoneTitle" :eyebrow="''" :class="{ 'ph-cal-compact': headerCompact }" :data-compact="headerCompact || undefined">
     <template #right>
-      <button v-if="!isStaffRole" type="button" class="ph-icon-btn" :aria-label="t('clientSearch.button')" data-testid="phone-cal-search" @click="clientSearchVisible = true">
+      <button v-if="!isStaffRole" type="button" class="ph-icon-btn ph-cal-folds" :aria-label="t('clientSearch.button')" data-testid="phone-cal-search" @click="clientSearchVisible = true">
         <i class="pi pi-search text-[15px]"></i>
       </button>
-      <button v-if="showWaitlist" type="button" class="ph-icon-btn relative" :aria-label="t('waitlist.title')" data-testid="waitlist-button" @click="waitlistPanel = true">
+      <button v-if="showWaitlist" type="button" class="ph-icon-btn ph-cal-folds relative" :aria-label="t('waitlist.title')" data-testid="waitlist-button" @click="waitlistPanel = true">
         <i class="pi pi-list text-[15px]"></i>
         <span v-if="waitlistCount" class="ph-cal-badge" data-testid="waitlist-count">{{ waitlistCount }}</span>
       </button>
-      <StaffNotificationBell phone />
+      <span class="ph-cal-folds"><StaffNotificationBell phone /></span>
       <button type="button" class="ph-icon-btn" :aria-label="t('scheduler.mobile.menu')" data-testid="phone-cal-menu" @click="menuOpen = true">
         <i class="pi pi-ellipsis-v text-[15px]"></i>
       </button>
@@ -96,7 +98,7 @@ import { useWaitlist } from "../../composables/useWaitlist";
 const {
   t, isStaffRole, showWaitlist, clientSearchVisible, weekStrip, goToDay, onStripTouchStart, onStripTouchEnd, viewDate, todayDate, dateLocale,
   statusFilter, statusFilterOptions, showAllStaff, setShowAllStaff, reorderDialogVisible, openSwapDialog, phoneTitle, phoneView,
-  phoneColumns, setPhoneColumns, MIN_COLUMNS, MAX_COLUMNS,
+  headerCompact, phoneColumns, setPhoneColumns, MIN_COLUMNS, MAX_COLUMNS,
 } = useScheduler();
 const { panelVisible: waitlistPanel, count: waitlistCount } = useWaitlist();
 

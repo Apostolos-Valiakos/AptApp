@@ -115,6 +115,8 @@
           <Button
             icon="pi pi-file-excel"
             :label="t('dailyReport.exportExcel')"
+            :aria-label="t('dailyReport.exportExcel')"
+            class="ph-export"
             severity="secondary"
             size="small"
             :disabled="!shownPayments.length"

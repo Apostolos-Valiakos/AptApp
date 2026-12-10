@@ -481,3 +481,110 @@
   white-space: normal;
   padding: 2px 4px;
 }
+
+/* Phones: scrolled down, the header folds to a slim bar (usePhoneCalendar,
+   headerCompact): the date with ⋮ beside it, the week strip in one row;
+   the view switch hides and the column heads keep only the names. Back in
+   full at the very top. 0.2 s, as FOLD_MS. */
+.ph-cal .ph-head {
+  transition: padding 0.2s ease;
+}
+.ph-cal .ph-head-title h1 {
+  max-height: 80px;
+  transition: max-height 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
+}
+.ph-cal .ph-cal-week,
+.ph-cal .ph-cal-week button {
+  transition: padding 0.2s ease, min-height 0.2s ease;
+}
+.ph-head.ph-cal-compact {
+  padding-top: calc(var(--ph-safe-top) + 4px);
+  padding-bottom: 32px;
+}
+.ph-head.ph-cal-compact .ph-head-word,
+.ph-head.ph-cal-compact .ph-cal-folds {
+  display: none;
+}
+.ph-head.ph-cal-compact .ph-head-row {
+  position: absolute;
+  top: calc(var(--ph-safe-top) + 2px);
+  right: 0;
+  z-index: 1;
+  min-height: 36px;
+}
+.ph-head.ph-cal-compact .ph-head-row .ph-icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.ph-head.ph-cal-compact .ph-head-title {
+  padding: 0 64px 0 20px;
+}
+.ph-head.ph-cal-compact .ph-head-title h1 {
+  max-height: 0;
+  margin: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+.ph-head.ph-cal-compact .ph-cal-week {
+  padding: 4px 12px 0;
+}
+.ph-head.ph-cal-compact .ph-cal-week button {
+  flex-direction: row;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 0;
+  border-radius: 11px;
+}
+.ph-head.ph-cal-compact .ph-cal-week b {
+  font-size: 15px;
+}
+.ph-cal .ph-cal-bar {
+  max-height: 72px;
+  transition: max-height 0.2s ease, padding 0.2s ease, opacity 0.2s ease;
+}
+.ph-cal .ph-cal-sheet {
+  transition: padding 0.2s ease;
+}
+.ph-cal .ph-cal-sheet.ph-cal-compact {
+  padding-top: 8px;
+}
+.ph-cal .ph-cal-sheet.ph-cal-compact .ph-cal-bar {
+  max-height: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ph-col-avatar {
+  transition: height 0.2s ease, opacity 0.2s ease;
+}
+.ph-col-count {
+  max-height: 14px;
+  transition: max-height 0.2s ease, opacity 0.2s ease;
+}
+.ph-cal-compact .ph-col-avatar {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  box-shadow: none !important;
+}
+.ph-cal-compact .ph-col-count {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+/* The page itself stays put under the phone calendar: only the list or the
+   columns scroll, so the header can't be carried off the top (leaving an
+   empty band under the calendar). overflow: hidden alone still lets the
+   browser scroll the page from code (bringing something into view); a body
+   pinned to the screen can't move at all. */
+html.ph-cal-lock,
+html.ph-cal-lock body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.ph-cal-lock body {
+  position: fixed;
+  inset: 0;
+}

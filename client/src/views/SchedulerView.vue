@@ -6,8 +6,14 @@
          header with the week, then a sheet with the list or the columns. -->
     <SchedulerPhoneHeader v-if="isPhone" />
 
-    <div :class="isPhone ? 'ph-cal-sheet' : 'contents'">
-    <div v-if="isPhone" class="ph-cal-bar">
+    <!-- Scrolled down, the header folds (usePhoneCalendar, headerCompact);
+         scroll doesn't bubble, so it's listened for on the way down. -->
+    <div
+      :class="isPhone ? ['ph-cal-sheet', { 'ph-cal-compact': headerCompact }] : 'contents'"
+      data-testid="phone-cal-sheet"
+      @scroll.capture="isPhone && onSheetScroll($event)"
+    >
+    <div v-if="isPhone" class="ph-cal-bar" data-testid="phone-cal-bar">
       <div class="ph-seg flex-1" role="group" :aria-label="t('scheduler.phone.viewLabel')" data-testid="phone-view">
         <button type="button" :aria-pressed="phoneView === 'list'" data-testid="phone-view-list" @click="setPhoneView('list')">{{ t("scheduler.phone.list") }}</button>
         <button type="button" :aria-pressed="phoneView === 'staff'" data-testid="phone-view-staff" @click="setPhoneView('staff')">{{ t("scheduler.phone.staff") }}</button>
@@ -48,17 +54,19 @@
           </div>
         </transition>
 
-        <FullCalendar
-          v-if="calendarResources.length > 0"
-          ref="fullCalendar"
-          :options="calendarOptions"
-          :style="{ '--slot-row-height': `${slotRowHeight}px` }"
-          class="h-full w-full"
-        />
-        <!-- Everyone's week: the summary grid over the calendar. -->
-        <SchedulerWeekSummary v-if="showWeekSummary && calendarResources.length > 0" />
+        <template v-if="calendarResources.length > 0">
+          <FullCalendar
+            ref="fullCalendar"
+            :options="calendarOptions"
+            :style="{ '--slot-row-height': `${slotRowHeight}px` }"
+            class="h-full w-full"
+          />
+          <!-- Everyone's week: the summary grid over the calendar. -->
+          <SchedulerWeekSummary v-if="showWeekSummary" />
+        </template>
 
-        <!-- Empty state -->
+        <!-- Empty state: only when there's no staff to show at all (it used
+             to follow the week summary, and so sat under the calendar). -->
         <div
           v-else
           class="h-full flex flex-col items-center justify-center bg-gray-50/50"
@@ -93,10 +101,7 @@
     </div>
     <!-- Phones: a booking tapped, in a sheet first (step 5). -->
     <BookingSheet v-if="isPhone" :event="phoneSheetEvent" @close="closeSheet" @edit="sheetEdit" @pay="sheetPay" @client="sheetClient" />
-    <!-- Phones: a new booking at the next quarter hour (front desk). -->
-    <button v-if="isPhone && !isStaffRole" type="button" class="ph-cal-fab" :aria-label="t('scheduler.phone.newBooking')" data-testid="phone-new-booking" @click="newBookingNow">
-      <i class="pi pi-plus"></i>
-    </button>
+    <!-- Phones: a new booking is the tab bar's + (components/phone/PhoneTabBar.vue). -->
 
     <!-- The calendar's own questions (moving or resizing a card, the waiting
          list, the quick profile). The booking dialog asks in its own box. -->
@@ -220,8 +225,8 @@ const {
   fullProfileTab, swapDialogVisible, selectedAppointment, fullCalendar, isFetching, shopSlotMinTime, shopSlotMaxTime, handleSwap,
   handleReorderSave, handleSave, handleRefresh, onClientSelected, onBookForClient, quickProfileReloadKey, openFromQuickProfile, onOpenFullProfile,
   t, calendarResources, hoveredAppointment, hoverAnchorRect, slotRowHeight, closeMenus, calendarOptions, showWeekSummary,
-  phoneDesign: isPhone, hasRooms, phoneView, setPhoneView, newBookingNow, phoneColumns, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
-  phoneSheetEvent, closeSheet, sheetEdit, sheetPay, sheetClient,
+  phoneDesign: isPhone, hasRooms, phoneView, setPhoneView, phoneColumns, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
+  phoneSheetEvent, closeSheet, sheetEdit, sheetPay, sheetClient, headerCompact, onSheetScroll,
 } = { ...core, ...phone, ...docked, ...data, ...hover, ...zoom, ...moves, ...live, ...options, ...phoneCal };
 
 // The waitlist (front desk and admins) and the times cancellations freed for
@@ -306,20 +311,5 @@ const openFromWaitlist = (seed: Record<string, any>) => {
    their end so the last ones can be brought above the bar. */
 .ph-cal-grid :deep(.fc-scrollgrid-section-body .fc-scroller) {
   padding-bottom: calc(var(--ph-safe-bottom) + 92px);
-}
-.ph-cal-fab {
-  position: fixed;
-  right: 20px;
-  bottom: calc(var(--ph-safe-bottom) + 96px);
-  z-index: 44;
-  width: 58px;
-  height: 58px;
-  border-radius: 20px;
-  background: var(--ph-ink);
-  color: var(--ph-cream);
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-  box-shadow: 0 12px 24px -10px rgba(42, 33, 27, 0.6);
 }
 </style>

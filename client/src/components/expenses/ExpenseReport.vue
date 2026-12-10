@@ -6,7 +6,7 @@
           <label class="block text-xs font-medium text-gray-500 mb-1">{{ t("expenses.report.month") }}</label>
           <Calendar v-model="month" view="month" dateFormat="mm/yy" showIcon data-testid="report-month" @update:modelValue="load" />
         </div>
-        <Button icon="pi pi-file-excel" :label="t('expenses.report.export')" severity="secondary" outlined :disabled="!report" data-testid="report-export" @click="exportExcel" />
+        <Button icon="pi pi-file-excel" :label="t('expenses.report.export')" :aria-label="t('expenses.report.export')" class="ph-export" severity="secondary" outlined :disabled="!report" data-testid="report-export" @click="exportExcel" />
       </div>
 
       <div v-if="report" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">

@@ -358,6 +358,7 @@ import { useChatStore } from "../stores/chat";
 import { useAuthStore } from "../stores/auth";
 import { useToast } from "primevue/usetoast";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 
 const chatStore = useChatStore();
 const authStore = useAuthStore();
@@ -379,27 +380,28 @@ const newChannel = ref({
 });
 
 
-// Phones: the round button slides away while the page scrolls down (it would
-// cover row buttons) and comes back on scrolling up or when scrolling stops.
+// Phones: the round button slides away once a page is scrolled from its top
+// (it would cover row buttons and the calendar) and comes back only at the
+// very top, or on another page.
 const tucked = ref(false);
-let lastScrollY = 0;
-let showAgain: ReturnType<typeof setTimeout> | undefined;
+const lastScrollTop = new WeakMap<object, number>();
 const onAnyScroll = (e: Event) => {
   if (!isMobile.value || !chatStore.isMinimized) return;
   const el = e.target === document ? document.scrollingElement : (e.target as HTMLElement);
-  const y = el?.scrollTop ?? 0;
-  if (y > lastScrollY + 4) tucked.value = true;
-  else if (y < lastScrollY - 4) tucked.value = false;
-  lastScrollY = y;
-  clearTimeout(showAgain);
-  showAgain = setTimeout(() => (tucked.value = false), 900);
+  if (!el) return;
+  const y = el.scrollTop;
+  const before = lastScrollTop.get(el) ?? 0;
+  lastScrollTop.set(el, y);
+  if (y === before) return; // sideways (a wide table, the calendar's columns)
+  if (y <= 0) tucked.value = false;
+  else if (y > 4) tucked.value = true;
 };
 // Capture: scrolling inside a page's own scroll area counts too.
 window.addEventListener("scroll", onAnyScroll, { capture: true, passive: true });
-onUnmounted(() => {
-  window.removeEventListener("scroll", onAnyScroll, { capture: true });
-  clearTimeout(showAgain);
-});
+onUnmounted(() => window.removeEventListener("scroll", onAnyScroll, { capture: true }));
+// A new page starts at its top.
+const route = useRoute();
+watch(() => route.path, () => (tucked.value = false));
 
 const currentUserId = computed(
   () => authStore.user?.id || localStorage.getItem("userId"),

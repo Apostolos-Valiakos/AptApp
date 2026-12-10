@@ -22,10 +22,11 @@
         </div>
         <Button
           :label="t('bonus.export')"
+          :aria-label="t('bonus.export')"
           icon="pi pi-file-excel"
           severity="secondary"
           outlined
-          class="col-span-2 sm:col-span-1 whitespace-nowrap"
+          class="col-span-2 sm:col-span-1 whitespace-nowrap ph-export"
           :disabled="!report?.staff.length"
           data-testid="bonus-export"
           @click="exportExcel"

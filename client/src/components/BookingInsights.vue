@@ -110,7 +110,7 @@
               <p class="text-xs text-gray-400">{{ period ? t("analytics.insights.inPeriod", { period }) : t("analytics.insights.allDates") }}</p>
               <p class="text-xs text-gray-400 mb-3">{{ topShareNote }}</p>
             </div>
-            <Button v-if="list.rows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" size="small" text :data-testid="`export-top-${list.key}`" @click="exportList(list)" />
+            <Button v-if="list.rows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" :aria-label="t('analytics.details.export')" class="ph-export" size="small" text :data-testid="`export-top-${list.key}`" @click="exportList(list)" />
           </div>
           <div v-if="list.rows.length === 0" class="text-sm text-gray-400">{{ t("analytics.insights.none") }}</div>
           <DataTable v-else :value="list.rows" paginator :rows="10" class="p-datatable-sm text-xs sm:text-sm" dataKey="id">
@@ -136,7 +136,7 @@
             <h3 class="font-bold text-gray-800">{{ t("analytics.insights.topCombined") }}</h3>
             <p class="text-xs text-gray-400 mb-3">{{ t("analytics.insights.topCombinedNote") }}</p>
           </div>
-          <Button v-if="combinedRows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" size="small" text data-testid="export-top-combined" @click="exportCombined" />
+          <Button v-if="combinedRows.length" icon="pi pi-file-excel" :label="t('analytics.details.export')" :aria-label="t('analytics.details.export')" class="ph-export" size="small" text data-testid="export-top-combined" @click="exportCombined" />
         </div>
         <div v-if="combinedRows.length === 0" class="text-sm text-gray-400">{{ t("analytics.insights.none") }}</div>
         <DataTable v-else :value="combinedRows" paginator :rows="10" class="p-datatable-sm text-xs sm:text-sm" dataKey="id">

@@ -220,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useNotify } from "../composables/useNotify";
@@ -338,6 +339,8 @@ const openNewDialog = () => {
   };
   cardDialog.value = true;
 };
+// «Νέα δωροκάρτα» from the phone tab bar's +.
+useNewFromLink(openNewDialog);
 
 const editCard = (card: any) => {
   isEdit.value = true;

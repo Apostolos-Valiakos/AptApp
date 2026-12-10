@@ -83,11 +83,12 @@
           </span>
           <Button
             :label="t('expenses.export')"
+            :aria-label="t('expenses.export')"
             icon="pi pi-file-excel"
             severity="secondary"
             outlined
             size="small"
-            class="whitespace-nowrap"
+            class="whitespace-nowrap ph-export"
             :disabled="!visible.length"
             data-testid="expenses-export"
             @click="exportExcel"
@@ -222,6 +223,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNewFromLink } from "../composables/useNewFromLink";
 import PhoneItemList from "../components/phone/PhoneItemList.vue";
 import type { PhoneRow, PhoneAction } from "../components/phone/types";
 import { useWebDesign } from "../composables/useWebDesign";
@@ -540,6 +542,9 @@ const remove = (e: any) =>
   });
 
 onMounted(() => Promise.all([load(), loadCategories(), loadSuppliers()]));
+
+// The phone tab bar's + opens the new form here.
+useNewFromLink(openNew);
 </script>
 
 <style>

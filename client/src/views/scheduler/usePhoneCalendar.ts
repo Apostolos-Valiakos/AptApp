@@ -7,9 +7,16 @@ import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { buildAgenda, atTime } from "../../utils/agenda";
 import { getWorkingRangesForDate, toLocalDateStr } from "../../utils/staffAvailability";
 import { greetingKey, greetingName } from "../../utils/rememberedLogin";
+import { useNewFromLink } from "../../composables/useNewFromLink";
 import { phoneColumns, setPhoneColumns, phoneColumnWidth, pinchColumns, MIN_COLUMNS, MAX_COLUMNS } from "./phoneColumns";
 
 export type PhoneView = "list" | "staff" | "rooms";
+// Folding the header: after this much scrolling, when the page has more to
+// scroll than folding frees (the header, the view switch, the avatars), and
+// in this long (the CSS transitions in scheduler.css).
+const FOLD_AFTER_PX = 24;
+const FOLD_FREES_PX = 260;
+const FOLD_MS = 200;
 const VIEW_KEY = "scheduler.phoneView";
 
 // ctx: every other part of the calendar (context.ts); this one comes last.
@@ -45,6 +52,35 @@ export const usePhoneCalendar = (ctx: Record<string, any>) => {
   watch(hasRooms, (has) => {
     if (!has && phoneView.value === "rooms") phoneView.value = "staff";
   });
+
+  // --- Scrolled down, more of the calendar: the header folds to a slim bar
+  // (the date, the week strip in one row, ⋮), the view switch hides and the
+  // column heads keep only the names. Back in full only at the very top.
+  const headerCompact = ref(false);
+  const lastScrollTop = new WeakMap<Element, number>();
+  const onSheetScroll = (event: Event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLElement)) return;
+    const top = el.scrollTop;
+    const before = lastScrollTop.get(el) ?? 0;
+    lastScrollTop.set(el, top);
+    if (top === before) return; // sideways, through the columns
+    if (top <= 0) headerCompact.value = false;
+    // Only where there's more to scroll than folding frees: otherwise the
+    // taller box would bring the scroll back to the top and unfold it again.
+    else if (top > FOLD_AFTER_PX && el.scrollHeight - el.clientHeight > FOLD_FREES_PX) headerCompact.value = true;
+  };
+  // FullCalendar measures its box again once the fold has finished moving.
+  watch(headerCompact, () => setTimeout(() => calendarApi.value?.updateSize(), FOLD_MS + 20));
+
+  // The page itself never scrolls under the calendar, only the list or the
+  // columns do: otherwise a swipe could carry the header's buttons off screen.
+  const lockPage = (on: boolean) => document.documentElement.classList.toggle("ph-cal-lock", on);
+  watch(isPhone, (on) => lockPage(!!on), { immediate: true });
+  onMounted(() => {
+    if (isPhone.value && window.scrollY) window.scrollTo(0, 0);
+  });
+  onUnmounted(() => lockPage(false));
 
   // --- Phones show one day at a time (no week or month).
   const keepDayView = () => {
@@ -177,6 +213,16 @@ export const usePhoneCalendar = (ctx: Record<string, any>) => {
     else start.setHours(Number(String(shopSlotMinTime.value).slice(0, 2)) || 9, 0, 0, 0);
     await openNewBooking(start, new Date(start.getTime() + 60 * 60000), shownStaffId.value, staffName(shownStaffId.value));
   };
+  // The tab bar's + (on the calendar, or a new booking from another page):
+  // once FullCalendar is there, which writes the booking's times.
+  useNewFromLink(() => {
+    if (calendarApi.value) return newBookingNow();
+    const stop = watch(calendarApi, (api) => {
+      if (!api) return;
+      stop();
+      newBookingNow();
+    });
+  });
 
   // --- Columns across (step 4): the chosen number sets each column's width;
   // a sideways pinch on the grid changes it, as do − / + in the ⋮ menu.
@@ -223,6 +269,7 @@ export const usePhoneCalendar = (ctx: Record<string, any>) => {
   return {
     closeSheet, sheetEdit, sheetPay, sheetClient,
     phoneColumns, setPhoneColumns, MIN_COLUMNS, MAX_COLUMNS, onGridTouchStart, onGridTouchMove, onGridTouchEnd,
+    headerCompact, onSheetScroll,
     phoneView, setPhoneView, staffChip, staffChips, shownStaffId, agendaRows, agendaSummary, phoneTitle, openCard, openGap, newBookingNow, ownStaffId,
   };
 };

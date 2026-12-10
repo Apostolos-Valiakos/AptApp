@@ -15,6 +15,8 @@
         <Button
           icon="pi pi-file-excel"
           :label="t('analytics.details.export')"
+          :aria-label="t('analytics.details.export')"
+          class="ph-export"
           severity="secondary"
           outlined
           size="small"

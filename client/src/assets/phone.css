@@ -175,10 +175,43 @@
   padding: 0;
 }
 
-/* The staff chat button sits above the tab bar and the + button. */
+/* The staff chat button sits above the tab bar and a page's own + button. */
 @media (max-width: 767px) {
   :root:not(.ph-classic) body.ph-has-tabs .floating-chat.minimized {
     bottom: calc(var(--ph-safe-bottom) + 172px) !important;
+  }
+}
+
+/* Scrollbars in Pure's bronze (#8B6F4E) on phones, whatever the shop's
+   colour (computers keep the shop's, components/Layout.vue). */
+@media (max-width: 767px) {
+  /* The page's own scrollbar (the root's) and every box's inside it. */
+  :root:not(.ph-classic)::-webkit-scrollbar-track,
+  :root:not(.ph-classic) ::-webkit-scrollbar-track {
+    background: var(--ph-cream);
+  }
+  :root:not(.ph-classic)::-webkit-scrollbar-thumb,
+  :root:not(.ph-classic) ::-webkit-scrollbar-thumb,
+  :root:not(.ph-classic) ::-webkit-scrollbar-thumb:hover {
+    background: #8b6f4e;
+  }
+}
+
+/* «Εξαγωγή σε Excel» on phones: a round button with the icon only (its name
+   stays in aria-label). */
+@media (max-width: 767px) {
+  :root:not(.ph-classic) .p-button.ph-export {
+    /* 44: phones' smallest tap target, so it stays a circle. */
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+    flex: none;
+    justify-self: start;
+    border-radius: 50%;
+  }
+  :root:not(.ph-classic) .p-button.ph-export .p-button-label {
+    display: none;
   }
 }
 

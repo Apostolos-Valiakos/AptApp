@@ -59,7 +59,9 @@
         </div>
       </div>
 
-      <div class="flex gap-6 border-b border-gray-200 mb-6 overflow-x-auto">
+      <!-- flex-none: in the dialog's column the form below would otherwise
+           squeeze this row down to its scrollbar on a phone, hiding the tabs. -->
+      <div class="flex flex-none gap-6 border-b border-gray-200 mb-6 overflow-x-auto" data-testid="client-profile-tabs">
         <button
           v-for="tab in ['Info', 'Files', 'History', 'Membership', 'Packages']"
           :key="tab"
