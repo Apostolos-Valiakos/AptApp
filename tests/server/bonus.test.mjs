@@ -271,6 +271,9 @@ test("a redemption counts at the price of the service it stands for, as it was w
   const holistic = serviceId("ΕΞΑΓΥΡΩΣΗ HOLISTIC");
   const hotStones = serviceId("ΕΞΑΓΥΡΩΣΗ HOT STONES");
   assert.ok(holistic && hotStones, "the redemptions exist in the dev data");
+  // The shop has since linked HOT STONES in the service form; the test starts
+  // from the migration's state, where it had no exact name match.
+  sql(DB, `UPDATE services SET bonus_service_id = NULL WHERE id = '${hotStones}'`);
   // The migration links exact name matches only.
   assert.equal(sql(DB, `SELECT b.name || ' ' || b.price FROM services r JOIN services b ON b.id = r.bonus_service_id WHERE r.id = '${holistic}'`), "HOLISTIC 32.00");
   assert.equal(sql(DB, `SELECT bonus_service_id IS NULL FROM services WHERE id = '${hotStones}'`), "t");
@@ -349,8 +352,10 @@ test("a package's sessions, the paid one too, count as one session of the linked
   const serviceId = (name) => sql(DB, `SELECT id FROM services WHERE shop_id = '${SHOP}' AND trim(name) = '${name}' LIMIT 1`);
   const pure = serviceId("Pure Massage");
   const diagnostic = serviceId("ΔΙΑΓΝΩΣΤΙΚΟ ΡΑΝΤΕΒΟΥ");
-  // The migration: €2.20 for the diagnostic appointment, the dev data's package linked by name.
-  assert.equal(sql(DB, `SELECT bonus_fixed FROM services WHERE id = '${diagnostic}'`), "2.20");
+  // The migration gave the diagnostic appointment €2.20; the shop may have
+  // changed it since, so the test sets it for itself.
+  sql(DB, `UPDATE services SET bonus_fixed = 2.20 WHERE id = '${diagnostic}'`);
+  // The dev data's package, linked by name by the migration.
   assert.equal(sql(DB, `SELECT b.name FROM services p JOIN services b ON b.id = p.bonus_service_id WHERE trim(p.name) = '5 PURE'`), "Pure Massage");
 
   // Any service can be linked in the service form; a fixed amount must be a sensible number.
@@ -480,11 +485,12 @@ test("a sales target pays the highest step reached in the month; review counts p
 });
 
 test("laser by the hour, a deduction per service and a fixed amount up to 30′ past; aestheticians set up by the migration", async () => {
-  // The migration gave every aesthetician (specialty Αισθητικός) a percent rule with laser at €4 an
-  // hour, €15 off and €2.20 up to 30′ past. Only checked when the dev data has aestheticians.
-  const aestheticianRules = sql(DB, `SELECT DISTINCT laser_amount_per_hour || ' ' || deduction_per_service || ' ' || last_service_fixed || ' ' || kind FROM staff_bonus_rules r JOIN staff st ON st.id = r.staff_id WHERE st.shop_id = '${SHOP}' AND upper(st.specialty) LIKE '%ΑΙΣΘΗΤΙΚ%'`);
-  const aestheticians = Number(sql(DB, `SELECT count(*) FROM staff WHERE shop_id = '${SHOP}' AND upper(specialty) LIKE '%ΑΙΣΘΗΤΙΚ%'`));
-  if (aestheticians) assert.equal(aestheticianRules, "4.00 15.00 2.20 percent");
+  // The migration gives an aesthetician (specialty Αισθητικός) without rules a percent rule with
+  // laser at €4 an hour, €15 off and €2.20 up to 30′ past. Checked on one of the test's own: the
+  // shop has since changed its aestheticians' amounts.
+  const aesthetician = sql(DB, `INSERT INTO staff (name, shop_id, specialty) VALUES ('Aesthetician Tester', '${SHOP}', 'Αισθητικός') RETURNING id`).split("\n")[0];
+  sql(DB, fs.readFileSync(new URL("../../server/migrations/0024_bonus_laser_deduction_last_service.sql", import.meta.url), "utf8"));
+  assert.equal(sql(DB, `SELECT laser_amount_per_hour || ' ' || deduction_per_service || ' ' || last_service_fixed || ' ' || kind FROM staff_bonus_rules WHERE staff_id = '${aesthetician}'`), "4.00 15.00 2.20 percent");
 
   const member = sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('Laser Tester', '${SHOP}') RETURNING id`).split("\n")[0];
   // One service per price: the bonus counts a line at its list price.

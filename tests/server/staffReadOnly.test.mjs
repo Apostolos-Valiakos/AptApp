@@ -28,7 +28,9 @@ before(async () => {
   const staffUser = sql(DB, `SELECT id || '|' || staff_id FROM users WHERE shop_id = '${SHOP}' AND role = 'staff' AND staff_id IS NOT NULL ORDER BY id LIMIT 1`).split("|");
   const frontdesk = sql(DB, `SELECT id FROM users WHERE shop_id = '${SHOP}' AND role = 'frontdesk' ORDER BY id LIMIT 1`);
   ids.staff = staffUser[1];
-  ids.appointment = sql(DB, `SELECT id FROM appointments WHERE shop_id = '${SHOP}' ORDER BY created_at DESC NULLS LAST LIMIT 1`);
+  // An unpaid booking: a paid one is locked for front desk (409 paid_locked)
+  // before what's sent is checked.
+  ids.appointment = sql(DB, `SELECT id FROM appointments a WHERE shop_id = '${SHOP}' AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.appointment_id = a.id) ORDER BY created_at DESC NULLS LAST LIMIT 1`);
   ids.client = sql(DB, `SELECT id FROM clients WHERE shop_id = '${SHOP}' ORDER BY id LIMIT 1`);
   ids.timeOff = sql(DB, `SELECT id FROM staff_time_off WHERE staff_id = '${ids.staff}' LIMIT 1`) || "00000000-0000-0000-0000-000000000000";
   server = await startServer(uri, PORT);

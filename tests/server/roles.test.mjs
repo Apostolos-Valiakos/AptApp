@@ -27,6 +27,8 @@ before(async () => {
   const clientUser = sql(DB, `SELECT id || '|' || client_id FROM users WHERE shop_id = '${SHOP}' AND role = 'client' AND client_id IS NOT NULL ORDER BY id LIMIT 1`);
   const staffUser = sql(DB, `SELECT id || '|' || staff_id FROM users WHERE shop_id = '${SHOP}' AND role = 'staff' AND staff_id IS NOT NULL ORDER BY id LIMIT 1`);
   ids.client = clientUser.split("|")[1];
+  // The portal's services list needs online booking on, whatever the dev shop has.
+  sql(DB, `UPDATE shops SET self_booking_enabled = true WHERE id = '${SHOP}'`);
   const sign = (userId, role, extra) => jwt.sign({ userId, role, shopId: SHOP, ...extra }, process.env.JWT_SECRET);
   server = await startServer(uri, PORT);
   as.admin = api(PORT, token(one("admin"), "admin"));

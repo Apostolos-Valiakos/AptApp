@@ -32,8 +32,10 @@ before(async () => {
   const uri = createTestDb(DB);
   ids = {
     admin: sql(DB, `SELECT id FROM users WHERE shop_id = '${SHOP}' AND role = 'admin' LIMIT 1`),
-    staffA: sql(DB, `SELECT id FROM staff WHERE shop_id = '${SHOP}' ORDER BY id LIMIT 1`),
-    staffB: sql(DB, `SELECT id FROM staff WHERE shop_id = '${SHOP}' ORDER BY id OFFSET 1 LIMIT 1`),
+    // The tests' own staff members: the dev data's change (working hours, the
+    // Δωροκάρτες member whose lines are saved at 10 minutes, shared places).
+    staffA: sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('Offline Tester A', '${SHOP}') RETURNING id`).split("\n")[0],
+    staffB: sql(DB, `INSERT INTO staff (name, shop_id) VALUES ('Offline Tester B', '${SHOP}') RETURNING id`).split("\n")[0],
     service: sql(DB, `SELECT id FROM services WHERE shop_id = '${SHOP}' AND is_active AND price > 0 ORDER BY name LIMIT 1`),
     client: sql(DB, `SELECT id FROM clients WHERE shop_id = '${SHOP}' AND phone IS NOT NULL ORDER BY id LIMIT 1`),
   };
@@ -116,6 +118,21 @@ describe("appointment versions", () => {
     const r = await call("PUT", `/api/v1/appointments/${data.id}`, booking(ids.staffA, at("16:00"), { base_version: 1 }));
     assert.equal(r.status, 409);
     assert.equal(r.data.error, "appointment_missing");
+  });
+
+  test("an edit may be saved outside the staff member's availability, as a new booking may (allow_unavailable)", async () => {
+    // A day off for staff A on the test day, made after the booking.
+    const { data } = await call("POST", "/api/v1/appointments", booking(ids.staffA, at("17:00")));
+    sql(DB, `INSERT INTO staff_time_off (staff_id, shop_id, type, start_date, end_date) VALUES ('${ids.staffA}', '${SHOP}', 'leave', '${DAY}', '${DAY}')`);
+    try {
+      const refused = await call("PUT", `/api/v1/appointments/${data.id}`, booking(ids.staffA, at("17:00"), { allow_unavailable: false, internal_notes: "checked" }));
+      assert.equal(refused.status, 422, "without the override the day off still counts");
+      assert.equal(refused.data.reason, "time_off");
+      const saved = await call("PUT", `/api/v1/appointments/${data.id}`, booking(ids.staffA, at("17:00"), { internal_notes: "kept" }));
+      assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    } finally {
+      sql(DB, `DELETE FROM staff_time_off WHERE staff_id = '${ids.staffA}' AND start_date = '${DAY}'`);
+    }
   });
 });
 

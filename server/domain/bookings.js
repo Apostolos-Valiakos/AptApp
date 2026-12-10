@@ -567,6 +567,7 @@ const performSingleUpdate = async (client, id, shopId, body) => {
     services = [],
     products = [],
     allow_overtime,
+    allow_unavailable,
   } = body;
 
   assertServicesHaveStaff(services, is_block);
@@ -651,13 +652,17 @@ const performSingleUpdate = async (client, id, shopId, body) => {
   );
   if (!is_block) {
     for (const svc of finalServices) {
-      await assertStaffAvailable(client, {
-        staffId: safeUUID(svc.staff_id),
-        shopId,
-        startTime: svc.start_time,
-        durationMinutes: svc.duration_override,
-        allowOvertime: !!allow_overtime,
-      });
+      // As on create: front desk and admins may save outside the staff
+      // member's hours (the route drops the flag for other roles).
+      if (!allow_unavailable) {
+        await assertStaffAvailable(client, {
+          staffId: safeUUID(svc.staff_id),
+          shopId,
+          startTime: svc.start_time,
+          durationMinutes: svc.duration_override,
+          allowOvertime: !!allow_overtime,
+        });
+      }
       if (safeUUID(svc.service_id)) {
         await client.query(
           `INSERT INTO appointment_services (
