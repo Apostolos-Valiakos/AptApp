@@ -1,9 +1,10 @@
 // The booking's client: picking or clearing one, the walk-in client, their
 // balance, their notes (saved with the booking) and their other bookings
 // that day.
-import { watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { api } from "../../../api/http";
 import { fetchOrQueue } from "../../../offline/queue";
+import { cachedAppointmentsInRange } from "../../../offline/localData";
 import { toLocalDateStr } from "../../../utils/staffAvailability";
 import type { BookingState } from "./useBookingState";
 import type { Later } from "./context";
@@ -11,7 +12,7 @@ import type { Later } from "./context";
 export const useBookingClient = (state: BookingState, later: Later) => {
   const {
     t, toast, authStore, emit, dialogVisible,
-    form, selectedClient, clientNotesDraft, walkInClientId, showClientProfile, currentProfileId,
+    form, selectedClient, clientNotesDraft, walkInClientId, isWalkInSelected, showClientProfile, currentProfileId,
     siblingAppointments, selectedSiblingIds, siblingsLoading, canCombineDayPayment,
   } = state;
 
@@ -130,6 +131,42 @@ export const useBookingClient = (state: BookingState, later: Later) => {
     }
   };
 
+  // A new booking for a client whose last past booking (of any status) was a
+  // no-show: a reminder that the front desk may ask for prepayment. The walk-in
+  // client stands for many people, so it never shows. Without the server, the
+  // bookings kept on the device decide.
+  const lastNoShow = ref<{ start_time: string; services: string } | null>(null);
+  const noShowClientId = computed(() =>
+    dialogVisible.value && !form.value.id && !form.value.is_block && !isWalkInSelected.value
+      ? form.value.client_id || null
+      : null,
+  );
+  const isNoShow = (status: string) => status === "no-show" || status === "no_show";
+  const lastPastBooking = async (clientId: string) => {
+    try {
+      const rows = await api.get(`/api/v1/clients/${clientId}/past-appointments?limit=1&status=all`);
+      const last = rows?.[0];
+      return last ? { status: last.status, start_time: last.start_time, services: last.service_names || "" } : null;
+    } catch {
+      // Same three months the server looks back over.
+      const from = new Date();
+      from.setMonth(from.getMonth() - 3);
+      const cached = (await cachedAppointmentsInRange(from.toISOString(), new Date().toISOString()).catch(() => []))
+        .filter((a: any) => String(a.client_id) === String(clientId));
+      const last = cached[cached.length - 1];
+      if (!last) return null;
+      const services = (last.services || []).map((s: any) => s.service_name).filter(Boolean).join(", ");
+      return { status: last.status, start_time: last.services?.[0]?.start_time || last.start_time, services };
+    }
+  };
+  watch(noShowClientId, async (clientId) => {
+    lastNoShow.value = null;
+    if (!clientId) return;
+    const last = await lastPastBooking(clientId);
+    if (noShowClientId.value !== clientId || !last || !isNoShow(last.status)) return;
+    lastNoShow.value = { start_time: last.start_time, services: last.services };
+  });
+
   const openClientProfile = () => {
     if (!form.value.client_id) return;
     currentProfileId.value = form.value.client_id;
@@ -150,6 +187,6 @@ export const useBookingClient = (state: BookingState, later: Later) => {
 
   return {
     savedClientNotes, saveClientNotes, refreshClientBalance, onClientPicked, clearSelectedClient, onDebtChanged,
-    loadClientById, loadWalkInClient, loadSiblingAppointments, openClientProfile,
+    loadClientById, loadWalkInClient, loadSiblingAppointments, openClientProfile, lastNoShow,
   };
 };

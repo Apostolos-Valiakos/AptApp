@@ -1831,6 +1831,7 @@ export default {
     cancelAppt: 'Cancel Appt',
     moreActions: 'More actions',
     groupedWithExisting: "Added to this client's existing appointment at {time}",
+    noShowReminder: "This client didn't show up for their last appointment ({date}, {services}). You may ask for prepayment.",
     overtime: {
       header: 'Outside working hours',
       intro: 'This time is outside working hours:',

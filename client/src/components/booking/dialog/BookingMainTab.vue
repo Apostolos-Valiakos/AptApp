@@ -79,6 +79,24 @@
           @click="openClientProfile"
         />
       </div>
+
+      <!-- Only a reminder: prepayment is the front desk's choice. -->
+      <div
+        v-if="form.client_id && lastNoShow"
+        role="status"
+        class="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800"
+        data-testid="no-show-reminder"
+      >
+        <i class="pi pi-exclamation-circle text-xs mt-1"></i>
+        <span>
+          {{
+            t("booking.noShowReminder", {
+              date: formatDate(lastNoShow.start_time, locale, "numeric"),
+              services: lastNoShow.services,
+            })
+          }}
+        </span>
+      </div>
     </div>
 
     <div
@@ -157,12 +175,13 @@
 import ClientSelector from "../../ClientSelector.vue";
 import BookingServices from "../bookingServices.vue";
 import { statusDot } from "../../../utils/appointmentStatus";
+import { formatDate } from "../../../utils/format";
 import { isTempId } from "../../../offline/tempIds";
 import { useBookingDialog } from "./context";
 
 const {
   props, t, form, servicesList, currentStaffId, selectedClient, groupedWithTime, isWalkInSelected,
   hiddenPart, isHiddenRow, currentTab, statusOptions, onClientPicked, clearSelectedClient, openClientProfile,
-  isPaidLocked, paidUnlocked, canUnlockPaid,
+  isPaidLocked, paidUnlocked, canUnlockPaid, lastNoShow, locale,
 } = useBookingDialog();
 </script>
