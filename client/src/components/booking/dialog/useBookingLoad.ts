@@ -80,6 +80,8 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
       deposit_amount: Number(val.deposit_amount || 0),
       payment_status: val.payment_status || "unpaid",
       payment_method: val.payment_method || "card",
+      // What was paid each way so far (the payment step's per-item ways).
+      paid_by_method: val.paid_by_method || {},
       is_block: !!val.is_block,
       save_receipt:
         val.save_receipt !== undefined ? !!val.save_receipt : true,
@@ -193,6 +195,10 @@ export const useBookingLoad = (state: BookingState, later: Later) => {
           // The line's own discount (products tab): percent unless saved otherwise.
           discount_type: p.discount_type || "percent",
           discount_value: Number(p.discount_value || 0),
+          // How much of it the cash/card filters hide (as for services).
+          _paidWith: p.paid_with || null,
+          _hidden: p.hidden || null,
+          _charged: p.charged ?? null,
         }))
       : [];
 

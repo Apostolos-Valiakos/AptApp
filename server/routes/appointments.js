@@ -176,6 +176,11 @@ module.exports = function appointmentsRouter({
             )
           ) as is_new_client,
           (SELECT payment_method FROM transactions WHERE appointment_id = a.id ORDER BY created_at DESC LIMIT 1) as payment_method,
+          -- What was paid each way so far, for the payment step's per-item ways.
+          (SELECT json_object_agg(m.payment_method, m.paid) FROM (
+             SELECT payment_method, ROUND(SUM(amount), 2) AS paid FROM transactions
+             WHERE appointment_id = a.id GROUP BY payment_method
+           ) m) as paid_by_method,
           (
             SELECT gc.purchase_payment_method FROM transactions t
             JOIN gift_cards gc ON gc.id = t.gift_card_id
@@ -226,10 +231,19 @@ module.exports = function appointmentsRouter({
               'price', ROUND(COALESCE(ps.list_total, ps.total_price) / NULLIF(ps.quantity, 0), 2),
               -- The line's own discount (the products tab), with the price above before it.
               'discount_type', ps.line_discount_type,
-              'discount_value', ps.line_discount_value
-            ))
-            FROM product_sales ps
-            WHERE ps.appointment_id = a.id
+              'discount_value', ps.line_discount_value,
+              -- What it was charged, and how much of it the cash/card filters hide.
+              'charged', ps.total_price,
+              'paid_with', pp.paid_with,
+              'hidden', CASE WHEN pp.appointment_id IS NULL THEN NULL
+                        ELSE json_build_object('cash', pp.hidden_cash, 'card', pp.hidden_card, 'both', pp.hidden_both) END
+            ) ORDER BY ps.sale_date, ps.id)
+            FROM (
+              SELECT ps0.*, ROW_NUMBER() OVER (PARTITION BY ps0.inventory_id ORDER BY ps0.sale_date, ps0.id) AS occurrence
+              FROM product_sales ps0 WHERE ps0.appointment_id = a.id
+            ) ps
+            LEFT JOIN appointment_product_payments pp
+              ON pp.appointment_id = a.id AND pp.inventory_id = ps.inventory_id AND pp.occurrence = ps.occurrence
           ), '[]') as products
         FROM appointments a
         LEFT JOIN clients c ON a.client_id = c.id

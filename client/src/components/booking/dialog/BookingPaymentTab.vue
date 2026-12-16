@@ -13,13 +13,13 @@
       <PaymentSummary
         :totalDueNow="combinedTotalDueNow"
         :servicesTotal="servicesTotal - hiddenServicesTotal"
-        :productsTotal="productsTotal"
+        :productsTotal="productsTotal - hiddenProductsTotal"
         :discountAmount="discountAmount"
         :previousDebt="previousDebt"
         :packagesTotal="pendingPackagesTotal"
         :giftCardsTotal="pendingGiftCardsTotal"
         :sameDayAppointmentsTotal="selectedSiblingsOwedTotal"
-        :depositAmount="Math.max(0, form.deposit_amount - hiddenServicesTotal) + selectedSiblingsDepositTotal"
+        :depositAmount="Math.max(0, form.deposit_amount - hiddenServicesTotal - hiddenProductsTotal) + selectedSiblingsDepositTotal"
       />
 
       <!-- Same-day appointments (different staff) — visible to any
@@ -150,6 +150,10 @@
       :clientId="form.client_id"
       :catalogServices="props.services"
       :appointmentServices="servicesList"
+      :itemLines="itemLines"
+      :paidBefore="form.paid_by_method || {}"
+      :bookingUnpaid="currentUnpaid"
+      :fullAmount="currentUnpaid + selectedSiblingsOwedTotal + pendingPackagesTotal + pendingGiftCardsTotal"
       v-model:paymentMethod="selectedPaymentMethod"
       v-model:amountToPay="amountToPayNow"
       v-model:giftCardId="selectedGiftCardId"
@@ -265,11 +269,11 @@ import { useBookingDialog } from "./context";
 
 const {
   props, t, form, servicesList, selectedClient, siblingAppointments, selectedSiblingIds, canCombineDayPayment,
-  selectedSiblingsTotal, discount, discountCodes, pendingPackages, pendingPackagesTotal, pendingGiftCards, pendingGiftCardsTotal, hiddenServicesTotal,
+  selectedSiblingsTotal, discount, discountCodes, pendingPackages, pendingPackagesTotal, pendingGiftCards, pendingGiftCardsTotal, hiddenServicesTotal, hiddenProductsTotal,
   shownPaidMethod, paymentStep, paymentLoading, amountToPayNow, selectedPaymentMethod, selectedGiftCardId, selectedMembershipRedemptions, saleChoicesOpen,
   priceChangeVisible, refundVisible, bookingPaymentsRef, bookingPackagesRef, packageSaleRef, giftCardSaleRef, canChangePriceOrRefund, canChangePrice,
   canSellExtras, isPaymentSettled, canReachCharge, currentTab, selectedSiblingsOwedTotal, selectedSiblingsDepositTotal, servicesTotal,
-  productsTotal, discountAmount, currentApptTotal, previousDebt, combinedTotalDueNow, ensureSavedForPackage, openSale,
+  productsTotal, discountAmount, currentApptTotal, currentUnpaid, itemLines, previousDebt, combinedTotalDueNow, ensureSavedForPackage, openSale,
   onPackageChanged, onRefunded, onPaymentMethodChanged, onPriceChangedInPayment, recordPayment,
 } = useBookingDialog();
 const changeMethodVisible = ref(false);

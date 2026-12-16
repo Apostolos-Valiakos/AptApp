@@ -2164,6 +2164,11 @@ export default {
       expires: 'Expires',
       shortfall: 'Card covers {covered} — {remaining} still due via another payment method.',
     },
+    items: {
+      label: "Way per service / product",
+      twoWays: "At most two ways of paying in one payment.",
+      partNote: "For a part payment, set every item to the same way.",
+    },
     split: {
       add: 'Add a second payment method',
       secondMethod: 'Second Payment Method',

@@ -1,9 +1,10 @@
 // The cash and card filters (Ctrl+1 / Ctrl+8) hide services, or part of one,
 // by the way they were paid. The server (appointment_service_payments) sends
 // per service `hidden: { cash, card, both }`: how much of its price each
-// filter hides. Exact matches hide a whole service; money that matched no
-// service comes off the cheapest services first. A cash-bought gift card
-// counts as cash; CASH is never hidden.
+// filter hides. A way chosen per item when paying (migration 0035) hides a
+// whole service; else exact matches do, and money that matched nothing comes
+// off the products first when it's cash, the cheapest services first when
+// it's another way. A cash-bought gift card counts as cash; CASH is never hidden.
 type Hidden = { cash?: number | string; card?: number | string; both?: number | string } | null | undefined;
 type Filters = { hideCashPaid: boolean; hideCardPaid: boolean };
 

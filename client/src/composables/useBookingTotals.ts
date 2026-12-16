@@ -135,6 +135,7 @@ export function useBookingTotals(state: {
     productsTotal,
     discountAmount,
     currentApptTotal,
+    currentUnpaid,
     selectedSiblingsOwedTotal,
     selectedSiblingsDepositTotal,
     isApptInDatabaseBalance,

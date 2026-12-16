@@ -9,7 +9,9 @@
     <!-- Product rows -->
     <div
       v-for="(product, index) in modelValue"
+      v-show="!isHidden(product)"
       :key="'prod-' + index"
+      data-testid="product-row"
       class="relative p-4 border border-gray-100 rounded-xl bg-white shadow-sm group hover:border-emerald-300 transition-colors"
     >
       <button
@@ -180,6 +182,8 @@ const props = defineProps({
     type: Array as () => any[],
     required: true,
   },
+  // Rows hidden by the cash/card filters: kept in the booking, not shown.
+  isHidden: { type: Function as unknown as () => (row: any) => boolean, default: () => false },
   allProducts: {
     type: Array as () => any[],
     default: () => [],

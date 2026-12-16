@@ -98,7 +98,33 @@ module.exports = function transactionsRouter({
       }
     }
 
-    return { problem: null, hasPackagePurchases, hasGiftCardPurchases, extrasOnLeg2, hasSecondLeg };
+    // The way chosen for each service and product of the booking (paying it
+    // in full): only cash, card or bank transfer. An item can name a way this
+    // payment doesn't use when an earlier payment paid it.
+    const itemMethods = readItemMethods(body.item_methods);
+    if (itemMethods === false) {
+      return { problem: { status: 400, error: "Invalid item_methods" } };
+    }
+
+    return { problem: null, hasPackagePurchases, hasGiftCardPurchases, extrasOnLeg2, hasSecondLeg, itemMethods };
+  };
+
+  // [{ kind, item_id, occurrence, method }], null when not sent, false when malformed.
+  const ITEM_METHODS = ["cash", "card", "bank-transfer"];
+  const readItemMethods = (list) => {
+    if (list === undefined || list === null) return null;
+    if (!Array.isArray(list) || list.length === 0 || list.length > 200) return false;
+    const items = list.map((item) => ({
+      kind: item?.kind,
+      item_id: safeUUID(item?.item_id),
+      occurrence: Number(item?.occurrence),
+      method: item?.method,
+    }));
+    const valid = items.every((item) =>
+      ["service", "product"].includes(item.kind) && item.item_id &&
+      Number.isInteger(item.occurrence) && item.occurrence > 0 && ITEM_METHODS.includes(item.method));
+    const keys = new Set(items.map((item) => `${item.kind}:${item.item_id}:${item.occurrence}`));
+    return valid && keys.size === items.length ? items : false;
   };
 
   // A combined same-day payment's list of bookings (`appointment_ids`), in
@@ -574,7 +600,7 @@ module.exports = function transactionsRouter({
 
     const request = readPaymentRequest(req.body, req.user);
     if (request.problem) return res.status(request.problem.status).json({ error: request.problem.error });
-    const { hasPackagePurchases, hasGiftCardPurchases, extrasOnLeg2, hasSecondLeg } = request;
+    const { hasPackagePurchases, hasGiftCardPurchases, extrasOnLeg2, hasSecondLeg, itemMethods } = request;
 
     // A combined same-day payment: explicit, caller-ordered list of every
     // appointment this one payment covers (the primary appointment_id plus
@@ -611,20 +637,22 @@ module.exports = function transactionsRouter({
       // the package/gift-card price — pass 0 when the caller's "amount" was extras-only.
       const serviceLegAmount = Number(amount) || 0;
 
-      const leg1Error =
-        payment_method === "membership"
-          ? (await processMembershipLeg(redemptions, splitGroupId)).error
-          : await processLeg({
-              legAmount: serviceLegAmount,
-              legMethod: payment_method,
-              legGiftCardId: gift_card_id,
-              splitGroupId,
-            });
-      if (leg1Error) {
-        throw new HttpError(400, { error: leg1Error });
-      }
-
-      if (hasSecondLeg) {
+      const firstLeg = async () => {
+        const leg1Error =
+          payment_method === "membership"
+            ? (await processMembershipLeg(redemptions, splitGroupId)).error
+            : await processLeg({
+                legAmount: serviceLegAmount,
+                legMethod: payment_method,
+                legGiftCardId: gift_card_id,
+                splitGroupId,
+              });
+        if (leg1Error) {
+          throw new HttpError(400, { error: leg1Error });
+        }
+      };
+      const secondLeg = async () => {
+        if (!hasSecondLeg) return;
         const leg2Error =
           payment_method2 === "membership"
             ? (await processMembershipLeg(redemptions2, splitGroupId)).error
@@ -637,6 +665,30 @@ module.exports = function transactionsRouter({
         if (leg2Error) {
           throw new HttpError(400, { error: leg2Error });
         }
+      };
+      // With ways chosen per item, the second way pays only this booking's
+      // items chosen for it, and the first the rest (other bookings and older
+      // debt too). Paying the second first keeps each booking's money in the
+      // way that really paid it, since each way pays this booking first.
+      if (itemMethods) {
+        await secondLeg();
+        await firstLeg();
+      } else {
+        await firstLeg();
+        await secondLeg();
+      }
+
+      if (itemMethods) {
+        await client.query("DELETE FROM appointment_item_methods WHERE appointment_id = $1", [appointment_id]);
+        await client.query(
+          `INSERT INTO appointment_item_methods (appointment_id, kind, item_id, occurrence, method)
+           SELECT a.id, x.kind, x.item_id, x.occurrence, x.method
+           FROM appointments a,
+                jsonb_to_recordset($2::jsonb) AS x(kind TEXT, item_id UUID, occurrence INT, method TEXT)
+           WHERE a.id = $1 AND a.shop_id = $3`,
+          [appointment_id, JSON.stringify(itemMethods), req.shopId],
+        );
+        await client.query("SELECT refresh_service_payments($1)", [appointment_id]);
       }
 
       // Ticked same-day bookings the money didn't reach are settled at the till

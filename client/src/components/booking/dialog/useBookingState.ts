@@ -10,6 +10,7 @@ import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
 import { useNotify } from "../../../composables/useNotify";
 import { useIsPhone } from "../../../composables/useIsPhone";
+import { bookingItemLines } from "../../../utils/itemPayments";
 import { useBookingTotals } from "../../../composables/useBookingTotals";
 import { useAuthStore } from "../../../stores/auth";
 import { useSettingsStore } from "../../../stores/settings";
@@ -158,6 +159,7 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
   const hiddenPart = (row: any) => hiddenAmount(row?._hidden, settingsForFilters);
   const isHiddenRow = (row: any) => fullyHidden(row?._charged, row?._hidden, settingsForFilters);
   const hiddenServicesTotal = computed(() => servicesList.value.reduce((sum: number, row: any) => sum + hiddenPart(row), 0));
+  const hiddenProductsTotal = computed(() => productsList.value.reduce((sum: number, row: any) => sum + hiddenPart(row), 0));
   // The header and the "paid with" note follow the services shown.
   const shownStartTime = computed(() => {
     if (!hiddenServicesTotal.value) return form.value.start_time;
@@ -171,6 +173,27 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
     const ways = [...new Set(servicesList.value.filter((row: any) => !isHiddenRow(row) && row._paidWith).map((row: any) => row._paidWith))];
     return ways.length === 1 && !String(ways[0]).includes(",") ? ways[0] : null;
   });
+
+  // The booking's services and products as the payment step's per-item ways
+  // list them: each after its share of the discount.
+  const productNames = computed(() => {
+    const names = new Map<string, string>();
+    for (const p of props.allProducts || []) {
+      for (const v of p.variations || []) names.set(v.id, `${p.name} (${v.variation_name || "Standard"})`);
+    }
+    return names;
+  });
+  const itemLines = computed(() =>
+    bookingItemLines(
+      servicesList.value.map((row: any) => ({
+        ...row,
+        _label: row._label || (props.services || []).find((s: any) => s.id === row.service_id)?.name || "",
+      })),
+      productsList.value.map((row: any) => ({ ...row, _label: productNames.value.get(row.product_id) || "" })),
+      discount.value,
+      isHiddenRow,
+    ),
+  );
 
   // The money side (totals, earlier debt, what's due now): see
   // composables/useBookingTotals.ts.
@@ -271,7 +294,7 @@ export const createBookingState = (props: BookingDialogProps, emit: BookingDialo
     selectedClient, clientNotesDraft, walkInClientId, groupedWithTime, isWalkInSelected, showClientProfile, currentProfileId,
     siblingAppointments, selectedSiblingIds, siblingsLoading, canCombineDayPayment, selectedSiblingsTotal,
     discount, discountCodes, pendingPackages, pendingPackagesTotal, pendingGiftCards, pendingGiftCardsTotal,
-    hiddenPart, isHiddenRow, hiddenServicesTotal, shownStartTime, shownPaidMethod,
+    hiddenPart, isHiddenRow, hiddenServicesTotal, hiddenProductsTotal, shownStartTime, shownPaidMethod, itemLines,
     ...totals, sidebarBalance,
     paymentStep, paymentLoading, amountToPayNow, selectedPaymentMethod, selectedGiftCardId, selectedMembershipRedemptions,
     saleChoicesOpen, priceChangeVisible, refundVisible, bookingPaymentsRef, bookingPackagesRef, packageSaleRef, giftCardSaleRef,

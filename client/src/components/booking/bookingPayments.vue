@@ -101,10 +101,55 @@
         {{ t(methodProblem) }}
       </p>
 
+      <!-- A way per service and product: the buttons above set them all,
+           each can differ (at most two ways in all). -->
+      <div v-if="itemsActive" class="mb-6" data-testid="payment-items">
+        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+          {{ t("payment.items.label") }}
+        </label>
+        <div class="border border-gray-200 rounded-xl divide-y divide-gray-100">
+          <div
+            v-for="line in shownItems"
+            :key="line.key"
+            class="flex flex-wrap items-center gap-2 px-3 py-2"
+            :data-testid="`payment-item-${line.key}`"
+          >
+            <span class="flex-1 min-w-0 text-sm text-gray-700 truncate">{{ line.label }}</span>
+            <span class="text-sm font-semibold text-gray-800">{{ formatMoney(line.amount) }}</span>
+            <div class="flex gap-1">
+              <button
+                v-for="way in ITEM_METHODS"
+                :key="way"
+                type="button"
+                class="flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold"
+                :class="
+                  methodOf(line) === way
+                    ? 'border-[var(--p-primary-color)] bg-[var(--p-primary-50)] text-[var(--p-primary-700)]'
+                    : 'border-gray-200 bg-white text-gray-500'
+                "
+                :aria-pressed="methodOf(line) === way"
+                :aria-label="`${line.label}: ${methodChoiceLabel(t, way)}`"
+                :data-testid="`payment-item-${line.key}-${way}`"
+                @click="itemMethodChoice = { ...itemMethodChoice, [line.key]: way }"
+              >
+                <i :class="['pi', paidMethodIcons[way]]"></i>
+                {{ methodChoiceLabel(t, way) }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <p v-if="tooManyWays" class="text-xs text-red-600 mt-2" data-testid="payment-items-ways">
+          {{ t("payment.items.twoWays") }}
+        </p>
+        <p v-else-if="itemsMixed" class="text-xs text-gray-500 mt-2" data-testid="payment-items-split">
+          {{ itemSplitText }} · {{ t("payment.items.partNote") }}
+        </p>
+      </div>
+
       <!-- Split payment toggle -->
       <div class="mb-6">
         <button
-          v-if="!splitEnabled"
+          v-if="!splitEnabled && !itemsMixed && !tooManyWays"
           type="button"
           class="text-xs font-bold text-[var(--p-primary-600)] hover:underline flex items-center gap-1"
           data-testid="payment-add-split"
@@ -172,7 +217,14 @@
       <!-- Step 3: price change and charge -->
       <div v-show="step === 3" class="space-y-6">
         <div class="bg-white border border-gray-200 rounded-xl p-4 space-y-4" data-testid="payment-review">
-          <div>
+          <div v-if="itemsMixed" class="space-y-2" data-testid="payment-item-amounts">
+            <div v-for="leg in itemLegs" :key="leg.method" class="flex justify-between text-sm">
+              <span class="text-gray-600">{{ methodChoiceLabel(t, leg.method) }}</span>
+              <span class="font-bold text-gray-900">{{ formatMoney(leg.amount) }}</span>
+            </div>
+            <p class="text-xs text-gray-500">{{ t("payment.items.partNote") }}</p>
+          </div>
+          <div v-else>
             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
               {{ methodChoiceLabel(t, paymentMethod) }} ·
               {{ depositAmount >= currentApptTotal ? t("payment.amountTowardBalance") : t("payment.amountNow") }}
@@ -189,7 +241,7 @@
               :disabled="paymentMethod === 'membership'"
             />
           </div>
-          <div v-if="splitEnabled">
+          <div v-if="splitEnabled && !itemsMixed">
             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
               {{ methodChoiceLabel(t, paymentMethod2) }} · {{ t("payment.split.secondAmount") }}
             </label>
@@ -281,6 +333,7 @@ import { useI18n } from "vue-i18n";
 import GiftCardPicker from "./GiftCardPicker.vue";
 import MembershipPicker from "./MembershipPicker.vue";
 import { MONEY_METHODS, methodChoiceLabel } from "../../utils/paymentMethods";
+import { ITEM_METHODS, itemCharges, type ItemLine } from "../../utils/itemPayments";
 const { t } = useI18n();
 
 const METHODS = [...MONEY_METHODS, "gift-card", "membership"];
@@ -301,6 +354,14 @@ const props = defineProps({
   catalogServices: { type: Array as () => any[], default: () => [] },
   appointmentServices: { type: Array as () => any[], default: () => [] },
   membershipRedemptions: { type: Array as () => any[], default: () => [] },
+  /** This booking's services and products, for a way per item. */
+  itemLines: { type: Array as PropType<ItemLine[]>, default: () => [] },
+  /** What was paid on this booking before, by way. */
+  paidBefore: { type: Object as PropType<Record<string, number>>, default: () => ({}) },
+  /** What's unpaid on this booking alone. */
+  bookingUnpaid: { type: Number, default: 0 },
+  /** Paying this booking in full, with the ticked same-day ones and what's sold. */
+  fullAmount: { type: Number, default: 0 },
 });
 
 const emit = defineEmits([
@@ -407,7 +468,12 @@ const onSecondAmountChange = (value: number | null) => {
 const remainderAfterBoth = computed(() =>
   Math.max(
     0,
-    props.totalDueNow - (props.amountToPay || 0) - (amountToPay2.value || 0),
+    Math.round(
+      (props.totalDueNow -
+        (itemsMixed.value
+          ? itemLegs.value.reduce((sum, leg) => sum + leg.amount, 0)
+          : (props.amountToPay || 0) + (amountToPay2.value || 0))) * 100,
+    ) / 100,
   ),
 );
 
@@ -474,6 +540,70 @@ watch(
   },
 );
 
+// --- A way per item, paying the booking in full. The way buttons set every
+// item; each can differ. Services the cash/card filters hide keep the way that
+// paid them and aren't listed.
+const itemMethodChoice = ref<Record<string, string>>({});
+watch(
+  () => props.paymentMethod,
+  () => (itemMethodChoice.value = {}),
+);
+const shownItems = computed(() => props.itemLines.filter((line) => !line.hidden));
+const itemsActive = computed(
+  () =>
+    ITEM_METHODS.includes(props.paymentMethod) &&
+    !splitEnabled.value &&
+    props.bookingUnpaid > 0 &&
+    shownItems.value.length >= 2,
+);
+const methodOf = (line: ItemLine) =>
+  line.hidden
+    ? ITEM_METHODS.includes(line.paidWith || "") ? (line.paidWith as string) : props.paymentMethod
+    : itemMethodChoice.value[line.key] || props.paymentMethod;
+const otherItemWays = computed(() =>
+  itemsActive.value
+    ? [...new Set(shownItems.value.map(methodOf))].filter((way) => way !== props.paymentMethod)
+    : [],
+);
+const tooManyWays = computed(() => otherItemWays.value.length > 1);
+const itemsMixed = computed(() => otherItemWays.value.length === 1);
+const itemDue = computed(() =>
+  itemCharges(
+    props.itemLines.map((line) => ({ amount: line.amount, method: methodOf(line) })),
+    props.paidBefore,
+    props.paymentMethod,
+  ),
+);
+// The second way pays only its items; the first the rest (other bookings,
+// what's sold).
+const itemLegs = computed(() => {
+  const second = otherItemWays.value[0];
+  const secondAmount = itemDue.value[second] || 0;
+  return [
+    { method: props.paymentMethod, amount: Math.max(0, Math.round((props.fullAmount - secondAmount) * 100) / 100) },
+    { method: second, amount: secondAmount },
+  ].filter((leg) => leg.amount > 0);
+});
+const itemSplitText = computed(() =>
+  itemLegs.value.map((leg) => `${methodChoiceLabel(t, leg.method)} ${formatMoney(leg.amount)}`).join(" · "),
+);
+// The amount to pay follows the items while they make the split.
+watch(
+  () => [itemsMixed.value, itemLegs.value[0]?.amount, props.fullAmount],
+  ([mixed], before) => {
+    if (mixed) emit("update:amountToPay", itemLegs.value[0]?.amount || 0);
+    else if (before?.[0]) emit("update:amountToPay", props.fullAmount);
+  },
+);
+// What's sent with the payment: every item's way, when it pays the booking in full.
+const itemMethodsToSend = () => {
+  if (!itemsActive.value || tooManyWays.value) return null;
+  if (!itemsMixed.value && (props.amountToPay || 0) < props.bookingUnpaid + props.salesTotal - 0.005) return null;
+  return props.itemLines
+    .filter((line) => !line.hidden)
+    .map((line) => ({ kind: line.kind, item_id: line.item_id, occurrence: line.occurrence, method: methodOf(line) }));
+};
+
 // Packages and gift cards being sold must be paid in full, by the first way of
 // paying and then the second, and only with cash, card or bank transfer.
 const SALE_METHODS = MONEY_METHODS;
@@ -489,7 +619,7 @@ const salesProblem = computed(() => {
 
 // Step 2 is about the ways of paying: each is chosen and has what it needs.
 const canContinue = computed(() => {
-  if (methodProblem.value) return false;
+  if (methodProblem.value || tooManyWays.value) return false;
   if (props.paymentMethod === "gift-card" && !props.giftCardId) return false;
   if (
     props.paymentMethod === "membership" &&
@@ -505,13 +635,29 @@ const canContinue = computed(() => {
 
 // Step 3 adds the amounts.
 const canSubmit = computed(() => {
-  if (!canContinue.value || salesProblem.value) return false;
+  if (!canContinue.value) return false;
+  if (itemsMixed.value) return itemLegs.value.length > 0;
+  if (salesProblem.value) return false;
   if (!(props.amountToPay > 0)) return false;
   if (splitEnabled.value && !(amountToPay2.value > 0)) return false;
   return true;
 });
 
 const submitPayment = () => {
+  const items = itemMethodsToSend();
+  if (itemsMixed.value) {
+    const [first, second] = itemLegs.value;
+    // Nothing left to pay the first way: the second is the only one.
+    if (!second) {
+      if (first.method !== props.paymentMethod) emit("update:paymentMethod", first.method);
+      emit("update:amountToPay", first.amount);
+      emit("pay", null, items);
+      return;
+    }
+    emit("update:amountToPay", first.amount);
+    emit("pay", { amount2: second.amount, payment_method2: second.method, gift_card_id2: null, redemptions2: [] }, items);
+    return;
+  }
   emit(
     "pay",
     splitEnabled.value
@@ -522,6 +668,7 @@ const submitPayment = () => {
           redemptions2: membershipRedemptions2.value,
         }
       : null,
+    items,
   );
 };
 

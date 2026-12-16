@@ -62,6 +62,7 @@
 
             <BookingProducts
               v-model="productsList"
+              :isHidden="isHiddenRow"
               :allProducts="props.allProducts"
               :defaultSellerId="servicesList[0]?.staff_id || null"
             />
@@ -193,7 +194,7 @@ Object.assign(later, {
 provide(BookingDialogKey, { ...state, ...client, ...load, ...saving, ...payment, ...removal });
 
 const {
-  t, form, servicesList, productsList, isEditMode, isReadOnly, isPaidLocked, currentTab, loadingPastId,
+  t, form, servicesList, productsList, isHiddenRow, isEditMode, isReadOnly, isPaidLocked, currentTab, loadingPastId,
   showRepeatDialog, showClientProfile, currentProfileId, deleteReason, confirmGroup,
 } = state;
 </script>

@@ -13,6 +13,8 @@ import type { BookingState } from "./useBookingState";
 
 // A second way of paying (a split payment), as the payment form sends it.
 export type PaymentSplit = { amount2: number; payment_method2: string; gift_card_id2: string | null; redemptions2?: any[] } | null;
+// The way each service and product was paid, when the payment pays the booking in full.
+export type ItemMethods = { kind: string; item_id: string; occurrence: number; method: string }[] | null;
 import type { Later } from "./context";
 
 export const useBookingPayment = (state: BookingState, later: Later) => {
@@ -220,6 +222,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
       serviceLegAmount: number; serviceLegAmount2: number; extrasOnSecond: number; packageTotal: number; giftCardTotal: number;
     },
     split: PaymentSplit,
+    itemMethods: ItemMethods = null,
   ) => ({
     appointment_id: form.value.id,
     ...(selectedSiblingIds.value.length > 0
@@ -249,6 +252,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
           redemptions2: split.redemptions2,
         }
       : {}),
+    ...(itemMethods ? { item_methods: itemMethods } : {}),
   });
 
   // Back to a fresh choice after a payment: a gift card's cached balance is
@@ -320,6 +324,18 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
     }
   };
 
+  // What was paid each way on this booking, for the next payment's per-item
+  // ways (as optimistic as deposit_amount above it).
+  const notePaidByMethod = (split: PaymentSplit, first: number, second: number) => {
+    const paid = { ...(form.value.paid_by_method || {}) };
+    const add = (method: string, amount: number) => {
+      if (amount > 0) paid[method] = Math.round(((Number(paid[method]) || 0) + amount) * 100) / 100;
+    };
+    add(selectedPaymentMethod.value, first);
+    if (split) add(split.payment_method2, second);
+    form.value.paid_by_method = paid;
+  };
+
   const recordPayment = async (
     split: {
       amount2: number;
@@ -327,6 +343,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
       gift_card_id2: string | null;
       redemptions2?: any[];
     } | null,
+    itemMethods: ItemMethods = null,
   ) => {
     if (
       amountToPayNow.value <= 0 &&
@@ -377,7 +394,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
       const result = await fetchOrQueue(
         "/api/v1/transactions",
         "POST",
-        paymentRequestBody({ serviceLegAmount, serviceLegAmount2, extrasOnSecond, packageTotal, giftCardTotal }, split),
+        paymentRequestBody({ serviceLegAmount, serviceLegAmount2, extrasOnSecond, packageTotal, giftCardTotal }, split, itemMethods),
         {
           kind: "payment",
           label:
@@ -392,6 +409,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
         // queued request already carries package_purchases, so the package(s)
         // will be created once it syncs.
         form.value.deposit_amount += totalPaidThisVisit;
+        notePaidByMethod(split, serviceLegAmount, serviceLegAmount2);
         currentVersion.value = null; // the queued payment will change it
         pendingPackages.value = [];
         pendingGiftCards.value = [];
@@ -420,6 +438,7 @@ export const useBookingPayment = (state: BookingState, later: Later) => {
         // Update local deposit_amount for immediate UI feedback (package
         // purchases never touch the appointment's own deposit/payment_status).
         form.value.deposit_amount += totalPaidThisVisit;
+        notePaidByMethod(split, serviceLegAmount, serviceLegAmount2);
 
         // Any paid siblings' owed/payment_status are now stale (the server
         // already updated them) — clear rather than show outdated figures;
